@@ -15,6 +15,11 @@ depend on it. It is outside the pnpm workspace (its own `package.json` and lockf
 with `--ignore-workspace`), so the workspace's CI, typecheck and releases don't touch it. It is
 removed once the kit is delivered and ready to use (#42).
 
+**Next engine:** [`iso/`](iso/README.md) is the isomorphic version decided on 2026-11-30: no Astro,
+Vite or Node; FilesApi in and out; the same build in Node and inside a browser tab, from a
+webrun-vcs bare clone. It passes the same 76 checks. The kit follows `iso/`; this Astro version
+stays as the reference for the checks and the fixture.
+
 ## Use
 
 ```sh

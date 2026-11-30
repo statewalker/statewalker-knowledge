@@ -1,0 +1,10 @@
+{
+  "name": "@statewalker/site-theme",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "peerDependencies": {
+    "react": "^19",
+    "react-dom": "^19"
+  }
+}
