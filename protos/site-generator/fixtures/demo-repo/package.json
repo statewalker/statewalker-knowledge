@@ -1,1 +1,8 @@
-{ "name": "demo-project", "private": true, "type": "module", "workspaces": ["packages/*"] }
+{
+  "name": "demo-project",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*"
+  ]
+}

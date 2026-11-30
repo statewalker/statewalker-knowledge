@@ -1,4 +1,12 @@
-import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import react from "@astrojs/react";
@@ -14,7 +22,15 @@ const ROOT = resolve(HERE, "..");
 /** Theme packages this prototype knows by name. A real generator installs them from npm. */
 const THEMES: Record<string, string> = { "@statewalker/site-theme": join(ROOT, "theme") };
 /** notebook-kit's stdlib loads these from esm.sh; the static site bundles them instead. */
-const ESM_SH = ["@observablehq/inputs", "@observablehq/plot", "htl", "d3-dsv", "react", "react-dom/client", "react/jsx-runtime"];
+const ESM_SH = [
+  "@observablehq/inputs",
+  "@observablehq/plot",
+  "htl",
+  "d3-dsv",
+  "react",
+  "react-dom/client",
+  "react/jsx-runtime",
+];
 
 /** Rewrites notebook-kit's CSS imports from esm.sh to the bundled packages. */
 const localCss = {
@@ -22,8 +38,9 @@ const localCss = {
   enforce: "pre" as const,
   transform(code: string, id: string) {
     if (!id.endsWith(".css") || !code.includes("https://esm.sh/")) return null;
-    return code.replace(/https:\/\/esm\.sh\/(@observablehq\/inputs)(?:@[\d.]+)?\/dist\/index\.css/g, (_m, pkg) =>
-      join(ROOT, "node_modules", pkg, "dist", "index.css"),
+    return code.replace(
+      /https:\/\/esm\.sh\/(@observablehq\/inputs)(?:@[\d.]+)?\/dist\/index\.css/g,
+      (_m, pkg) => join(ROOT, "node_modules", pkg, "dist", "index.css"),
     );
   },
 };
@@ -47,7 +64,9 @@ export interface GenerateResult {
 }
 
 async function loadConfig(projectDir: string): Promise<SiteConfig> {
-  const mod = (await jiti.import(join(projectDir, "site", "site.config.ts"))) as { default: SiteConfig };
+  const mod = (await jiti.import(join(projectDir, "site", "site.config.ts"))) as {
+    default: SiteConfig;
+  };
   return mod.default;
 }
 
@@ -67,14 +86,20 @@ async function buildData(siteDir: string, outDir: string, problems: Problem[]) {
     try {
       const mod = (await jiti.import(path)) as { default: () => unknown };
       const value = await mod.default();
-      writeFileSync(join(outDir, loader[1]), typeof value === "string" ? value : JSON.stringify(value, null, 2));
+      writeFileSync(
+        join(outDir, loader[1]),
+        typeof value === "string" ? value : JSON.stringify(value, null, 2),
+      );
     } catch (e) {
-      problems.push({ page: `site/data/${name}`, message: `data loader failed: ${(e as Error).message}` });
+      problems.push({
+        page: `site/data/${name}`,
+        message: `data loader failed: ${(e as Error).message}`,
+      });
     }
   }
 }
 
-const astroPage = (p: PageModel, depth: number, nav: unknown, site: SiteConfig, meta: object) => {
+const astroPage = (p: PageModel, depth: number, nav: unknown, meta: object) => {
   const up = "../".repeat(depth);
   return `---
 import Layout from "@statewalker/site-theme/Layout.astro";
@@ -102,7 +127,8 @@ export async function generate(src: Source, opts: GenerateOptions): Promise<Gene
   const themeDir = THEMES[themeName];
   if (!themeDir) problems.push({ page: "site.config.ts", message: `unknown theme: ${themeName}` });
   for (const [name, entry] of Object.entries(config.packages ?? {})) {
-    if (!existsSync(join(projectDir, entry))) problems.push({ page: "site.config.ts", message: `package ${name}: ${entry} not found` });
+    if (!existsSync(join(projectDir, entry)))
+      problems.push({ page: "site.config.ts", message: `package ${name}: ${entry} not found` });
   }
   if (opts.checkOnly || problems.length) return { pages, problems };
 
@@ -141,7 +167,7 @@ export async function generate(src: Source, opts: GenerateOptions): Promise<Gene
     const file = p.slug ? `${p.slug}.astro` : "index.astro";
     const depth = file.split("/").length;
     mkdirSync(dirname(join(work, "src", "pages", file)), { recursive: true });
-    writeFileSync(join(work, "src", "pages", file), astroPage(p, depth, nav, config, meta));
+    writeFileSync(join(work, "src", "pages", file), astroPage(p, depth, nav, meta));
     if (p.cellsModule) {
       const cells = join(work, "src", "cells", `${p.slug || "index"}.js`);
       mkdirSync(dirname(cells), { recursive: true });
@@ -153,7 +179,8 @@ export async function generate(src: Source, opts: GenerateOptions): Promise<Gene
     "@statewalker/site-theme": themeDir,
     "@site": siteDir,
   };
-  for (const [name, entry] of Object.entries(config.packages ?? {})) alias[name] = join(projectDir, entry);
+  for (const [name, entry] of Object.entries(config.packages ?? {}))
+    alias[name] = join(projectDir, entry);
   const out = resolve(opts.out);
   await build({
     root: work,
@@ -181,25 +208,42 @@ export async function generate(src: Source, opts: GenerateOptions): Promise<Gene
   return { pages, problems };
 }
 
-function writeExtras(out: string, pages: PageModel[], config: SiteConfig, meta: { commit?: string; repo: string }, opts: GenerateOptions) {
+function writeExtras(
+  out: string,
+  pages: PageModel[],
+  config: SiteConfig,
+  meta: { commit?: string; repo: string },
+  opts: GenerateOptions,
+) {
   const headers = {
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "strict-origin-when-cross-origin",
     ...(opts.preview ? { "X-Robots-Tag": "noindex" } : {}),
     ...config.headers,
   };
-  writeFileSync(join(out, "_headers"), `/*\n${Object.entries(headers).map(([k, v]) => `  ${k}: ${v}`).join("\n")}\n`);
+  writeFileSync(
+    join(out, "_headers"),
+    `/*\n${Object.entries(headers)
+      .map(([k, v]) => `  ${k}: ${v}`)
+      .join("\n")}\n`,
+  );
   writeFileSync(
     join(out, "_redirects"),
-    Object.entries(config.redirects ?? {}).map(([from, to]) => `${from} ${to} 301`).join("\n") + "\n",
+    Object.entries(config.redirects ?? {})
+      .map(([from, to]) => `${from} ${to} 301`)
+      .join("\n") + "\n",
   );
   const origin = (config.url ?? "").replace(/\/$/, "");
   writeFileSync(
     join(out, "robots.txt"),
-    opts.preview ? "User-agent: *\nDisallow: /\n" : `User-agent: *\nAllow: /\n${origin ? `Sitemap: ${origin}/sitemap.xml\n` : ""}`,
+    opts.preview
+      ? "User-agent: *\nDisallow: /\n"
+      : `User-agent: *\nAllow: /\n${origin ? `Sitemap: ${origin}/sitemap.xml\n` : ""}`,
   );
   if (origin) {
-    const urls = pages.map((p) => `  <url><loc>${origin}/${p.slug}${p.slug ? "/" : ""}</loc></url>`);
+    const urls = pages.map(
+      (p) => `  <url><loc>${origin}/${p.slug}${p.slug ? "/" : ""}</loc></url>`,
+    );
     writeFileSync(
       join(out, "sitemap.xml"),
       `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join("\n")}\n</urlset>\n`,
@@ -213,7 +257,12 @@ function writeExtras(out: string, pages: PageModel[], config: SiteConfig, meta: 
         commit: meta.commit,
         builtAt: new Date().toISOString(),
         preview: !!opts.preview,
-        pages: pages.map((p) => ({ slug: p.slug, title: p.title, source: p.source, cells: p.cells })),
+        pages: pages.map((p) => ({
+          slug: p.slug,
+          title: p.title,
+          source: p.source,
+          cells: p.cells,
+        })),
       },
       null,
       2,

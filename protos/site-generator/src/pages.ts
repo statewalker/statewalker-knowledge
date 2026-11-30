@@ -33,25 +33,37 @@ const escapeHtml = (s: string) =>
  * Snippets: a fence with `src="path#region"` is never run; its body is cut from a file of the
  * project (a tested file), so shown code can't drift from code that runs.
  */
-function expandSnippets(text: string, projectDir: string, page: string, problems: Problem[]): string {
-  return text.replace(/^```(\w+)[ \t]+src="([^"]+)"[^\n]*\n([\s\S]*?)^```[ \t]*$/gm, (_m, lang, src) => {
-    const [file, region] = String(src).split("#");
-    const path = resolve(projectDir, file);
-    if (!existsSync(path)) {
-      problems.push({ page, message: `snippet file not found: ${file}` });
-      return `<pre class="snippet snippet-missing">missing snippet: ${escapeHtml(src)}</pre>`;
-    }
-    let code = readFileSync(path, "utf8");
-    if (region) {
-      const m = code.match(new RegExp(`#region ${region}\\b[^\\n]*\\n([\\s\\S]*?)\\n[^\\n]*#endregion`));
-      if (!m) problems.push({ page, message: `snippet region not found: ${src}` });
-      code = m ? m[1] : code;
-    }
-    const lines = code.replace(/\s+$/, "").split("\n");
-    const indent = Math.min(...lines.filter((l) => l.trim()).map((l) => l.match(/^\s*/)![0].length));
-    code = lines.map((l) => l.slice(indent)).join("\n");
-    return `<figure class="snippet"><figcaption>${escapeHtml(file)}</figcaption><pre><code class="language-${lang}">${escapeHtml(code)}</code></pre></figure>`;
-  });
+function expandSnippets(
+  text: string,
+  projectDir: string,
+  page: string,
+  problems: Problem[],
+): string {
+  return text.replace(
+    /^```(\w+)[ \t]+src="([^"]+)"[^\n]*\n([\s\S]*?)^```[ \t]*$/gm,
+    (_m, lang, src) => {
+      const [file, region] = String(src).split("#");
+      const path = resolve(projectDir, file);
+      if (!existsSync(path)) {
+        problems.push({ page, message: `snippet file not found: ${file}` });
+        return `<pre class="snippet snippet-missing">missing snippet: ${escapeHtml(src)}</pre>`;
+      }
+      let code = readFileSync(path, "utf8");
+      if (region) {
+        const m = code.match(
+          new RegExp(`#region ${region}\\b[^\\n]*\\n([\\s\\S]*?)\\n[^\\n]*#endregion`),
+        );
+        if (!m) problems.push({ page, message: `snippet region not found: ${src}` });
+        code = m ? m[1] : code;
+      }
+      const lines = code.replace(/\s+$/, "").split("\n");
+      const indent = Math.min(
+        ...lines.filter((l) => l.trim()).map((l) => l.match(/^\s*/)![0].length),
+      );
+      code = lines.map((l) => l.slice(indent)).join("\n");
+      return `<figure class="snippet"><figcaption>${escapeHtml(file)}</figcaption><pre><code class="language-${lang}">${escapeHtml(code)}</code></pre></figure>`;
+    },
+  );
 }
 
 function defineCall(cell: CellDefinition): string {
@@ -79,11 +91,13 @@ export function buildPage(
   const parts: string[] = [];
   const defines: string[] = [];
   for (const cell of defs) {
-    if (cell.mode === "md" || !cell.body && !cell.error) {
+    if (cell.mode === "md" || (!cell.body && !cell.error)) {
       parts.push(`<div class="prose-block">${md.render(prose.get(cell.id) ?? "")}</div>`);
     } else if (cell.error) {
       problems.push({ page: source, message: `cell ${cell.id} (${cell.mode}): ${cell.error}` });
-      parts.push(`<div id="cell-${cell.id}" class="cell cell-error">${escapeHtml(cell.error)}</div>`);
+      parts.push(
+        `<div id="cell-${cell.id}" class="cell cell-error">${escapeHtml(cell.error)}</div>`,
+      );
     } else {
       parts.push(`<div id="cell-${cell.id}" class="cell" data-mode="${cell.mode}"></div>`);
       defines.push(defineCall(cell));
@@ -102,7 +116,13 @@ export function buildPage(
       : "",
     cells: defs
       .filter((c) => c.mode !== "md" && (c.body || c.error))
-      .map((c) => ({ id: c.id, mode: c.mode, inputs: c.inputs, outputs: c.outputs, error: c.error })),
+      .map((c) => ({
+        id: c.id,
+        mode: c.mode,
+        inputs: c.inputs,
+        outputs: c.outputs,
+        error: c.error,
+      })),
   };
 }
 
@@ -115,12 +135,22 @@ function walk(dir: string): string[] {
     });
 }
 
-export function collectPages(projectDir: string, config: SiteConfig, problems: Problem[]): PageModel[] {
+export function collectPages(
+  projectDir: string,
+  config: SiteConfig,
+  problems: Problem[],
+): PageModel[] {
   const pagesDir = join(projectDir, "site", "pages");
   const pages = walk(pagesDir).map((file) => {
     const rel = relative(pagesDir, file).replace(/\.md$/, "");
     const slug = rel === "index" ? "" : rel.replace(/\/index$/, "");
-    return buildPage(readFileSync(file, "utf8"), slug, relative(projectDir, file), projectDir, problems);
+    return buildPage(
+      readFileSync(file, "utf8"),
+      slug,
+      relative(projectDir, file),
+      projectDir,
+      problems,
+    );
   });
   for (const [file, slug] of Object.entries(config.repoFiles ?? {})) {
     const path = join(projectDir, file);
@@ -146,13 +176,15 @@ export function buildNav(pages: PageModel[], config: SiteConfig, problems: Probl
   const toItem = (e: NavEntry): NavItem => {
     if (e.page !== undefined) {
       const p = bySlug.get(e.page);
-      if (!p) problems.push({ page: "site.config.ts", message: `nav entry names no page: ${e.page}` });
+      if (!p)
+        problems.push({ page: "site.config.ts", message: `nav entry names no page: ${e.page}` });
       listed.add(e.page);
       return { title: e.title ?? p?.title ?? e.page, href: `/${e.page}${e.page ? "/" : ""}` };
     }
     return { title: e.title ?? "", children: (e.children ?? []).map(toItem) };
   };
   const nav = (config.nav ?? []).map(toItem);
-  for (const p of pages) if (!listed.has(p.slug)) nav.push({ title: p.title, href: `/${p.slug}${p.slug ? "/" : ""}` });
+  for (const p of pages)
+    if (!listed.has(p.slug)) nav.push({ title: p.title, href: `/${p.slug}${p.slug ? "/" : ""}` });
   return nav;
 }

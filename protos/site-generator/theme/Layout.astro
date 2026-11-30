@@ -1,11 +1,21 @@
 ---
-interface NavItem { title: string; href?: string; children?: NavItem[] }
+interface NavItem {
+  title: string;
+  href?: string;
+  children?: NavItem[];
+}
 interface Props {
   page: { title: string; description?: string; tags: string[]; slug: string; source: string };
   nav: NavItem[];
   site: {
-    title: string; description?: string; url?: string; lang: string; preview: boolean;
-    analytics?: { provider: string; src: string; websiteId: string }; commit?: string; repo: string;
+    title: string;
+    description?: string;
+    url?: string;
+    lang: string;
+    preview: boolean;
+    analytics?: { provider: string; src: string; websiteId: string };
+    commit?: string;
+    repo: string;
   };
 }
 const { page, nav, site } = Astro.props;

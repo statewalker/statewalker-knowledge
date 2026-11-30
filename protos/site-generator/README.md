@@ -9,6 +9,12 @@ basis for the real `@statewalker/site-generator`, `site-theme` and `site-checks`
 It builds a static site from the `site/` folder of **any Git repository** (or a local folder),
 knows nothing about statewalker, and is verified in headless Chromium.
 
+**Status in this repository.** It sits here, beside the notebook packages it uses, as the
+**reference code and solutions** the kit packages start from: copy and adapt from it, don't
+depend on it. It is outside the pnpm workspace (its own `package.json` and lockfile, installed
+with `--ignore-workspace`), so the workspace's CI, typecheck and releases don't touch it. It is
+removed once the kit is delivered and ready to use (#42).
+
 ## Use
 
 ```sh

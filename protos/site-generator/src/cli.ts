@@ -20,7 +20,9 @@ const { positionals, values } = parseArgs({
 });
 const [command, repo] = positionals;
 if (!["build", "check"].includes(command) || !repo) {
-  console.error("usage: site-generator build|check <repo> [--ref r] [--path p] [--out dist] [--preview]");
+  console.error(
+    "usage: site-generator build|check <repo> [--ref r] [--path p] [--out dist] [--preview]",
+  );
   process.exit(2);
 }
 const started = Date.now();
