@@ -1,0 +1,31 @@
+{
+  "name": "@statewalker/site-generator-proto",
+  "private": true,
+  "type": "module",
+  "description": "Prototype: a generic site generator that builds a static site from the site/ folder in a Git repository.",
+  "bin": {
+    "site-generator": "./src/cli.ts"
+  },
+  "scripts": {
+    "build:fixture": "node --experimental-strip-types src/cli.ts build fixtures/demo-repo --out dist",
+    "verify": "node --experimental-strip-types test/verify.ts dist"
+  },
+  "dependencies": {
+    "@astrojs/react": "^7.1.9",
+    "@observablehq/inputs": "^1.0.1",
+    "@observablehq/notebook-kit": "^2.12.0",
+    "@observablehq/plot": "^0.6.19",
+    "@observablehq/runtime": "^6.1.0",
+    "@statewalker/notebook-build": "0.5.0",
+    "@tailwindcss/vite": "^4.3.5",
+    "astro": "^7.4.13",
+    "d3-dsv": "^3.0.2",
+    "gray-matter": "^4.0.3",
+    "htl": "^1.0.0",
+    "jiti": "^2.7.0",
+    "markdown-it": "^15.0.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tailwindcss": "^4.3.5"
+  }
+}

@@ -1,0 +1,91 @@
+---
+interface NavItem {
+  title: string;
+  href?: string;
+  children?: NavItem[];
+}
+interface Props {
+  page: { title: string; description?: string; tags: string[]; slug: string; source: string };
+  nav: NavItem[];
+  site: {
+    title: string;
+    description?: string;
+    url?: string;
+    lang: string;
+    preview: boolean;
+    analytics?: { provider: string; src: string; websiteId: string };
+    commit?: string;
+    repo: string;
+  };
+}
+const { page, nav, site } = Astro.props;
+const path = `/${page.slug}${page.slug ? "/" : ""}`;
+const canonical = site.url ? new URL(path, site.url).href : undefined;
+const fullTitle = page.slug ? `${page.title} · ${site.title}` : site.title;
+const description = page.description ?? site.description;
+const isActive = (href?: string) => href === path;
+---
+<!doctype html>
+<html lang={site.lang}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{fullTitle}</title>
+    {description && <meta name="description" content={description} />}
+    {canonical && <link rel="canonical" href={canonical} />}
+    {page.tags.length > 0 && <meta name="keywords" content={page.tags.join(", ")} />}
+    {site.preview && <meta name="robots" content="noindex, nofollow" />}
+    <meta property="og:type" content="article" />
+    <meta property="og:title" content={fullTitle} />
+    {description && <meta property="og:description" content={description} />}
+    {canonical && <meta property="og:url" content={canonical} />}
+    <meta property="og:site_name" content={site.title} />
+    <meta name="twitter:card" content="summary" />
+    <script type="application/ld+json" set:html={JSON.stringify({
+      "@context": "https://schema.org", "@type": "TechArticle", headline: page.title,
+      description, url: canonical, isPartOf: { "@type": "WebSite", name: site.title, url: site.url },
+    })} />
+    {site.analytics && <script defer src={site.analytics.src} data-website-id={site.analytics.websiteId} />}
+    <script is:inline>
+      document.documentElement.classList.toggle("dark", matchMedia("(prefers-color-scheme: dark)").matches);
+    </script>
+  </head>
+  <body class="min-h-screen bg-background text-foreground antialiased">
+    <header class="sticky top-0 z-10 border-b border-border bg-background/90 backdrop-blur">
+      <div class="mx-auto flex h-14 max-w-6xl items-center gap-4 px-4">
+        <a href="/" class="font-semibold tracking-tight">{site.title}</a>
+        {site.preview && <span class="rounded bg-amber-500/20 px-2 py-0.5 text-xs text-amber-700 dark:text-amber-300">preview</span>}
+        <span class="ml-auto hidden text-sm text-muted-foreground sm:block">{site.description}</span>
+      </div>
+    </header>
+    <div class="mx-auto grid max-w-6xl gap-8 px-4 py-8 md:grid-cols-[14rem_1fr]">
+      <nav class="text-sm md:sticky md:top-20 md:self-start" aria-label="Site">
+        <ul class="space-y-1">
+          {nav.map((item) => item.children ? (
+            <li class="pt-3">
+              <span class="px-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{item.title}</span>
+              <ul class="mt-1 space-y-1">
+                {item.children.map((c) => (
+                  <li><a href={c.href} class:list={["block rounded px-2 py-1 hover:bg-muted", isActive(c.href) && "bg-muted font-medium text-primary"]}>{c.title}</a></li>
+                ))}
+              </ul>
+            </li>
+          ) : (
+            <li><a href={item.href} class:list={["block rounded px-2 py-1 hover:bg-muted", isActive(item.href) && "bg-muted font-medium text-primary"]}>{item.title}</a></li>
+          ))}
+        </ul>
+      </nav>
+      <main class="notebook min-w-0">
+        <slot />
+        {page.tags.length > 0 && (
+          <p class="mt-10 flex flex-wrap gap-2">
+            {page.tags.map((t) => <span class="rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground">#{t}</span>)}
+          </p>
+        )}
+        <footer class="mt-12 border-t border-border pt-4 text-xs text-muted-foreground">
+          Source: <code>{page.source}</code>{site.commit && <> · built from <code>{site.commit.slice(0, 7)}</code></>}
+        </footer>
+      </main>
+    </div>
+  </body>
+</html>

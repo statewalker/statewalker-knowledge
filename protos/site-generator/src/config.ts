@@ -1,0 +1,38 @@
+/**
+ * The one description of a site: `site/site.config.ts` default-exports `defineSite({...})`.
+ * Paths are relative to the project root (the folder that holds `site/`), except where noted.
+ */
+export interface NavEntry {
+  /** Page slug (`guide/live-cells`) or a group with children. */
+  page?: string;
+  title?: string;
+  children?: NavEntry[];
+}
+
+export interface SiteConfig {
+  title: string;
+  description?: string;
+  /** Public origin, used for canonical URLs, the sitemap and Open Graph tags. */
+  url?: string;
+  lang?: string;
+  /** Theme package name; the generator resolves it. Default: `@statewalker/site-theme`. */
+  theme?: string;
+  /** A CSS file, relative to `site/`, loaded after the theme: the local theme override. */
+  themeOverride?: string;
+  /** Explicit table of contents; pages it doesn't list follow in folder order. */
+  nav?: NavEntry[];
+  /** Project packages cells and components may import, mapped to their source entry. */
+  packages?: Record<string, string>;
+  /** Repository files rendered as pages: file path -> slug. */
+  repoFiles?: Record<string, string>;
+  /** Old URL -> new URL, emitted as `_redirects`. */
+  redirects?: Record<string, string>;
+  /** Extra response headers, emitted as `_headers` for every path. */
+  headers?: Record<string, string>;
+  /** Visitor statistics script (omitted from preview builds). */
+  analytics?: { provider: "umami"; src: string; websiteId: string };
+}
+
+export function defineSite(config: SiteConfig): SiteConfig {
+  return config;
+}

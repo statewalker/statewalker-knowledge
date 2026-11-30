@@ -19,6 +19,8 @@ packages/
   notebook-site/    built site (FilesApi) -> one SiteHandler (Request -> Response)
 apps/
   demo/             private: builds ./notebooks and serves them on localhost:8099
+protos/
+  site-generator/   prototype of the generic site generator: the reference for the site kit
 ```
 
 How the pieces connect:
@@ -41,6 +43,7 @@ How the pieces connect:
 | [@statewalker/notebook-db](packages/notebook-db) | Backs notebook-kit SQL cells with any `@statewalker/db-api` database: a live client, and a build-time precompute that writes the JSON files notebook-kit's cached client fetches. | [npm](https://www.npmjs.com/package/@statewalker/notebook-db) |
 | [@statewalker/notebook-site](packages/notebook-site) | Serves a built notebook site as a `SiteHandler`: pages and attachments from files, modules from a module server (hosted mode) or from the export (static mode), plus the rebuild event stream. | [npm](https://www.npmjs.com/package/@statewalker/notebook-site) |
 | [@statewalker/notebook-demo](apps/demo) | Builds the notebooks in `apps/demo/notebooks` and serves them. | private |
+| [site-generator prototype](protos/site-generator) | Builds and verifies a static site from the `site/` folder of any Git repository. The reference code for the site kit packages; outside the pnpm workspace; removed once the kit ships (#42). | never |
 
 ## How to run it
 
