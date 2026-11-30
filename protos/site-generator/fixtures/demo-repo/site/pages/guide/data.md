@@ -26,7 +26,7 @@ Plot.plot({
   x: {label: "month"},
   y: {grid: true, label: "amount"},
   color: {legend: true},
-  marks: [Plot.barY(rows, {x: (d) => d.month.toISOString().slice(0, 7), y: "amount", fill: "region", tip: true}), Plot.ruleY([0])]
+  marks: [Plot.barY(rows, {x: (d) => d.month.toISOString().slice(0, 7), y: "amount", fill: "region"}), Plot.ruleY([0])]
 })
 ```
 
@@ -34,12 +34,12 @@ Plot.plot({
 Inputs.table(rows, {rows: 8})
 ```
 
-`site/data/build-stats.json.ts` is a **data loader**: it ran in Node when the site was built, and its result is `data/build-stats.json`.
+`site/data/build-stats.json.ts` is a **data loader**: it ran when the site was built (in Node or in a browser tab), with the site's files and fetch only, and its result is `data/build-stats.json`.
 
 ```js
 const stats = FileAttachment("/data/build-stats.json").json();
 ```
 
 ```js
-html`<p>Built at <code data-testid="built-at">${stats.generatedAt}</code> with Node ${stats.node}; fib(10) = ${stats.fib10.join(", ")}.</p>`
+html`<p>Built at <code data-testid="built-at">${stats.generatedAt}</code> in ${stats.runtime ?? stats.node}; fib(10) = ${stats.fib10.join(", ")}.</p>`
 ```

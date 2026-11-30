@@ -1,6 +1,8 @@
-// A data loader: runs at build time in Node; its return value becomes data/build-stats.json.
+// A data loader: runs at build time, in Node or in a browser tab, with the site's FilesApi and
+// fetch only. Its return value becomes data/build-stats.json.
 import { fibonacci } from "../../packages/greeter/src/index.ts";
 
 export default function () {
-  return { generatedAt: new Date().toISOString(), node: process.version, fib10: fibonacci(10) };
+  const runtime = typeof navigator !== "undefined" ? navigator.userAgent : "unknown";
+  return { generatedAt: new Date().toISOString(), runtime, fib10: fibonacci(10) };
 }

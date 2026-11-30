@@ -1,3 +1,7 @@
 .work/
 dist/
+dist-iso/
 node_modules/
+.cache/
+dist-iso-browser/
+iso/screenshots/node/
