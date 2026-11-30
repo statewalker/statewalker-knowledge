@@ -23,7 +23,7 @@ pnpm install --ignore-workspace
 node --experimental-strip-types src/cli.ts build fixtures/demo-repo --out dist
 # any URL git can clone, at a ref, with the project in a subfolder
 node --experimental-strip-types src/cli.ts build https://github.com/statewalker/statewalker-knowledge \
-  --ref proto/site-generator --path protos/site-generator/fixtures/demo-repo --out dist
+  --ref main --path protos/site-generator/fixtures/demo-repo --out dist
 # a preview build: no statistics script, noindex everywhere
 node --experimental-strip-types src/cli.ts build <repo> --preview --out dist-preview
 # check only (what project CI runs): parse, compile cells, snippets, nav, config; no Astro
