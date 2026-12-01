@@ -29,10 +29,7 @@ export async function memFiles(files: Record<string, string>): Promise<FilesApi>
   return fs;
 }
 
-/**
- * Imports a variant's `site.config.ts` text. The file goes under this package's `node_modules`, so
- * vitest's module runner (which skips Node's resolve hooks) resolves `@statewalker/site-generator`.
- */
+/** Imports a variant's `site.config.ts` text (vitest aliases `@statewalker/site-generator`). */
 export async function loadConfigText(text: string): Promise<unknown> {
   const { mkdtempSync, mkdirSync, writeFileSync } = await import("node:fs");
   const { loadSiteConfig } = await import("../src/node/index.ts");

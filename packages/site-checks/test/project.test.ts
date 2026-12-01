@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { checkProject } from "../src/node/index.ts";
 import { FIXTURE_DIR } from "./fixture.ts";
 
-// Under this package's node_modules, so `@statewalker/site-generator` resolves under vitest.
+// Scratch projects go under this package's node_modules (ignored by git).
 const cache = join(FIXTURE_DIR, "../../../node_modules/.cache");
 
 function copyFixture(): string {

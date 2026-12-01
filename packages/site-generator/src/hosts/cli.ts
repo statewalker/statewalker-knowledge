@@ -5,7 +5,8 @@
  *
  *   site-generator build [project-dir] [--out dist] [--cache dir]
  *
- * `project-dir` (default: the current directory) holds `site/`. Exits 1 when the build reports
+ * `project-dir` (default: the current directory) holds `site/`. The static checks of
+ * `@statewalker/site-checks` run first. Exits 1 when the checks or the build report
  * problems, 2 on a usage error.
  */
 import { mkdirSync, rmSync } from "node:fs";
@@ -13,6 +14,7 @@ import { createRequire } from "node:module";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
+import { checkSource } from "@statewalker/site-checks";
 import { NodeFilesApi } from "@statewalker/webrun-files-node";
 import * as esbuild from "esbuild-wasm";
 import { generate } from "../core/generate.ts";
@@ -50,6 +52,7 @@ const { pages, problems } = await generate({
     resolve(values.cache ?? join(homedir(), ".cache/statewalker-site-generator/packages")),
   ),
   esbuild,
+  check: checkSource,
 });
 for (const p of problems) console.error(`✗ ${p.page}: ${p.message}`);
 const cells = pages.reduce((n, p) => n + p.cells.length, 0);

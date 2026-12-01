@@ -19,6 +19,7 @@ export function todayProject(): Record<string, string> {
     `  description: "A demo site built by the generic site generator",`,
     `  url: "https://demo.statewalker.com",`,
     `  themeOverride: "theme/overrides.css",`,
+    `  tags: ["demo", "site-generator", "guide", "cells", "react", "data"],`,
     `  nav: [{ page: "", title: "Home" }, { title: "Guide", children: [{ page: "guide/inputs" }] }],`,
     `});`,
     ``,

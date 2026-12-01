@@ -46,14 +46,13 @@
     "@statewalker/notebook-build": "workspace:^",
     "@statewalker/webrun-files": "catalog:",
     "@statewalker/webrun-files-node": "catalog:",
-    "playwright": "catalog:",
+    "playwright": "catalog:pinned",
     "yaml": "catalog:"
   },
   "devDependencies": {
-    "@statewalker/site-generator": "workspace:^",
     "@statewalker/webrun-files-mem": "catalog:",
     "@types/node": "catalog:",
-    "esbuild-wasm": "catalog:",
+    "esbuild": "catalog:",
     "tsdown": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"

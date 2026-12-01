@@ -1,20 +1,15 @@
-// Builds a project with the kit's generator (`@statewalker/site-generator`'s `generate()`) into a
-// folder, as `site-generator build` does.
+// Builds a project with the kit's Node CLI (`site-generator build`, which runs the static checks
+// first), as a project's CI or the central build does. The generator is a sibling workspace
+// package, run by path: site-checks does not depend on it (the generator depends on site-checks).
+import { execFile } from "node:child_process";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { generate } from "@statewalker/site-generator";
-import { NodeFilesApi } from "@statewalker/webrun-files-node";
-import * as esbuild from "esbuild-wasm";
+import { promisify } from "node:util";
 
 const here = dirname(fileURLToPath(import.meta.url));
-// The theme the generator depends on, resolved from the generator's own folder.
-const require = createRequire(
-  createRequire(import.meta.url).resolve("@statewalker/site-generator/package.json"),
-);
-const themeDir = dirname(require.resolve("@statewalker/site-theme/package.json"));
+const cli = join(here, "../../site-generator/src/hosts/cli.ts");
 const cacheDir = join(here, "../node_modules/.cache/site-generator-packages");
 
 /** Writes `files` as a project, builds it and returns the built site's folder. */
@@ -26,15 +21,20 @@ export async function buildProject(files: Record<string, string>): Promise<strin
     mkdirSync(dirname(join(project, path)), { recursive: true });
     writeFileSync(join(project, path), text);
   }
-  mkdirSync(out, { recursive: true });
-  mkdirSync(cacheDir, { recursive: true });
-  const { problems } = await generate({
-    source: new NodeFilesApi({ rootDir: project }),
-    out: new NodeFilesApi({ rootDir: out }),
-    theme: new NodeFilesApi({ rootDir: themeDir }),
-    cache: new NodeFilesApi({ rootDir: cacheDir }),
-    esbuild,
-  });
-  if (problems.length) throw new Error(`build problems: ${JSON.stringify(problems)}`);
+  await promisify(execFile)(
+    process.execPath,
+    [
+      "--experimental-strip-types",
+      "--no-warnings",
+      cli,
+      "build",
+      project,
+      "--out",
+      out,
+      "--cache",
+      cacheDir,
+    ],
+    { cwd: dirname(cli) },
+  );
   return out;
 }
