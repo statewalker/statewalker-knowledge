@@ -7,7 +7,14 @@ Private until the kit's first release.
 
 ```sh
 site-generator build path/to/project --out dist [--preview]
+site-generator init path/to/project [--title name]
 ```
+
+`init` starts a site: it writes `site/site.config.ts` (naming `@statewalker/site-preset`, with a
+described tag vocabulary) and one page per section the preset requires (home, getting started,
+concepts, architecture, API reference, glossary), which pass `site-generator check` as written. It
+refuses a project that already has `site/`. The core's `initSite(files, { title })` does the same
+over any FilesApi.
 
 ```ts
 import { generate } from "@statewalker/site-generator";
