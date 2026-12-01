@@ -1,0 +1,32 @@
+{
+  "name": "@statewalker/notebook-typecheck",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Type checks the live cells of notebook pages (reactive: a cell sees every other cell's names) against the project's workspace packages, on TypeScript 6.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/statewalker/statewalker-knowledge.git",
+    "directory": "packages/notebook-typecheck"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src"
+  ],
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@types/react": "catalog:",
+    "typescript": "catalog:typecheck"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "vitest": "catalog:"
+  }
+}

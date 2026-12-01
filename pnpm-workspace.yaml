@@ -59,3 +59,8 @@ catalogs:
   typedoc:
     typedoc: 0.28.20
     typescript: 6.0.3
+  # Live cells are type-checked through TypeScript's compiler API with virtual files, which
+  # TypeScript 7 does not ship as a stable API yet (statewalker-root
+  # subjects/sites/research/notebook-cell-validation.md): pinned to the last JavaScript TypeScript.
+  typecheck:
+    typescript: 6.0.3
