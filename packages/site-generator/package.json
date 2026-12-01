@@ -1,0 +1,45 @@
+{
+  "name": "@statewalker/site-generator",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The isomorphic site generator: a project's site/ folder (FilesApi) in, a static site (FilesApi) out.",
+  "license": "MIT",
+  "exports": {
+    ".": "./src/index.ts",
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "site-generator": "./src/hosts/cli.ts"
+  },
+  "files": [
+    "src"
+  ],
+  "scripts": {
+    "test": "pnpm --filter @statewalker/notebook-build run build && vitest run",
+    "test:browser": "pnpm --filter @statewalker/notebook-build run build && vitest run --config vitest.browser.config.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@statewalker/notebook-build": "workspace:^",
+    "@statewalker/site-theme": "workspace:^",
+    "@statewalker/webrun-bundler": "catalog:",
+    "@statewalker/webrun-files": "catalog:",
+    "@statewalker/webrun-files-composite": "catalog:",
+    "@statewalker/webrun-files-mem": "catalog:",
+    "@statewalker/webrun-files-node": "catalog:",
+    "@statewalker/webrun-modules": "catalog:",
+    "esbuild-wasm": "catalog:",
+    "markdown-it": "catalog:",
+    "tailwindcss": "catalog:",
+    "yaml": "catalog:"
+  },
+  "devDependencies": {
+    "@types/markdown-it": "catalog:",
+    "@types/node": "catalog:",
+    "esbuild": "catalog:",
+    "playwright": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}
