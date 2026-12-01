@@ -83,3 +83,25 @@ describe("generate() over an in-memory project", () => {
     expect(home.cells[0].mode).toBe("js");
   });
 });
+
+describe("generate() with static checks", () => {
+  it("runs them on the project and its config, and builds nothing when they report problems", async () => {
+    const out = new MemFilesApi();
+    const seen: string[] = [];
+    const result = await generate({
+      source: await fixtureFiles(),
+      out,
+      theme: new NodeFilesApi({ rootDir: themeDir }),
+      cache: new NodeFilesApi({ rootDir: cacheDir }),
+      esbuild,
+      check: async ({ files, config }) => {
+        seen.push(config.title, String(await files.exists("/site/pages/index.md")));
+        return [{ page: "site/pages/index.md", message: "missing snippet" }];
+      },
+    });
+    expect(seen).toEqual(["Tracer site", "true"]);
+    expect(result.problems).toEqual([{ page: "site/pages/index.md", message: "missing snippet" }]);
+    expect(await out.exists("/index.html")).toBe(false);
+    expect(await out.exists("/build.json")).toBe(false);
+  }, 300_000);
+});
