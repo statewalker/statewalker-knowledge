@@ -462,7 +462,10 @@ export async function generate(o: GenerateOptions): Promise<GenerateResult> {
   if (demosIndex) {
     const page = { title: "Demos", description: `The demos of ${config.title}.`, slug: "demos" };
     const html = demosHtml(config.title, o.demos ?? []);
-    await write("demos", render({ page, nav, site, html, assets: { css: cssUrl } }));
+    await write(
+      "demos",
+      render({ page, nav, site, html, assets: { css: cssUrl, site: themeUrl } }),
+    );
   }
   lap("render");
 

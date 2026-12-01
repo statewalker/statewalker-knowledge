@@ -71,6 +71,23 @@ describe("a normal build with statistics", () => {
   });
 });
 
+describe("the demos index of a build with statistics", () => {
+  let out: FilesApi;
+  beforeAll(async () => {
+    ({ out } = await build(FIXTURE, {
+      demos: [{ name: "chat", title: "Chat", url: "https://chat.demo.example.com/" }],
+    }));
+  }, 300_000);
+
+  it("marks each demo link for the theme's demo-launch event and loads the event script", async () => {
+    const html = await read(out, "/demos/index.html");
+    expect(html).toMatch(/<a href="https:\/\/chat\.demo\.example\.com\/"[^>]* data-demo="chat"/);
+    expect(html.match(STATS_SCRIPT) ?? []).toHaveLength(1);
+    const code = (await moduleScripts(out, html)).join("\n");
+    expect(code).toContain("demo-launch");
+  });
+});
+
 describe("a preview build", () => {
   let out: FilesApi;
   beforeAll(async () => {
