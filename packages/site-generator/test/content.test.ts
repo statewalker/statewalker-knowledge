@@ -151,6 +151,35 @@ describe("pages the navigation does not list", () => {
   }, 300_000);
 });
 
+describe("snippets", () => {
+  it("show the file region byte for byte, blank lines and markdown-looking lines included", async () => {
+    const out = new MemFilesApi();
+    const script = [
+      "#!/bin/sh",
+      "# #region setup",
+      "set -e",
+      "",
+      "# Install the tools",
+      "npm install",
+      "",
+      "- not a list",
+      "# #endregion",
+      "",
+    ].join("\n");
+    const page = ["# Snippet", "", '```sh src="snip.sh#setup"', "```", "", "After."].join("\n");
+    const { problems } = await build(
+      demoFiles({ "snip.sh": script, "site/pages/snip.md": `${page}\n` }),
+      out,
+    );
+    expect(problems).toEqual([]);
+    const html = await read(out, "/snip/index.html");
+    expect(html).toContain(
+      '<pre><code class="language-sh">set -e\n\n# Install the tools\nnpm install\n\n- not a list</code></pre>',
+    );
+    expect(html).toContain("<p>After.</p>");
+  }, 300_000);
+});
+
 describe("a broken site/ folder reports problems", () => {
   const page = "site/pages/guide/getting-started.md";
   const original = demoFiles()[page]!;

@@ -44,16 +44,18 @@ const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const SNIPPET = /^```(\w+)[ \t]+src="([^"]+)"[^\n]*\n([\s\S]*?)^```[ \t]*$/gm;
 
 /**
- * Replaces every snippet fence with the code it names, cut from the project's file (the
- * `#region <name>` … `#endregion` lines, or the whole file) and dedented, so shown code is code
- * that is tested. A missing file or region is a problem.
+ * Replaces every snippet fence with a placeholder (an HTML comment, which markdown passes through
+ * untouched) for the code it names, cut from the project's file (the `#region <name>` …
+ * `#endregion` lines, or the whole file) and dedented, so shown code is code that is tested. The
+ * placeholders are filled after markdown rendering, so the code reaches the page byte for byte
+ * (blank lines, lines that look like markdown). A missing file or region is a problem.
  */
 async function expandSnippets(
   text: string,
   project: FilesApi,
   page: string,
   problems: Problem[],
-): Promise<string> {
+): Promise<{ text: string; snippets: Map<string, string> }> {
   const replacements: string[] = [];
   for (const m of text.matchAll(SNIPPET)) {
     const lang = m[1] ?? "";
@@ -92,8 +94,21 @@ async function expandSnippets(
         `<pre><code class="language-${escapeHtml(lang)}">${escapeHtml(code)}</code></pre></figure>`,
     );
   }
+  const nonce = crypto.randomUUID();
+  const snippets = new Map<string, string>();
   let i = 0;
-  return text.replace(SNIPPET, () => replacements[i++] ?? "");
+  const expanded = text.replace(SNIPPET, () => {
+    const token = `<!--snippet-${nonce}-${i}-->`;
+    snippets.set(token, replacements[i++] ?? "");
+    return token;
+  });
+  return { text: expanded, snippets };
+}
+
+/** Puts the snippets' HTML in place of their placeholders. */
+function fillSnippets(html: string, snippets: Map<string, string>): string {
+  if (!snippets.size) return html;
+  return html.replace(/<!--snippet-[0-9a-f-]+-\d+-->/g, (token) => snippets.get(token) ?? token);
 }
 
 function frontMatterTags(value: unknown, source: string, problems: Problem[]): string[] {
@@ -140,14 +155,16 @@ export async function buildPage(
   problems: Problem[],
 ): Promise<PageModel> {
   const fm = frontMatter(text);
-  const nb = parseMarkdown(await expandSnippets(fm.content, project, source, problems));
+  const expanded = await expandSnippets(fm.content, project, source, problems);
+  const nb = parseMarkdown(expanded.text);
   const defs = transpileNotebook(nb, new Map());
   const prose = new Map(nb.cells.map((c) => [c.id, c.value]));
   const parts: string[] = [];
   const defines: string[] = [];
   for (const cell of defs) {
     if (cell.mode === "md" || (!cell.body && !cell.error)) {
-      parts.push(`<div class="prose-block">${md.render(prose.get(cell.id) ?? "")}</div>`);
+      const html = fillSnippets(md.render(prose.get(cell.id) ?? ""), expanded.snippets);
+      parts.push(`<div class="prose-block">${html}</div>`);
     } else if (cell.error) {
       problems.push({ page: source, message: `cell ${cell.id} (${cell.mode}): ${cell.error}` });
       parts.push(
