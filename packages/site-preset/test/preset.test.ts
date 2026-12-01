@@ -1,5 +1,7 @@
 // The statewalker preset's rules, run by site-checks' `checkSource` over a complete fixture site:
 // it passes, and each broken variant fails with a problem naming the file and the cause.
+
+import { readFileSync } from "node:fs";
 import { checkSource, type SiteConfigLike } from "@statewalker/site-checks";
 import { describe, expect, it } from "vitest";
 import statewalkerPreset, { createStatewalkerPreset } from "../src/index.ts";
@@ -21,6 +23,11 @@ describe("the statewalker preset", () => {
   it("is named after its package and names the default tokens", () => {
     expect(statewalkerPreset.name).toBe("@statewalker/site-preset");
     expect(statewalkerPreset.tokens).toMatch(/tokens\.css$/);
+  });
+
+  it("gives the generator the same tokens as its tokens.css", () => {
+    const file = readFileSync(new URL("../src/tokens.css", import.meta.url), "utf8");
+    expect(statewalkerPreset.tokensCss).toBe(file);
   });
 
   it("finds no problem in a complete site", async () => {

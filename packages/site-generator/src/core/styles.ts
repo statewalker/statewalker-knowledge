@@ -11,6 +11,8 @@ export async function buildCss(opts: {
   store: Store;
   pins: Record<string, string>;
   themeCss: string;
+  /** The preset's tokens: after the theme, before the override. */
+  presetCss?: string;
   overrideCss?: string;
   /** Texts the classes are found in: the pages' HTML and cells, the theme's and site's components. */
   sources: string[];
@@ -31,6 +33,7 @@ export async function buildCss(opts: {
     inputsCss,
     kitInputs,
     opts.themeCss,
+    opts.presetCss ?? "",
     opts.overrideCss ?? "",
   ].join("\n");
   return compileTailwind({ css, sources: opts.sources });

@@ -14,6 +14,7 @@ export const SEAM1_FILES = [
   "seo.test.ts",
   "content.test.ts",
   "api-reference.test.ts",
+  "init.test.ts",
 ];
 
 /**
