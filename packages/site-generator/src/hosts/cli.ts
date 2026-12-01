@@ -249,6 +249,7 @@ async function buildSite(o: {
   commit?: string;
   analytics?: SiteConfigAnalytics;
   demos?: ListedDemo[];
+  privacy?: string;
 }): Promise<boolean> {
   const t0 = Date.now();
   const projectDir = o.projectDir;
@@ -266,6 +267,7 @@ async function buildSite(o: {
     commit: o.commit,
     analytics: o.analytics,
     demos: o.demos,
+    privacy: o.privacy,
     check: ({ files, config }) => {
       const preset = config.preset === undefined ? undefined : presets[config.preset];
       if (config.preset !== undefined && !preset)
@@ -442,6 +444,7 @@ if (command === "build-all" || command === "demos" || values.site !== undefined)
             statistics && site.statistics
               ? { provider: "umami", src: statistics.src, websiteId: site.statistics }
               : undefined,
+          privacy: registry.defaults.privacy,
         })) && ok;
     } catch (error) {
       console.error(`✗ ${site.name}: ${(error as Error).message}`);

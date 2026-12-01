@@ -31,11 +31,21 @@ export interface LayoutProps {
     preview?: boolean;
     /** Absolute URL of the site's social card (Open Graph and Twitter image). */
     ogImage?: string;
+    /** The privacy page the footer links: what is measured and why. */
+    privacy?: string;
+    /**
+     * The Umami statistics script (left out of preview builds): its URL, the site's website id and
+     * the host names it counts (`data-domains`).
+     */
+    statistics?: { src: string; websiteId: string; domains?: string };
   };
   /** Body HTML: prose and cell roots. */
   html: string;
-  /** Hashed asset URLs. */
-  assets: { css: string; script?: string };
+  /**
+   * Hashed asset URLs: the stylesheet, the theme's script (`client/site`: snippet copy, statistics
+   * events) and the page's own script (its cells, the tag filter).
+   */
+  assets: { css: string; site?: string; script?: string };
   /** Rendered after the body HTML: generated pages (tag pages) put their content here. */
   children?: ReactNode;
 }
@@ -128,7 +138,16 @@ export function Layout({ page, nav, site, html, assets, children }: LayoutProps)
           dangerouslySetInnerHTML={{ __html: COLOR_SCHEME_SCRIPT }}
         />
         <link rel="stylesheet" href={assets.css} />
+        {site.statistics && (
+          <script
+            defer
+            src={site.statistics.src}
+            data-website-id={site.statistics.websiteId}
+            data-domains={site.statistics.domains}
+          />
+        )}
         {assets.script && <script type="module" src={assets.script} />}
+        {assets.site && <script type="module" src={assets.site} />}
       </head>
       <body className="min-h-screen bg-background text-foreground antialiased">
         <header className="sticky top-0 z-10 border-b border-border bg-background/90 backdrop-blur">
@@ -162,6 +181,14 @@ export function Layout({ page, nav, site, html, assets, children }: LayoutProps)
               {site.commit && (
                 <>
                   {page.source ? " · " : ""}built from <code>{site.commit.slice(0, 7)}</code>
+                </>
+              )}
+              {site.privacy && (
+                <>
+                  {page.source || site.commit ? " · " : ""}
+                  <a href={site.privacy} className="underline hover:text-foreground">
+                    Privacy
+                  </a>
                 </>
               )}
             </footer>

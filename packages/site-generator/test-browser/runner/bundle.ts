@@ -12,6 +12,7 @@ const testDir = resolve(here, "../../test");
 export const SEAM1_FILES = [
   "generate.test.ts",
   "seo.test.ts",
+  "statistics.test.ts",
   "content.test.ts",
   "api-reference.test.ts",
   "init.test.ts",

@@ -27,3 +27,7 @@ import { greet } from "@demo/greeter";
 const message: string = greet("site generator");
 display(message);
 ```
+
+Find it [on npm](https://www.npmjs.com/package/@demo/greeter) and [on GitHub](https://github.com/statewalker/demo-greeter), read [the background](https://example.com/greetings), or <a href="https://demo.statewalker.com/greeter/" data-demo="greeter">launch the demo</a>.
+
+<button type="button" data-umami-event="greet-button" data-umami-event-who="world">Greet</button>

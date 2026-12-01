@@ -63,6 +63,11 @@ export interface SiteConfig {
   demos?: DemoConfig[];
   /** Visitor statistics script (omitted from preview builds). */
   analytics?: { provider: "umami"; src: string; websiteId: string };
+  /**
+   * The privacy page every footer links (an absolute URL or a path): what is measured and why. A
+   * build with statistics needs one.
+   */
+  privacy?: string;
 }
 
 /** A demo as `site.config.ts` declares it (see `@statewalker/site-generator-demos`). */

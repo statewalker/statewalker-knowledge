@@ -117,7 +117,10 @@ beforeAll(async () => {
   writeFileSync(
     registry,
     JSON.stringify({
-      defaults: { statistics: { src: "https://stats.example.com/script.js" } },
+      defaults: {
+        statistics: { src: "https://stats.example.com/script.js" },
+        privacy: "https://hub.example.com/privacy/",
+      },
       sites: [
         { name: "local-site", repo: "../local", sources: { root: ROOT_SOURCE } },
         {
@@ -186,6 +189,15 @@ describe("site-generator build-all", () => {
     // The registry's statistics: the script's origin is in the CSP.
     expect(readFileSync(join(out, "git-site/_headers"), "utf8")).toContain(
       "https://stats.example.com",
+    );
+    // ... its script with the site's id, and the registry's privacy page in every footer.
+    expect(concepts).toMatch(
+      /<script[^>]*src="https:\/\/stats\.example\.com\/script\.js"[^>]*data-website-id="site-id"/,
+    );
+    expect(concepts).toContain('href="https://hub.example.com/privacy/"');
+    // A site without a statistics id loads no script.
+    expect(readFileSync(join(out, "local-site/index.html"), "utf8")).not.toContain(
+      "stats.example.com",
     );
 
     expect(JSON.parse(readFileSync(join(out, "git-site/data/env.json"), "utf8"))).toEqual({

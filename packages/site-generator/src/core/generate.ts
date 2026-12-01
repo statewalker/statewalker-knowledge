@@ -55,6 +55,8 @@ export interface GenerateOptions {
    * registry gives each site its website id).
    */
   analytics?: SiteConfig["analytics"];
+  /** The privacy page every footer links, in place of the config's `privacy`. */
+  privacy?: string;
   log?: (msg: string) => void;
   /**
    * Static checks run on the project once its config is loaded, before anything is built; the
@@ -241,6 +243,14 @@ export async function generate(o: GenerateOptions): Promise<GenerateResult> {
     ws.aliases[name] = `/project/${entry}`;
   }
   if (o.analytics) config.analytics = o.analytics;
+  if (o.privacy) config.privacy = o.privacy;
+  // Visitors are told what is measured: a build with statistics links a privacy page.
+  if (config.analytics && !o.preview && !config.privacy) {
+    problems.push({
+      page: "site.config.ts",
+      message: "analytics needs a privacy page: set privacy",
+    });
+  }
   // The statistics script: its origin goes into the CSP, so it must be an absolute http(s) URL.
   if (config.analytics && !isHttpUrl(config.analytics.src)) {
     problems.push({
@@ -320,6 +330,9 @@ export async function generate(o: GenerateOptions): Promise<GenerateResult> {
     `import "@statewalker/site-theme/client/tag-filter";`,
   );
   names.set("filter", "tag-filter");
+  // The theme's script on every page: snippet copy buttons and the statistics events.
+  entries.theme = await bundler.entry("theme.js", `import "@statewalker/site-theme/client/site";`);
+  names.set("theme", "theme");
   const urls = new Map<string, string>(); // entry key -> URL
   const bundled = await bundler.bundleEntries(entries, { minify: true });
   const assets = new Map<string, string>(); // asset name -> code
@@ -343,6 +356,7 @@ export async function generate(o: GenerateOptions): Promise<GenerateResult> {
     if (url) scripts.set(p.slug, url);
   }
   const filterUrl = urls.get("filter");
+  const themeUrl = urls.get("theme");
   lap("bundles");
 
   // 5. CSS: Tailwind compiled for the classes the theme, the site's components and the pages use.
@@ -385,6 +399,16 @@ export async function generate(o: GenerateOptions): Promise<GenerateResult> {
     repo: o.repo ?? "",
     preview: !!o.preview,
     ogImage: ogImageUrl,
+    privacy: config.privacy,
+    // Statistics in normal builds only: a preview is never counted.
+    statistics:
+      config.analytics && !o.preview
+        ? {
+            src: config.analytics.src,
+            websiteId: config.analytics.websiteId,
+            domains: origin ? new URL(origin).hostname : undefined,
+          }
+        : undefined,
   };
   const written: { path: string; html: string }[] = [];
   const write = async (slug: string, html: string) => {
@@ -406,7 +430,7 @@ export async function generate(o: GenerateOptions): Promise<GenerateResult> {
         nav,
         site,
         html: p.html,
-        assets: { css: cssUrl, script: scripts.get(p.slug) },
+        assets: { css: cssUrl, site: themeUrl, script: scripts.get(p.slug) },
       }),
     );
   }
@@ -422,11 +446,17 @@ export async function generate(o: GenerateOptions): Promise<GenerateResult> {
     for (const { tag, pages: tagged } of tags) {
       const slug = tagHref(tag).slice(1, -1);
       const page = { title: `Tag: ${tag}`, description: `Pages tagged ${tag}.`, slug };
-      const props = { page, nav, site, html: "", assets: { css: cssUrl } };
+      const props = { page, nav, site, html: "", assets: { css: cssUrl, site: themeUrl } };
       await write(slug, renderTagPage(props, tag, tagged));
     }
     const page = { title: "Tags", description: `Every tag of ${config.title}.`, slug: "tags" };
-    const props = { page, nav, site, html: "", assets: { css: cssUrl, script: filterUrl } };
+    const props = {
+      page,
+      nav,
+      site,
+      html: "",
+      assets: { css: cssUrl, site: themeUrl, script: filterUrl },
+    };
     await write("tags", renderTagIndex(props, tags));
   }
   if (demosIndex) {

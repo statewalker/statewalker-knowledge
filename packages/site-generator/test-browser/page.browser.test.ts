@@ -12,6 +12,7 @@ import { chromium } from "playwright";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { FIXTURE } from "../test/fixture.ts";
 import { type HeaderRule, headersFor, parseHeaders } from "./headers.ts";
+import { isStatistics, stubStatistics } from "./statistics-stub.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const cli = join(here, "../src/hosts/cli.ts");
@@ -75,8 +76,9 @@ it("shows the cell's output with no console error", async () => {
     page.on("pageerror", (e) => errors.push(e.message));
     const offOrigin: string[] = [];
     page.on("request", (r) => {
-      if (!r.url().startsWith(origin)) offOrigin.push(r.url());
+      if (!r.url().startsWith(origin) && !isStatistics(r.url())) offOrigin.push(r.url());
     });
+    await stubStatistics(page);
     await page.goto(`${origin}/`);
     await expect.poll(() => page.getByTestId("answer").textContent()).toBe("The answer is 42");
     expect(await page.title()).toBe("Tracer site");
@@ -103,6 +105,7 @@ it("holds the CSP from _headers on every page, with no violation reported", asyn
   try {
     for (const path of paths) {
       const page = await browser.newPage();
+      await stubStatistics(page);
       await page.addInitScript(() => {
         const seen: string[] = [];
         (window as unknown as { __cspViolations: string[] }).__cspViolations = seen;

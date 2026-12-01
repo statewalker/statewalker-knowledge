@@ -73,6 +73,7 @@ export async function checkBuiltSite(opts: CheckSiteOptions): Promise<RuntimeRep
       await statisticsCheck(light, at);
       await inputChecks(light, p, at);
       await reactChecks(light, at);
+      await statisticsEventChecks(light, at);
       const violations = await light.violations();
       at("the CSP holds", violations.length === 0, list(violations));
       await light.close();
@@ -181,6 +182,71 @@ async function statisticsCheck(o: OpenedPage, at: At) {
   if (!stats.length) return;
   const missing = stats.filter((src) => !o.statistics.includes(src));
   at("statistics script loads", missing.length === 0, `not requested: ${missing.join(", ")}`);
+}
+
+/**
+ * The interactions the theme records, in the order an element is classified (a demo's link to
+ * GitHub is a demo launch): the event each sends and the elements of its kind. Link kinds count
+ * only links off the site's origin.
+ */
+const TRACKED: { event: string; selector: string; link?: boolean }[] = [
+  { event: "demo-launch", selector: "[data-demo]" },
+  { event: "snippet-copy", selector: "[data-snippet-copy]" },
+  { event: "npm-click", selector: 'a[href*="npmjs.com/package/"]', link: true },
+  { event: "github-click", selector: 'a[href^="https://github.com/"]', link: true },
+  { event: "outbound-link", selector: 'a[href^="http://"], a[href^="https://"]', link: true },
+];
+
+/**
+ * With a statistics script on the page: clicking the first `data-umami-event` element and the
+ * first element of each tracked kind (links kept from navigating) sends exactly one event of its
+ * name to the (stubbed) statistics host.
+ */
+async function statisticsEventChecks(o: OpenedPage, at: At) {
+  const scripts = await o.page
+    .locator("script[src]")
+    .evaluateAll((s) => s.map((e) => (e as HTMLScriptElement).src));
+  if (!scripts.some((src) => o.isStatistics(src))) return;
+  const targets = await o.page.evaluate((tracked) => {
+    const all = [...document.querySelectorAll("*")];
+    const found: { event: string; index: number }[] = [];
+    const umami = document.querySelector("[data-umami-event]");
+    if (umami)
+      found.push({
+        event: umami.getAttribute("data-umami-event") ?? "",
+        index: all.indexOf(umami),
+      });
+    const kindOf = (el: Element) =>
+      tracked.find(
+        (t) =>
+          el.closest(t.selector) &&
+          (!t.link ||
+            new URL(el.closest("a")?.getAttribute("href") ?? "", location.href).origin !==
+              location.origin),
+      )?.event;
+    for (const { event, selector } of tracked) {
+      const el = [...document.querySelectorAll(selector)].find(
+        (e) => !e.closest("[data-umami-event]") && kindOf(e) === event,
+      );
+      if (el) found.push({ event, index: all.indexOf(el) });
+    }
+    // Links stay on the page: the click is counted, the navigation dropped.
+    addEventListener("click", (e) => {
+      if (e.target instanceof Element && e.target.closest("a[href]")) e.preventDefault();
+    });
+    return found;
+  }, TRACKED);
+  for (const { event, index } of targets) {
+    const before = o.events.length;
+    await o.page.evaluate((i) => (document.querySelectorAll("*")[i] as HTMLElement).click(), index);
+    await o.page.waitForTimeout(300);
+    const sent = o.events.slice(before).filter((e) => e.name !== undefined);
+    at(
+      `statistics event "${event}" fires once`,
+      sent.length === 1 && sent[0]?.name === event,
+      `sent ${sent.map((e) => e.name).join(", ") || "nothing"}`,
+    );
+  }
 }
 
 /** Inputs whose cell feeds others: changing each one changes what a dependent cell shows. */

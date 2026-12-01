@@ -4,7 +4,7 @@ import { cpSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
-import { checkBuiltSite, type RuntimeReport } from "../src/runtime/index.ts";
+import { checkBuiltSite, openSiteSession, type RuntimeReport } from "../src/runtime/index.ts";
 import { fixture } from "../test/fixture.ts";
 import { buildProject } from "./build.ts";
 
@@ -174,5 +174,73 @@ describe("a broken built site fails with a problem naming the page and the cause
       pages: ["guide/live-cells"],
     });
     expect(problems).toContainEqual(problem);
+  });
+});
+
+describe("statistics (the statistics host stubbed)", () => {
+  it("load the statistics script on every page", () => {
+    const loads = report.checks.filter((c) => c.check === "statistics script loads");
+    expect(loads.map((c) => [c.page, c.ok]).sort()).toEqual(
+      [
+        "/",
+        "/changelog/",
+        "/glossary/",
+        "/guide/data/",
+        "/guide/getting-started/",
+        "/guide/live-cells/",
+        "/readme/",
+      ].map((page) => [page, true]),
+    );
+  });
+
+  it("see one event for each tracked interaction and for a data-umami-event element", () => {
+    const events = report.checks.filter((c) => c.check.startsWith("statistics event"));
+    // Other pages have outbound links and snippets too: every event check passes.
+    expect(events.filter((c) => !c.ok)).toEqual([]);
+    const page = events.filter((c) => c.page === "/guide/getting-started/");
+    expect(page.map((c) => [c.page, c.check, c.ok])).toEqual([
+      ["/guide/getting-started/", 'statistics event "greet-button" fires once', true],
+      ["/guide/getting-started/", 'statistics event "demo-launch" fires once', true],
+      ["/guide/getting-started/", 'statistics event "snippet-copy" fires once', true],
+      ["/guide/getting-started/", 'statistics event "npm-click" fires once', true],
+      ["/guide/getting-started/", 'statistics event "github-click" fires once', true],
+      ["/guide/getting-started/", 'statistics event "outbound-link" fires once', true],
+    ]);
+  });
+
+  it("carry the interaction's properties to the statistics host", async () => {
+    const session = await openSiteSession({ dir: dist });
+    try {
+      const o = await session.open("guide/getting-started");
+      const visits = o.events.filter((e) => e.name === undefined);
+      expect(visits).toHaveLength(1);
+      expect(visits[0]?.website).toBe("00000000-0000-0000-0000-000000000000");
+      await o.page.evaluate(() => {
+        addEventListener("click", (e) => e.preventDefault());
+        for (const selector of [
+          'a[href*="npmjs.com"]',
+          'a[href*="github.com"]',
+          "[data-demo]",
+          "[data-snippet-copy]",
+          'a[href="https://example.com/greetings"]',
+          "[data-umami-event]",
+        ])
+          (document.querySelector(selector) as HTMLElement).click();
+      });
+      await o.page.waitForTimeout(500);
+      expect(o.events.filter((e) => e.name).map((e) => [e.name, e.data])).toEqual([
+        ["npm-click", { package: "@demo/greeter" }],
+        ["github-click", { repo: "statewalker/demo-greeter" }],
+        ["demo-launch", { demo: "greeter" }],
+        ["snippet-copy", { file: "packages/greeter/src/index.ts" }],
+        ["outbound-link", { url: "https://example.com/greetings" }],
+        ["greet-button", { who: "world" }],
+      ]);
+      expect(await o.violations()).toEqual([]);
+      expect(o.offOrigin).toEqual([]);
+      await o.close();
+    } finally {
+      await session.close();
+    }
   });
 });
