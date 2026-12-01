@@ -6,7 +6,7 @@ browser tab (ADR `subjects/sites/adr/2026-11-30-isomorphic-site-generator.md` in
 Private until the kit's first release.
 
 ```sh
-site-generator build path/to/project --out dist
+site-generator build path/to/project --out dist [--preview]
 ```
 
 ```ts
@@ -37,12 +37,26 @@ by the host.
    webrun-bundler with pinned packages (`PINS`).
 6. Tailwind compiles only the classes the theme, the site's components and the pages use, over
    the theme's tokens and the site's `themeOverride`.
-7. `_redirects` holds `redirects` (`from to 301`); `build.json` records the pages and their cells.
+7. Front-matter `tags` must come from the config's `tags` vocabulary (an undeclared tag is a
+   problem). Each tag gets a page at `/tags/<tag>/`, and `/tags/` lists them with a filter.
+8. Every page's head carries the description, canonical URL, Open Graph and Twitter tags, one
+   `article:tag` per tag and JSON-LD (`TechArticle` in its `WebSite`); no keywords meta. The
+   config's `ogImage` (relative to `site/`) is copied to `/social-card.<ext>`: the site's one
+   social card.
+9. `_redirects` holds `redirects` (`from to 301`). `_headers` sets the security headers and a
+   strict CSP: `default-src 'self'`, inline scripts only by the hash of the ones the theme
+   renders, the statistics host (`analytics.src`) for scripts and events, plus the config's `csp`
+   extension per directive (`csp: { "frame-src": ["https://demo.example.com"] }`). `robots.txt`
+   names `sitemap.xml`, which lists every page and tag page (both need the config's `url`).
+10. `build.json` records the pages and their cells.
 
 Missing snippet files or regions, cell syntax errors, nav entries naming no page, missing
-`packages` or `repoFiles` entries and failing loaders are returned as `problems`.
+`packages` or `repoFiles` entries, failing loaders and undeclared tags are returned as `problems`.
 
-`_headers`, the sitemap, tags and the browser host follow in later tickets of the spec
+A preview build (`preview: true`, `--preview`) is marked `noindex` three ways: a robots meta on
+every page, `X-Robots-Tag: noindex` in `_headers` and `Disallow: /` in `robots.txt`.
+
+The browser host follows in a later ticket of the spec
 statewalker-root#490.
 
 ## Tests
@@ -51,6 +65,7 @@ statewalker-root#490.
   that must not import `node:*`. The first run fetches packages from the npm registry into
   `node_modules/.cache/site-generator-packages`.
   `test/fixtures/demo-repo` is the prototype's demo project, built whole and in broken variants.
-- `pnpm test:browser`: builds the fixtures with the CLI and opens them in Chromium (Playwright):
-  cells run, inputs drive them, data renders, nothing is fetched off-origin, dark mode and phone
-  width work. `SITE_SCREENSHOT=page.png` and `SITE_SCREENSHOTS=<path prefix>` keep screenshots.
+- `pnpm test:browser`: builds the fixtures with the CLI, serves them with their `_headers`
+  applied and opens them in Chromium (Playwright): cells run, inputs drive them, data renders,
+  nothing is fetched off-origin, no console error or CSP violation, dark mode and phone width
+  work. `SITE_SCREENSHOT=page.png` and `SITE_SCREENSHOTS=<path prefix>` keep screenshots.

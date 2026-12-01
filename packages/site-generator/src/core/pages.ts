@@ -14,6 +14,7 @@ export interface PageModel {
   slug: string;
   title: string;
   description?: string;
+  tags: string[];
   source: string;
   html: string;
   cellsModule: string;
@@ -95,6 +96,32 @@ async function expandSnippets(
   return text.replace(SNIPPET, () => replacements[i++] ?? "");
 }
 
+function frontMatterTags(value: unknown, source: string, problems: Problem[]): string[] {
+  if (value === undefined || value === null) return [];
+  const list = Array.isArray(value) ? value : [value];
+  if (list.some((t) => typeof t !== "string")) {
+    problems.push({ page: source, message: "front-matter tags must be strings" });
+    return [];
+  }
+  return list as string[];
+}
+
+/** Every page tag must come from the site's vocabulary (`tags` in `site.config.ts`). */
+export function checkTags(pages: PageModel[], config: SiteConfig, problems: Problem[]): void {
+  const declared = new Set(config.tags ?? []);
+  const list = [...declared].join(", ") || "none declared";
+  for (const p of pages) {
+    for (const t of p.tags) {
+      if (!declared.has(t)) {
+        problems.push({
+          page: p.source,
+          message: `tag "${t}" is not declared in site.config.ts (tags: ${list})`,
+        });
+      }
+    }
+  }
+}
+
 function defineCall(cell: CellDefinition): string {
   const state = `{root: document.getElementById("cell-${cell.id}"), variables: [], expanded: []}`;
   const output = cell.output === undefined ? "" : `"output":${JSON.stringify(cell.output)},`;
@@ -135,6 +162,7 @@ export async function buildPage(
     slug,
     title: (fm.data.title as string | undefined) ?? nb.title ?? slug,
     description: fm.data.description as string | undefined,
+    tags: frontMatterTags(fm.data.tags, source, problems),
     source,
     html: parts.join("\n"),
     cellsModule: defines.length

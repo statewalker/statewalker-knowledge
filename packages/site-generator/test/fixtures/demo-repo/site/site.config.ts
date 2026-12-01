@@ -6,6 +6,7 @@ export default defineSite({
   url: "https://demo.statewalker.com",
   theme: "@statewalker/site-theme",
   themeOverride: "theme/overrides.css",
+  tags: ["demo", "site-generator", "guide", "cells", "react", "data"],
   nav: [
     { page: "", title: "Home" },
     {

@@ -14,8 +14,19 @@ import {
   writeBytes,
   writeText,
 } from "./fs.ts";
+import {
+  contentSecurityPolicy,
+  cspHash,
+  headersFile,
+  inlineScripts,
+  pageHref,
+  robotsTxt,
+  sitemapXml,
+  tagHref,
+  tagIndex,
+} from "./outputs.ts";
 import { pinnedPackages } from "./packages.ts";
-import { buildNav, collectPages, type PageModel, type Problem } from "./pages.ts";
+import { buildNav, checkTags, collectPages, type PageModel, type Problem } from "./pages.ts";
 import { PINS } from "./pins.ts";
 import { buildCss } from "./styles.ts";
 
@@ -32,6 +43,8 @@ export interface GenerateOptions {
   /** Versions every page gets (React, notebook-kit, Tailwind…). Default: {@link PINS}. */
   pins?: Record<string, string>;
   fetch?: typeof fetch;
+  /** A preview build: marked `noindex` (meta, `X-Robots-Tag`, `Disallow: /`), no statistics. */
+  preview?: boolean;
   repo?: string;
   commit?: string;
   log?: (msg: string) => void;
@@ -98,6 +111,14 @@ export async function generate(o: GenerateOptions): Promise<GenerateResult> {
   // 2. Page models and navigation.
   const pages = await collectPages(o.source, config, problems);
   const nav = buildNav(pages, config, problems);
+  checkTags(pages, config, problems);
+  const ogImage = config.ogImage ? `/site/${config.ogImage}` : undefined;
+  if (ogImage && !(await o.source.exists(ogImage))) {
+    problems.push({
+      page: "site.config.ts",
+      message: `ogImage names no file: site/${config.ogImage}`,
+    });
+  }
   lap("pages");
 
   // Data: static files copied, loaders (`name.ext.ts`) run with the site's files and fetch only.
@@ -112,12 +133,19 @@ export async function generate(o: GenerateOptions): Promise<GenerateResult> {
       `import { createElement } from "react";`,
       `import { renderToString } from "react-dom/server";`,
       `import { Layout } from "@statewalker/site-theme/Layout";`,
-      `export function render(props) { return "<!doctype html>" + renderToString(createElement(Layout, props)); }`,
+      `import { TagIndex, TagPage } from "@statewalker/site-theme/tags";`,
+      `const page = (props, children) => "<!doctype html>" + renderToString(createElement(Layout, props, children));`,
+      `export const render = (props) => page(props);`,
+      `export const renderTagIndex = (props, tags) => page(props, createElement(TagIndex, { tags }));`,
+      `export const renderTagPage = (props, tag, pages) => page(props, createElement(TagPage, { tag, pages }));`,
     ].join("\n"),
   );
-  const { render } = await importCode<{ render: (props: unknown) => string }>(
-    await bundler.bundle(renderEntry),
-  );
+  type Tagged = { title: string; href: string; description?: string };
+  const { render, renderTagIndex, renderTagPage } = await importCode<{
+    render: (props: unknown) => string;
+    renderTagIndex: (props: unknown, tags: { tag: string; pages: Tagged[] }[]) => string;
+    renderTagPage: (props: unknown, tag: string, pages: Tagged[]) => string;
+  }>(await bundler.bundle(renderEntry));
   lap("theme");
 
   // 4. One cell module per page with live cells.
@@ -131,6 +159,13 @@ export async function generate(o: GenerateOptions): Promise<GenerateResult> {
     await writeText(o.out, url, code);
     scripts.set(p.slug, url);
   }
+  const filterEntry = await bundler.entry(
+    "tag-filter.js",
+    `import "@statewalker/site-theme/client/tag-filter";`,
+  );
+  const filterCode = await bundler.bundle(filterEntry, { minify: true });
+  const filterUrl = `/_assets/tag-filter-${hash(filterCode)}.js`;
+  await writeText(o.out, filterUrl, filterCode);
   lap("bundles");
 
   // 5. CSS: Tailwind compiled for the classes the theme, the site's components and the pages use.
@@ -155,7 +190,14 @@ export async function generate(o: GenerateOptions): Promise<GenerateResult> {
   await writeText(o.out, cssUrl, css);
   lap("css");
 
-  // 6. Pages: static HTML from the theme.
+  // 6. Pages: static HTML from the theme, then one page per tag and the tag index.
+  const origin = config.url?.replace(/\/$/, "");
+  let ogImageUrl: string | undefined;
+  if (ogImage) {
+    const name = `/social-card${ogImage.match(/\.[a-z0-9]+$/i)?.[0] ?? ""}`;
+    await writeBytes(o.out, name, await readBytes(o.source, ogImage));
+    ogImageUrl = origin ? origin + name : name;
+  }
   const site = {
     title: config.title,
     description: config.description,
@@ -163,16 +205,51 @@ export async function generate(o: GenerateOptions): Promise<GenerateResult> {
     lang: config.lang ?? "en",
     commit: o.commit,
     repo: o.repo ?? "",
+    preview: !!o.preview,
+    ogImage: ogImageUrl,
+  };
+  const written: { path: string; html: string }[] = [];
+  const write = async (slug: string, html: string) => {
+    written.push({ path: pageHref(slug), html });
+    await writeText(o.out, slug ? `/${slug}/index.html` : "/index.html", html);
   };
   for (const p of pages) {
-    const html = render({
-      page: { title: p.title, description: p.description, slug: p.slug, source: p.source },
-      nav,
-      site,
-      html: p.html,
-      assets: { css: cssUrl, script: scripts.get(p.slug) },
-    });
-    await writeText(o.out, p.slug ? `/${p.slug}/index.html` : "/index.html", html);
+    const page = {
+      title: p.title,
+      description: p.description,
+      tags: p.tags,
+      slug: p.slug,
+      source: p.source,
+    };
+    await write(
+      p.slug,
+      render({
+        page,
+        nav,
+        site,
+        html: p.html,
+        assets: { css: cssUrl, script: scripts.get(p.slug) },
+      }),
+    );
+  }
+  const tags = tagIndex(pages).map(({ tag, pages }) => ({
+    tag,
+    pages: pages.map((p) => ({
+      title: p.title,
+      href: pageHref(p.slug),
+      description: p.description,
+    })),
+  }));
+  if (tags.length) {
+    for (const { tag, pages: tagged } of tags) {
+      const slug = tagHref(tag).slice(1, -1);
+      const page = { title: `Tag: ${tag}`, description: `Pages tagged ${tag}.`, slug };
+      const props = { page, nav, site, html: "", assets: { css: cssUrl } };
+      await write(slug, renderTagPage(props, tag, tagged));
+    }
+    const page = { title: "Tags", description: `Every tag of ${config.title}.`, slug: "tags" };
+    const props = { page, nav, site, html: "", assets: { css: cssUrl, script: filterUrl } };
+    await write("tags", renderTagIndex(props, tags));
   }
   lap("render");
 
@@ -185,6 +262,30 @@ export async function generate(o: GenerateOptions): Promise<GenerateResult> {
       .join(""),
   );
 
+  // Security headers, robots.txt and the sitemap.
+  const scriptHashes = new Set<string>();
+  for (const { html } of written) {
+    for (const text of inlineScripts(html)) scriptHashes.add(await cspHash(text));
+  }
+  const csp = contentSecurityPolicy({
+    scriptHashes: [...scriptHashes].sort(),
+    statisticsOrigin:
+      config.analytics && !o.preview ? new URL(config.analytics.src).origin : undefined,
+    extension: config.csp,
+  });
+  await writeText(o.out, "/_headers", headersFile({ config, preview: !!o.preview, csp }));
+  await writeText(o.out, "/robots.txt", robotsTxt({ origin, preview: !!o.preview }));
+  if (origin) {
+    await writeText(
+      o.out,
+      "/sitemap.xml",
+      sitemapXml(
+        origin,
+        written.map((w) => w.path),
+      ),
+    );
+  }
+
   // 8. What was built, from what.
   await writeText(
     o.out,
@@ -193,6 +294,7 @@ export async function generate(o: GenerateOptions): Promise<GenerateResult> {
       {
         repo: o.repo,
         commit: o.commit,
+        preview: !!o.preview,
         builtAt: new Date().toISOString(),
         packages: stats,
         pages: pages.map((p) => ({
