@@ -7,6 +7,7 @@
   "license": "MIT",
   "exports": {
     ".": "./src/index.ts",
+    "./browser": "./src/hosts/browser.ts",
     "./package.json": "./package.json"
   },
   "bin": {
@@ -26,6 +27,7 @@
     "@statewalker/site-theme": "workspace:^",
     "@statewalker/webrun-bundler": "catalog:",
     "@statewalker/webrun-files": "catalog:",
+    "@statewalker/webrun-files-browser": "catalog:",
     "@statewalker/webrun-files-composite": "catalog:",
     "@statewalker/webrun-files-mem": "catalog:",
     "@statewalker/webrun-files-node": "catalog:",

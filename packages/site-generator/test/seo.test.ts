@@ -1,39 +1,21 @@
 // Seam 1: the search-engine and security outputs of the fixture build (head metadata, tag pages,
 // sitemap.xml, robots.txt, _headers with the CSP), and preview builds marked noindex three ways.
-import { mkdirSync } from "node:fs";
-import { createRequire } from "node:module";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import type { FilesApi } from "@statewalker/webrun-files";
 import { MemFilesApi } from "@statewalker/webrun-files-mem";
-import { NodeFilesApi } from "@statewalker/webrun-files-node";
-import * as esbuild from "esbuild-wasm";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type GenerateResult, generate } from "../src/index.ts";
 import { FIXTURE, fixtureFiles, SOCIAL_CARD } from "./fixture.ts";
-
-const here = dirname(fileURLToPath(import.meta.url));
-const require = createRequire(import.meta.url);
-const themeDir = dirname(require.resolve("@statewalker/site-theme/package.json"));
-const cacheDir = join(here, "../node_modules/.cache/site-generator-packages");
-mkdirSync(cacheDir, { recursive: true });
-
-const readBytes = async (files: FilesApi, path: string) => {
-  const parts: Uint8Array[] = [];
-  for await (const c of files.read(path)) parts.push(c);
-  return new Uint8Array(Buffer.concat(parts));
-};
-const read = async (files: FilesApi, path: string) =>
-  new TextDecoder().decode(await readBytes(files, path));
+import { readText as read, readBytes, toBase64 } from "./read.ts";
+import { seamEnv } from "./seam-env.ts";
 
 async function build(files = FIXTURE, preview = false) {
   const out = new MemFilesApi();
   const result = await generate({
     source: await fixtureFiles(files),
     out,
-    theme: new NodeFilesApi({ rootDir: themeDir }),
-    cache: new NodeFilesApi({ rootDir: cacheDir }),
-    esbuild,
+    theme: seamEnv.theme,
+    cache: seamEnv.cache,
+    esbuild: seamEnv.esbuild,
     preview,
   });
   return { out, result };
@@ -188,7 +170,7 @@ describe("the fixture build", () => {
     expect(inline.length).toBeGreaterThan(0);
     for (const text of inline) {
       const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
-      const b64 = Buffer.from(digest).toString("base64");
+      const b64 = toBase64(new Uint8Array(digest));
       expect(scriptSrc).toContain(`'sha256-${b64}'`);
     }
   });

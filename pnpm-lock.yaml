@@ -36,6 +36,9 @@ catalogs:
     '@statewalker/webrun-files':
       specifier: ^0.12.0
       version: 0.12.0
+    '@statewalker/webrun-files-browser':
+      specifier: ^0.12.0
+      version: 0.12.0
     '@statewalker/webrun-files-composite':
       specifier: ^0.12.0
       version: 0.12.0
@@ -356,6 +359,9 @@ importers:
         specifier: 'catalog:'
         version: 0.2.0(esbuild-wasm@0.28.2)
       '@statewalker/webrun-files':
+        specifier: 'catalog:'
+        version: 0.12.0
+      '@statewalker/webrun-files-browser':
         specifier: 'catalog:'
         version: 0.12.0
       '@statewalker/webrun-files-composite':
@@ -1037,6 +1043,9 @@ packages:
     resolution: {integrity: sha512-uSZRik5cqA8YC94psLJChrXdslPR25NWi63ynsJb9jjOCajH4ga04rcmNsLCf1mzJgCHaOlzrn3QTR2TF1h3yQ==}
     peerDependencies:
       esbuild-wasm: ^0.28.0
+
+  '@statewalker/webrun-files-browser@0.12.0':
+    resolution: {integrity: sha512-HZhkQAHM3qGE77VlKvRdFxA5xHx4Do+4gOTF7Jm0omi6OHDNyUYpDKEmSKXweWFtMtmpqHtuP2r9qjW6w1PAbg==}
 
   '@statewalker/webrun-files-composite@0.12.0':
     resolution: {integrity: sha512-scqOp+4wilxgJvVGB+e5aAMATmSkMS6U38nIf9qavTwWW4+wPlWvhlw7HjwAoZf6fyZzFdeBjxiK05pdeDvLVQ==}
@@ -2966,6 +2975,10 @@ snapshots:
       '@statewalker/webrun-modules': 0.4.0
       esbuild-wasm: 0.28.2
       resolve.exports: 2.0.3
+
+  '@statewalker/webrun-files-browser@0.12.0':
+    dependencies:
+      '@statewalker/webrun-files': 0.12.0
 
   '@statewalker/webrun-files-composite@0.12.0':
     dependencies:
