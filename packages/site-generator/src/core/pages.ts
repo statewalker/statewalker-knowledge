@@ -147,6 +147,41 @@ function defineCall(cell: CellDefinition): string {
   );
 }
 
+/**
+ * Cells import their modules with `import()`. The site bundles the pages together with shared
+ * chunks, and in a chunked bundle `import()` of a CommonJS module (React, many npm packages)
+ * gives only `default`, so `import("react/jsx-runtime").jsx` would be undefined. Each import is
+ * therefore marked while the cells are transpiled and becomes a static `import * as` of the page's
+ * module, which keeps CommonJS named exports (as a one-file bundle did).
+ */
+const IMPORT_MARK = "site-generator-import:";
+
+/** Resolves every specifier to its marked form (notebook-build takes `pins.get(s) ?? s`). */
+class MarkImports extends Map<string, string> {
+  override get(specifier: string): string {
+    return IMPORT_MARK + specifier;
+  }
+}
+
+/** The cells' module: their marked `import("…")` calls made static imports of the module. */
+export function cellsModuleOf(defines: string[]): string {
+  if (!defines.length) return "";
+  const names = new Map<string, string>();
+  const marked = new RegExp(`import\\(\\s*"${IMPORT_MARK}((?:[^"\\\\]|\\\\.)*)"\\s*\\)`, "g");
+  const body = defines.map((d) =>
+    d.replace(marked, (_, quoted: string) => {
+      const spec = JSON.parse(`"${quoted}"`) as string;
+      if (!names.has(spec)) names.set(spec, `__import${names.size}`);
+      return `Promise.resolve(${names.get(spec)})`;
+    }),
+  );
+  return [
+    `import { define } from "@observablehq/notebook-kit/runtime";`,
+    ...[...names].map(([spec, name]) => `import * as ${name} from ${JSON.stringify(spec)};`),
+    ...body,
+  ].join("\n");
+}
+
 export async function buildPage(
   text: string,
   slug: string,
@@ -157,7 +192,7 @@ export async function buildPage(
   const fm = frontMatter(text);
   const expanded = await expandSnippets(fm.content, project, source, problems);
   const nb = parseMarkdown(expanded.text);
-  const defs = transpileNotebook(nb, new Map());
+  const defs = transpileNotebook(nb, new MarkImports());
   const prose = new Map(nb.cells.map((c) => [c.id, c.value]));
   const parts: string[] = [];
   const defines: string[] = [];
@@ -182,9 +217,7 @@ export async function buildPage(
     tags: frontMatterTags(fm.data.tags, source, problems),
     source,
     html: parts.join("\n"),
-    cellsModule: defines.length
-      ? [`import { define } from "@observablehq/notebook-kit/runtime";`, ...defines].join("\n")
-      : "",
+    cellsModule: cellsModuleOf(defines),
     cells: defs
       .filter((c) => c.mode !== "md" && (c.body || c.error))
       .map((c) => ({

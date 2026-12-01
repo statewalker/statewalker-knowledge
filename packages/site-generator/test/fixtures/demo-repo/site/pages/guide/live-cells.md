@@ -43,6 +43,12 @@ import { Card } from "@statewalker/site-theme/ui/button";
 <Card title={`Fibonacci number #${n}`}><span data-testid="card-value">{fibonacci(n).at(-1)}</span></Card>
 ```
 
+The standard library's React, loaded on first use:
+
+```js
+html`<p data-testid="stdlib-react">React ${React.version}: ${typeof ReactDOM.createRoot}, ${typeof JSX.jsx}</p>`
+```
+
 ## TSX with a site-specific component
 
 `Counter` lives in this site's `site/components/` folder. It uses the theme's `Button` and the project's own `fibonacci`.

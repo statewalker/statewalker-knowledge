@@ -1,4 +1,4 @@
-// The versions every page gets: one React, one notebook runtime, one Tailwind.
+// The versions every page gets: one React, one notebook runtime. Tailwind is webrun-tailwind's.
 export const PINS: Readonly<Record<string, string>> = {
   react: "19.3.1",
   "react-dom": "19.3.1",
@@ -8,5 +8,4 @@ export const PINS: Readonly<Record<string, string>> = {
   "@observablehq/plot": "0.6.19",
   htl: "1.0.0",
   "d3-dsv": "3.0.2",
-  tailwindcss: "4.3.5",
 };

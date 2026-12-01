@@ -33,10 +33,16 @@ by the host.
 3. `site/data/` files are copied to `/data/`; a loader `name.ext.ts` runs at build time with
    `{ files, fetch }` (`files` is `site/`) and its result is written as `/data/name.ext`.
 4. The theme's `Layout` is bundled once and rendered per page with `react-dom/server`.
-5. Each page with live cells gets one module of notebook-kit `define()` calls, bundled by
-   webrun-bundler with pinned packages (`PINS`).
-6. Tailwind compiles only the classes the theme, the site's components and the pages use, over
-   the theme's tokens and the site's `themeOverride`.
+5. Each page with live cells gets one module of notebook-kit `define()` calls (the cells'
+   imports made static imports of it). webrun-bundler bundles these modules and the tag filter in
+   one run with pinned packages (`PINS`): what two or more import (the notebook runtime, React,
+   Plot…) goes to shared `chunk-<hash>.js` files beside them in `/_assets/`, so it is shipped once
+   for the site, and what notebook-kit loads on first use stays in chunks of its own. The demo
+   fixture's JavaScript went from 4.77 MB (four self-contained page bundles) to 1.19 MB in all,
+   of which a page loads 54 to 281 KB before any lazy chunk.
+6. webrun-tailwind (used-classes mode, its own copy of Tailwind's stylesheets) compiles only the
+   classes the theme, the site's components and the pages use, over notebook-kit's styles, the
+   theme's tokens and the site's `themeOverride`.
 7. Front-matter `tags` must come from the config's `tags` vocabulary (an undeclared tag is a
    problem). Each tag gets a page at `/tags/<tag>/`, and `/tags/` lists them with a filter.
 8. Every page's head carries the description, canonical URL, Open Graph and Twitter tags, one

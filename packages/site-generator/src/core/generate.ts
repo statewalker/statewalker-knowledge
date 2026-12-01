@@ -182,24 +182,34 @@ export async function generate(o: GenerateOptions): Promise<GenerateResult> {
   }>(await bundler.bundle(renderEntry));
   lap("theme");
 
-  // 4. One cell module per page with live cells.
-  const scripts = new Map<string, string>();
-  for (const p of pages) {
+  // 4. The pages' scripts (a cell module per page with live cells, the tag filter), bundled in
+  // one run: what two or more of them import (the notebook runtime, React…) is a shared chunk,
+  // shipped once for the whole site. Entries are named by content; chunks are already.
+  const entries: Record<string, string> = {};
+  const names = new Map<string, string>(); // entry key -> asset name
+  for (const [i, p] of pages.entries()) {
     if (!p.cellsModule) continue;
     const name = p.slug.replace(/\//g, "-") || "index";
-    const entry = await bundler.entry(`page-${name}.js`, p.cellsModule);
-    const code = await bundler.bundle(entry, { minify: true });
-    const url = `/_assets/${name}-${hash(code)}.js`;
-    await writeText(o.out, url, code);
-    scripts.set(p.slug, url);
+    entries[`page-${i}`] = await bundler.entry(`page-${name}.js`, p.cellsModule);
+    names.set(`page-${i}`, name);
   }
-  const filterEntry = await bundler.entry(
+  entries.filter = await bundler.entry(
     "tag-filter.js",
     `import "@statewalker/site-theme/client/tag-filter";`,
   );
-  const filterCode = await bundler.bundle(filterEntry, { minify: true });
-  const filterUrl = `/_assets/tag-filter-${hash(filterCode)}.js`;
-  await writeText(o.out, filterUrl, filterCode);
+  names.set("filter", "tag-filter");
+  const urls = new Map<string, string>(); // entry key -> URL
+  for (const f of await bundler.bundleEntries(entries, { minify: true })) {
+    const name = f.entry === undefined ? f.name : `${names.get(f.entry)}-${hash(f.code)}.js`;
+    await writeText(o.out, `/_assets/${name}`, f.code);
+    if (f.entry !== undefined) urls.set(f.entry, `/_assets/${name}`);
+  }
+  const scripts = new Map<string, string>();
+  for (const [i, p] of pages.entries()) {
+    const url = urls.get(`page-${i}`);
+    if (url) scripts.set(p.slug, url);
+  }
+  const filterUrl = urls.get("filter");
   lap("bundles");
 
   // 5. CSS: Tailwind compiled for the classes the theme, the site's components and the pages use.

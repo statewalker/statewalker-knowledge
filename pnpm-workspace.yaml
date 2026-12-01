@@ -29,10 +29,10 @@ catalog:
   magic-string: ^1.4.5
   "@jridgewell/remapping": ^2.3.5
   "@jridgewell/trace-mapping": ^0.3.31
-  "@statewalker/webrun-bundler": "^0.2.0"
+  "@statewalker/webrun-bundler": "^0.3.0"
+  "@statewalker/webrun-tailwind": "^0.4.0"
   "@statewalker/webrun-files-composite": "^0.12.0"
   esbuild-wasm: ^0.28.2
-  tailwindcss: 4.3.5
   yaml: ^2.9.1
   "@types/markdown-it": ^14.2.0
   "@types/react": ^19.3.3

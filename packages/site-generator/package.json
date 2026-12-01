@@ -31,9 +31,9 @@
     "@statewalker/webrun-files-mem": "catalog:",
     "@statewalker/webrun-files-node": "catalog:",
     "@statewalker/webrun-modules": "catalog:",
+    "@statewalker/webrun-tailwind": "catalog:",
     "esbuild-wasm": "catalog:",
     "markdown-it": "catalog:",
-    "tailwindcss": "catalog:",
     "yaml": "catalog:"
   },
   "devDependencies": {
