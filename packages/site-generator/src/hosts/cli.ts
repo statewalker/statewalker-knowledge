@@ -438,7 +438,12 @@ if (command === "build-all" || command === "demos" || values.site !== undefined)
       ? checkoutTypedoc({
           repository: openedSite.project.repository,
           path: openedSite.project.path,
-          run: (dir) => runTypedoc(dir),
+          // Nothing is installed: an npm import stays unresolved, with a warning, not a failure.
+          run: (dir, warn) => runTypedoc(dir, { unresolvedImport: warn }),
+          warn: (dir, message) =>
+            console.error(
+              `⚠ ${site.name}: ${dir}: api: ${message}, its types are shown unresolved`,
+            ),
         })
       : undefined;
     try {

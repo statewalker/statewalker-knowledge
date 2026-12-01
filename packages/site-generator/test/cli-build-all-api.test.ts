@@ -2,8 +2,9 @@
 // a bare clone (no checkout), yet TypeDoc needs the package's files on disk: the Node host writes
 // the commit's files into a temporary folder, runs TypeDoc there and removes the folder. The
 // reference pages equal those a local build of the same commit gives, nothing is written into
-// the clone, the temporary folder is gone after the build, and a package whose types cannot be
-// resolved is a problem naming it, as in a local build.
+// the clone, the temporary folder is gone after the build. Nothing is installed: an import of a
+// workspace sibling resolves as in an installed checkout, an npm import stays unresolved with a
+// warning naming it, and a type error is still a problem naming the package.
 import { execFile } from "node:child_process";
 import {
   mkdirSync,
@@ -219,7 +220,81 @@ describe("build-all of a git site with an API reference", () => {
   });
 });
 
-it("reports a problem naming a package whose types cannot be resolved, and cleans up", async () => {
+// A package importing a sibling of its workspace through the sibling's `source` entry point (its
+// `dist` is never built). A local checkout has the sibling installed (a pnpm workspace link); the
+// git build installs nothing and still resolves it.
+const SIBLING: Record<string, string> = {
+  "pnpm-workspace.yaml": "packages:\n  - packages/*\n",
+  "packages/shapes/package.json": JSON.stringify({
+    name: "@fixture/shapes",
+    version: "1.0.0",
+    type: "module",
+    exports: { ".": { source: "./src/index.ts", default: "./dist/index.js" } },
+  }),
+  "packages/measure/package.json": JSON.stringify({
+    name: "@fixture/measure",
+    version: "1.0.0",
+    type: "module",
+    exports: { ".": "./src/index.ts" },
+    dependencies: { "@fixture/shapes": "workspace:^" },
+  }),
+  "packages/measure/tsconfig.json": JSON.stringify({
+    extends: "../../tsconfig.base.json",
+    include: ["src"],
+  }),
+  "packages/measure/README.md": "# Measure\n\nMeasures shapes.\n",
+  "packages/measure/src/index.ts": [
+    `import { type Circle, area } from "@fixture/shapes";`,
+    `/** Twice the area of a circle. */`,
+    `export function double(shape: Circle): ReturnType<typeof area> { return 2 * area(shape); }`,
+    ``,
+  ].join("\n"),
+};
+
+it("resolves an import of a workspace sibling, giving the pages of a local installed build", async () => {
+  const checkout = await servedProject(
+    "sibling",
+    { ...SHAPES, ...SIBLING },
+    '{ "@fixture/measure": "packages/measure" }',
+  );
+  // The local checkout is installed: the sibling is linked into the package's node_modules.
+  mkdirSync(join(checkout, "packages/measure/node_modules/@fixture"), { recursive: true });
+  symlinkSync("../../../shapes", join(checkout, "packages/measure/node_modules/@fixture/shapes"));
+  const repos = join(work, "sibling-repos");
+  const registry = await fetchedRegistry("sibling", repos);
+  const before = snapshot(repos);
+  const temp = join(work, "sibling-tmp");
+  mkdirSync(temp);
+  const build = await run(
+    ["build-all", registry, "--out", join(work, "sibling-out"), "--repos", repos],
+    { TMPDIR: temp },
+  );
+  expect(build.stderr).toBe("");
+  expect(build.code).toBe(0);
+  const local = await run([
+    "build",
+    checkout,
+    "--out",
+    join(work, "sibling-local-out"),
+    "--source",
+    `root=${ROOT_SOURCE}`,
+  ]);
+  expect(local.stderr).toBe("");
+  expect(local.code).toBe(0);
+  const fromGit = Object.fromEntries(
+    Object.entries(apiPages(join(work, "sibling-out/sibling"))).map(([path, html]) => [
+      path,
+      html.replace(/ · <!-- -->built from <code>[0-9a-f]+<\/code>/, ""),
+    ]),
+  );
+  expect(fromGit["fixture-measure/double/index.html"]).toContain("Twice the area of a circle.");
+  expect(fromGit["fixture-measure/double/index.html"]).toContain("Circle");
+  expect(fromGit).toEqual(apiPages(join(work, "sibling-local-out")));
+  expect(snapshot(repos)).toEqual(before);
+  expect(readdirSync(temp)).toEqual([]);
+}, 600_000);
+
+it("builds the pages of a package importing an npm package that is not installed, with a warning naming it", async () => {
   await servedProject(
     "broken",
     { ...SHAPES, ...BROKEN },
@@ -233,11 +308,49 @@ it("reports a problem naming a package whose types cannot be resolved, and clean
     ["build-all", registry, "--out", join(work, "broken-out"), "--repos", repos],
     { TMPDIR: temp },
   );
+  expect(build.stderr).toBe(
+    "⚠ broken: packages/broken: api: unresolved import '@fixture/missing' (src/index.ts:1), its types are shown unresolved\n",
+  );
+  expect(build.code).toBe(0);
+  const pages = apiPages(join(work, "broken-out/broken"));
+  expect(pages["fixture-broken/echo/index.html"]).toContain("Echoes.");
+  expect(pages["fixture-broken/echo/index.html"]).toContain("Missing");
+  expect(readdirSync(temp)).toEqual([]);
+}, 600_000);
+
+it("reports a problem naming a package with a type error, and cleans up", async () => {
+  await servedProject(
+    "noentry",
+    {
+      ...SHAPES,
+      "packages/noentry/package.json": JSON.stringify({
+        name: "@fixture/noentry",
+        version: "1.0.0",
+        type: "module",
+        exports: { ".": "./src/index.ts" },
+      }),
+      "packages/noentry/tsconfig.json": JSON.stringify({
+        extends: "../../tsconfig.base.json",
+        include: ["src"],
+      }),
+      // A type error is no unresolved import: it still fails the package.
+      "packages/noentry/src/index.ts": "/** Wrong. */\nexport const wrong: number = 'text';\n",
+    },
+    '{ "@fixture/noentry": "packages/noentry" }',
+  );
+  const repos = join(work, "noentry-repos");
+  const registry = await fetchedRegistry("noentry", repos);
+  const temp = join(work, "noentry-tmp");
+  mkdirSync(temp);
+  const build = await run(
+    ["build-all", registry, "--out", join(work, "noentry-out"), "--repos", repos],
+    { TMPDIR: temp },
+  );
   expect(build.code).toBe(1);
   expect(build.stderr).toContain(
-    "✗ broken: packages/broken: api: TypeDoc failed on packages/broken",
+    "✗ noentry: packages/noentry: api: TypeDoc failed on packages/noentry",
   );
-  expect(build.stderr).toContain("Cannot find module '@fixture/missing'");
+  expect(build.stderr).toContain("TS2322");
   // The message names the package in the repository, never the temporary folder.
   expect(build.stderr).not.toContain(temp);
   expect(readdirSync(temp)).toEqual([]);
