@@ -39,7 +39,14 @@ const SKIP = new Set([
   "title",
 ]);
 
-const TOKEN = /<!--[\s\S]*?-->|<[^>]*>|[^<]+|</g;
+// A comment; a raw-text element (`script`, `style`, `textarea`) whole, its content copied verbatim
+// up to its close tag (or the end); a tag read whole, `>` inside quoted attribute values included;
+// text; a lone `<`.
+const TAG_BODY = `(?:[^>"']|"[^"]*"|'[^']*')*`;
+const TOKEN = new RegExp(
+  `<!--[\\s\\S]*?-->|<(script|style|textarea)(?=[\\s/>])${TAG_BODY}>[\\s\\S]*?(?:</\\1\\s*>|$)|<${TAG_BODY}>|[^<]+|<`,
+  "gi",
+);
 const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const escapeAttr = (s: string) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
 
@@ -70,8 +77,8 @@ export function rootTermLinker(rootGlossary: string, glossaryUrl: string): RootT
       if (!mention) return html;
       const linked = new Set<string>();
       let skip = 0;
-      return html.replace(TOKEN, (token) => {
-        if (token.startsWith("<!--")) return token;
+      return html.replace(TOKEN, (token, raw?: string) => {
+        if (token.startsWith("<!--") || raw) return token;
         if (token.startsWith("<")) {
           const tag = token.match(/^<(\/?)([a-zA-Z][\w-]*)/);
           const name = tag?.[2]?.toLowerCase();
