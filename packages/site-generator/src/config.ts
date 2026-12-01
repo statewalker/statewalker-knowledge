@@ -23,6 +23,11 @@ export interface SiteConfig {
   nav?: NavEntry[];
   /** Project packages cells and components may import, mapped to their source entry. */
   packages?: Record<string, string>;
+  /**
+   * Packages given an API reference, generated from their exported types: npm name -> package
+   * folder (relative to the project root). The README is the reference's first page.
+   */
+  api?: Record<string, string>;
   /** Repository files rendered as pages: file path -> slug. */
   repoFiles?: Record<string, string>;
   /** Old URL -> new URL, emitted as `_redirects`. */

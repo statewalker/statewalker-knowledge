@@ -1,0 +1,30 @@
+{
+  "name": "@statewalker/site-api-reference",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "API reference pages for project sites: TypeDoc JSON of a package in, page models out.",
+  "license": "MIT",
+  "exports": {
+    ".": "./src/index.ts",
+    "./typedoc": "./src/typedoc.ts",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src"
+  ],
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "markdown-it": "catalog:",
+    "typedoc": "catalog:typedoc",
+    "typescript": "catalog:typedoc"
+  },
+  "devDependencies": {
+    "@types/markdown-it": "catalog:",
+    "@types/node": "catalog:",
+    "vitest": "catalog:"
+  }
+}

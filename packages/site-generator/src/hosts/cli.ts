@@ -15,6 +15,7 @@ import { createRequire } from "node:module";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
+import { runTypedoc } from "@statewalker/site-api-reference/typedoc";
 import { checkSource } from "@statewalker/site-checks";
 import { NodeFilesApi } from "@statewalker/webrun-files-node";
 import * as esbuild from "esbuild-wasm";
@@ -62,6 +63,7 @@ const { pages, problems } = await generate({
   esbuild,
   preview: values.preview as boolean,
   check: checkSource,
+  typedoc: (dir) => runTypedoc(resolve(projectArg, dir)),
 });
 for (const p of problems) console.error(`✗ ${p.page}: ${p.message}`);
 const cells = pages.reduce((n, p) => n + p.cells.length, 0);

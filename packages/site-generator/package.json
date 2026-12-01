@@ -22,6 +22,7 @@
   },
   "dependencies": {
     "@statewalker/notebook-build": "workspace:^",
+    "@statewalker/site-api-reference": "workspace:^",
     "@statewalker/site-checks": "workspace:^",
     "@statewalker/site-theme": "workspace:^",
     "@statewalker/webrun-bundler": "catalog:",
