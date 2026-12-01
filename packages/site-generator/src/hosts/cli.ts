@@ -17,6 +17,7 @@ import { parseArgs } from "node:util";
 import { NodeFilesApi } from "@statewalker/webrun-files-node";
 import * as esbuild from "esbuild-wasm";
 import { generate } from "../core/generate.ts";
+import { outDirRefusal } from "./out-dir.ts";
 
 const USAGE = "usage: site-generator build [project-dir] [--out dir] [--cache dir] [--preview]";
 const require = createRequire(import.meta.url);
@@ -40,6 +41,11 @@ const folder = (dir: string) => {
   return new NodeFilesApi({ rootDir: dir });
 };
 const outDir = resolve(values.out as string);
+const refusal = outDirRefusal(outDir, resolve(projectArg), process.cwd());
+if (refusal) {
+  console.error(`site-generator: ${refusal}`);
+  process.exit(2);
+}
 rmSync(outDir, { recursive: true, force: true });
 const t0 = Date.now();
 const { pages, problems } = await generate({
