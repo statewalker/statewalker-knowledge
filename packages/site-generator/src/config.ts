@@ -40,7 +40,8 @@ export interface SiteConfig {
   ogImage?: string;
   /**
    * CSP extension: sources added to the strict default, per directive
-   * (`{ "frame-src": ["https://demo.example.com"] }`).
+   * (`{ "frame-src": ["https://demo.example.com"] }`). A directive the default lacks starts from
+   * the sources its CSP fallback gives (`script-src-elem` from `script-src`…), so it only adds.
    */
   csp?: Record<string, string[]>;
   /** Visitor statistics script (omitted from preview builds). */
