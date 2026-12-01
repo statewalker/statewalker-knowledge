@@ -234,4 +234,18 @@ describe("site-generator build-all", () => {
     expect(guard.code).toBe(2);
     expect(guard.stderr).toContain("emptying it would delete");
   }, 60_000);
+
+  it("refuses an --out whose site folder holds something it did not build", async () => {
+    const unrelated = join(work, "unrelated");
+    mkdirSync(join(unrelated, "local-site"), { recursive: true });
+    writeFileSync(join(unrelated, "local-site/README.md"), "an unrelated clone");
+    const refused = await run(["build-all", registry, "--out", unrelated, "--repos", repos], {
+      SITES_TEST_TOKEN: TOKEN,
+    });
+    expect(refused.code).toBe(2);
+    expect(refused.stderr).toContain("no build.json");
+    expect(readFileSync(join(unrelated, "local-site/README.md"), "utf8")).toBe(
+      "an unrelated clone",
+    );
+  }, 60_000);
 });
