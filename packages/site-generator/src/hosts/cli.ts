@@ -27,6 +27,10 @@
  * to the registry's folder) is read as it is. A site's `sources` are mounted read-only under
  * `sources/<name>/`. A private remote's token is read from the variable its `tokenEnv` names,
  * which is removed from the environment before anything is built: only the git fetcher sees it.
+ * Every selected site and all its sources are opened (every network fetch done, through the
+ * `fetch` taken when the CLI starts) before the first site is built: a site's own code (its
+ * config, its data loaders) runs in this process and may replace the global `fetch`, so it must
+ * not see a later site's requests or token.
  * `demos` runs the demos each site's `site.config.ts` declares (`@statewalker/site-generator-demos`):
  * the project is checked out under `--work` (default `~/.cache/statewalker-site-generator/demos`),
  * each demo installed, built and tested in a clean environment (no variable of this process but
@@ -70,7 +74,11 @@ import {
   nodeSourceHost,
   takeTokens,
 } from "./node-sources.ts";
-import { outDirRefusal } from "./out-dir.ts";
+import { outDirRefusal, siteOutDirRefusal } from "./out-dir.ts";
+
+// Taken before any site's code runs: the git requests go through it, never through a global
+// `fetch` a site's loader may have replaced.
+const startupFetch = globalThis.fetch.bind(globalThis);
 
 const USAGE =
   "usage: site-generator build [project-dir] [--out dir] [--cache dir] [--preview] [--source name=dir]... | " +
@@ -236,19 +244,29 @@ async function runSiteDemos(
   workDir: string,
 ): Promise<boolean> {
   let ok = true;
+  // Every site is opened before any site's code (its config) runs, as in build-all.
+  const opened: { site: SiteEntry; files: FilesApi; project: FilesApi; commit?: string }[] = [];
   for (const site of sites) {
     try {
-      const opened = await openSite(site, host);
+      const { files, project } = await openSite(site, host);
+      opened.push({ site, files, project: project.files, commit: project.commit });
+    } catch (error) {
+      console.error(`✗ ${site.name}: ${(error as Error).message}`);
+      ok = false;
+    }
+  }
+  for (const { site, files, project, commit } of opened) {
+    try {
       const config = await loadSiteConfig({
-        source: opened.files,
+        source: files,
         theme: new NodeFilesApi({ rootDir: themeDir }),
         cache: folder(cacheDir),
         esbuild,
       });
       const { results } = await runDemos({
         site: site.name,
-        project: opened.project.files,
-        commit: opened.project.commit,
+        project,
+        commit,
         demos: config.demos,
         allowedDomains: site.demos ?? [],
         outDir,
@@ -295,7 +313,7 @@ if (command === "build-all" || command === "demos" || values.site !== undefined)
     }
   }
   // The output folders are emptied: none may hold a local repository, the registry's folder,
-  // the bare clones or the current directory.
+  // the bare clones or the current directory, and an existing one must hold an earlier build.
   const outBase = resolve(values.out ?? (command === "demos" ? "demos-dist" : "dist"));
   const reposDir = resolve(
     values.repos ?? join(homedir(), ".cache/statewalker-site-generator/repos"),
@@ -305,6 +323,7 @@ if (command === "build-all" || command === "demos" || values.site !== undefined)
     base,
     reposDir,
     tokens: takeTokens(registry, process.env),
+    fetch: (request) => startupFetch(request),
     log: (message) => console.log(`  ${message}`),
   });
   if (command === "demos") {
@@ -324,29 +343,42 @@ if (command === "build-all" || command === "demos" || values.site !== undefined)
     process.exit((await runSiteDemos(sites, host, outBase, workDir)) ? 0 : 1);
   }
   for (const site of sites) {
-    for (const dir of kept) {
-      const refusal = outDirRefusal(join(outBase, site.name), dir, process.cwd());
-      if (refusal) {
-        console.error(`site-generator: ${refusal}`);
-        process.exit(2);
-      }
+    const refusals = [
+      ...kept.map((dir) => outDirRefusal(join(outBase, site.name), dir, process.cwd())),
+      // Only a folder this generator built is emptied.
+      siteOutDirRefusal(join(outBase, site.name)),
+    ];
+    const refusal = refusals.find((r) => r !== undefined);
+    if (refusal) {
+      console.error(`site-generator: ${refusal}`);
+      process.exit(2);
     }
   }
   let ok = true;
+  // Every site is opened before any is built: building runs the site's own code in this process.
+  const opened: { site: SiteEntry; files: FilesApi; commit?: string }[] = [];
   for (const site of sites) {
+    try {
+      const { files, project } = await openSite(site, host);
+      opened.push({ site, files, commit: project.commit });
+    } catch (error) {
+      console.error(`✗ ${site.name}: ${(error as Error).message}`);
+      ok = false;
+    }
+  }
+  for (const { site, files, commit } of opened) {
     const outDir = join(outBase, site.name);
     rmSync(outDir, { recursive: true, force: true });
     try {
-      const opened = await openSite(site, host);
       const statistics = registry.defaults.statistics;
       ok =
         (await buildSite({
           label: `${site.name}: `,
-          source: opened.files,
+          source: files,
           outDir,
           projectDir: isGitUrl(site.repo) ? undefined : resolve(base, site.repo, site.path ?? "."),
           repo: site.repo,
-          commit: opened.project.commit,
+          commit,
           demos: siteDemos(site.name),
           analytics:
             statistics && site.statistics
