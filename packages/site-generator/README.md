@@ -95,8 +95,8 @@ to an in-memory FilesApi; `opfsFolder(path)` gives a folder of the origin privat
   work. `SITE_SCREENSHOT=page.png` and `SITE_SCREENSHOTS=<path prefix>` keep screenshots.
   It also runs the Seam 1 suite inside Chromium (`test-browser/runner/`: the suite bundled with
   `vitest` mapped to a small collector and `seam-env.ts` to a tab's host) and checks it runs the
-  tests `vitest list` finds in Node, all passing; and it builds the demo project with the browser
-  host into OPFS and compares it with a Node build byte for byte, apart from build metadata
+  tests the same collector finds when Node loads the files, all passing; and it builds the demo
+  project with the browser host into OPFS and compares it with a Node build byte for byte, apart from build metadata
   (`build.json`'s time and package counts, the demo loader's time and runtime). Chromium in the
   test container does not see the session's proxy, so the tab's registry requests are answered
   from Node.

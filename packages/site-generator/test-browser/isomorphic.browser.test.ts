@@ -5,13 +5,11 @@
 // Chromium in the test container does not see the session's HTTPS proxy, so the tab's requests
 // to registry.npmjs.org are answered from Node (fetching the same URL, adding the CORS header the
 // real registry sends). On a machine with direct access the route only relays.
-import { execFileSync } from "node:child_process";
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { createRequire } from "node:module";
-import { tmpdir } from "node:os";
-import { basename, dirname, join, relative } from "node:path";
-import { fileURLToPath } from "node:url";
+import { dirname, join, relative } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { MemFilesApi } from "@statewalker/webrun-files-mem";
 import { type Browser, chromium, type Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -46,27 +44,23 @@ function themeFiles(): Record<string, string> {
   return map;
 }
 
-/** The Seam 1 tests as vitest collects them in Node (`vitest list`), as `file: describe > test`. */
-function nodeTestNames(): string[] {
-  const dir = mkdtempSync(join(tmpdir(), "seam1-list-"));
+/**
+ * The Seam 1 tests as they are collected in Node: the same files bundled for Node with the same
+ * collector, written next to them (their `import.meta.url` paths stay right) and imported.
+ */
+async function nodeTestNames(): Promise<string[]> {
+  const { code } = await bundleSeam1("node");
+  const file = join(packageDir, `test/.seam1-list-${process.pid}.mjs`);
+  writeFileSync(file, code);
   try {
-    execFileSync(
-      process.execPath,
-      [
-        join(dirname(require.resolve("vitest/package.json")), "vitest.mjs"),
-        "list",
-        `--json=${join(dir, "list.json")}`,
-        ...SEAM1_FILES.map((f) => `test/${f}`),
-      ],
-      { cwd: packageDir, stdio: "ignore" },
-    );
-    const list = JSON.parse(readFileSync(join(dir, "list.json"), "utf8")) as {
-      name: string;
-      file: string;
-    }[];
-    return list.map((t) => `${basename(t.file)}: ${t.name}`).sort();
+    const { listCollected } = (await import(pathToFileURL(file).href)) as {
+      listCollected(): TestResult[];
+    };
+    return listCollected()
+      .map((t) => `${t.file}: ${t.name}`)
+      .sort();
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(file, { force: true });
   }
 }
 
@@ -134,8 +128,9 @@ describe("the Seam 1 suite in Chromium", () => {
     results = await inTab("runSeam1", { wasmURL: `${origin}/esbuild.wasm`, theme: themeFiles() });
   }, 1_200_000);
 
-  it("runs the tests vitest runs in Node, file by file", () => {
-    const inNode = nodeTestNames();
+  it("runs the tests Node collects, file by file", async () => {
+    expect([...new Set(results.map((r) => r.file))]).toEqual(SEAM1_FILES);
+    const inNode = await nodeTestNames();
     expect(inNode.length).toBeGreaterThan(30);
     expect(results.map((r) => `${r.file}: ${r.name}`).sort()).toEqual(inNode);
   });

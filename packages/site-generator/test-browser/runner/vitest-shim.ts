@@ -93,6 +93,20 @@ async function run(suite: Suite, path: string[], results: TestResult[]) {
   for (const fn of suite.afterAll) await fn();
 }
 
+/** The collected tests' names, without running them. */
+export function listCollected(): TestResult[] {
+  const names: TestResult[] = [];
+  const walk = (suite: Suite, path: string[]) => {
+    const here = suite.name ? [...path, suite.name] : path;
+    for (const item of suite.items) {
+      if ("items" in item) walk(item, here);
+      else names.push({ file: suite.file, name: [...here, item.name].join(" > ") });
+    }
+  };
+  for (const file of files) walk(file, []);
+  return names;
+}
+
 /** Runs every collected test, file by file, in order. */
 export async function runCollected(): Promise<TestResult[]> {
   const results: TestResult[] = [];

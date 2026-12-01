@@ -16,11 +16,18 @@ export const SEAM1_FILES = [
   "api-reference.test.ts",
 ];
 
-export async function bundleSeam1(): Promise<{ code: Uint8Array; nodeImports: string[] }> {
+/**
+ * `platform: "browser"`: the page's script. `platform: "node"`: the same suite files collected by
+ * the same shim under Node, packages left external, exporting `listCollected` (the tests' names).
+ */
+export async function bundleSeam1(
+  platform: "browser" | "node" = "browser",
+): Promise<{ code: Uint8Array; nodeImports: string[] }> {
   const nodeImports: string[] = [];
   const shim = join(here, "vitest-shim.ts");
+  const browser = platform === "browser";
   const contents = [
-    `import "./entry.ts";`,
+    browser ? `import "./entry.ts";` : `export { listCollected } from ${JSON.stringify(shim)};`,
     ...SEAM1_FILES.flatMap((f) => [
       `import "seam1-mark:${f}";`,
       `import ${JSON.stringify(join(testDir, f))};`,
@@ -30,7 +37,8 @@ export async function bundleSeam1(): Promise<{ code: Uint8Array; nodeImports: st
     stdin: { contents, resolveDir: here, sourcefile: "seam1.ts", loader: "ts" },
     bundle: true,
     format: "esm",
-    platform: "browser",
+    platform,
+    packages: browser ? undefined : "external",
     target: "es2022",
     write: false,
     logLevel: "silent",
@@ -50,6 +58,7 @@ export async function bundleSeam1(): Promise<{ code: Uint8Array; nodeImports: st
           build.onResolve({ filter: /^vitest$/ }, (args) =>
             args.importer === shim ? undefined : { path: shim },
           );
+          if (!browser) return;
           build.onResolve({ filter: /\/seam-env\.ts$/ }, () => ({
             path: join(here, "seam-env.browser.ts"),
           }));
