@@ -12,12 +12,13 @@ import {
   openSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   renameSync,
   rmSync,
   statSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, relative } from "node:path";
 import type { FilesApi } from "@statewalker/webrun-files";
 import { type DemoDeclaration, parseDemos } from "./declarations.ts";
 import { demoEnvironment } from "./environment.ts";
@@ -133,7 +134,11 @@ function runCommand(o: {
       stdio: ["ignore", fd, fd],
       timeout: o.timeoutMs,
     });
+    // A spawn that fails emits `error` and then `close`: settle (and close the log) once.
+    let settled = false;
     const done = (code: number | null, signal: NodeJS.Signals | null) => {
+      if (settled) return;
+      settled = true;
       closeSync(fd);
       resolve({ code, signal });
     };
@@ -242,6 +247,11 @@ export async function runDemos(o: RunDemosOptions): Promise<RunDemosResult> {
       fail(`outputs ${demo.outputs} is not a folder after the build`, logFile);
       continue;
     }
+    // The folder itself, or a folder on its way from the checkout, may be a link out of it.
+    if (realpathSync(outputs) !== join(realpathSync(root), relative(root, outputs))) {
+      fail(`outputs ${demo.outputs} is or passes through a symbolic link`, logFile);
+      continue;
+    }
     const link = findLink(outputs);
     if (link) {
       fail(`outputs hold a symbolic link: ${link.slice(outputs.length + 1)}`, logFile);
@@ -251,7 +261,7 @@ export async function runDemos(o: RunDemosOptions): Promise<RunDemosResult> {
     const target = join(o.outDir, demo.domain);
     const next = join(o.outDir, `.${demo.domain}.next`);
     rmSync(next, { recursive: true, force: true });
-    cpSync(outputs, next, { recursive: true });
+    cpSync(outputs, next, { recursive: true, verbatimSymlinks: true });
     if (demo.headers && Object.keys(demo.headers).length)
       writeFileSync(join(next, "_headers"), headersFile(demo.headers));
     rmSync(target, { recursive: true, force: true });
