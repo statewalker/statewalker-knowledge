@@ -70,6 +70,16 @@ function hash(text: string): string {
   return (h >>> 0).toString(16).padStart(8, "0");
 }
 
+function isHttpUrl(value: unknown): boolean {
+  if (typeof value !== "string") return false;
+  try {
+    const { protocol } = new URL(value);
+    return protocol === "https:" || protocol === "http:";
+  } catch {
+    return false;
+  }
+}
+
 const SITE_GENERATOR_MODULE = "export const defineSite = (config) => config;\n";
 
 export async function generate(o: GenerateOptions): Promise<GenerateResult> {
@@ -108,6 +118,13 @@ export async function generate(o: GenerateOptions): Promise<GenerateResult> {
     if (!(await o.source.exists(`/${entry}`)))
       problems.push({ page: "site.config.ts", message: `package ${name}: ${entry} not found` });
     ws.aliases[name] = `/project/${entry}`;
+  }
+  // The statistics script: its origin goes into the CSP, so it must be an absolute http(s) URL.
+  if (config.analytics && !isHttpUrl(config.analytics.src)) {
+    problems.push({
+      page: "site.config.ts",
+      message: `analytics.src must be an absolute http(s) URL: ${config.analytics.src}`,
+    });
   }
   lap("config");
 

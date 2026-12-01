@@ -223,6 +223,27 @@ describe("a CSP extension of a directive the defaults lack", () => {
   }, 300_000);
 });
 
+describe("a statistics script that is no absolute http(s) URL", () => {
+  for (const src of ["/stats/script.js", "not a url", "ftp://stats.example.com/script.js"]) {
+    it(`is reported as a problem, not thrown: ${src}`, async () => {
+      const files = {
+        ...FIXTURE,
+        "site/site.config.ts": String(FIXTURE["site/site.config.ts"]).replace(
+          `src: "https://stats.example.com/script.js"`,
+          `src: ${JSON.stringify(src)}`,
+        ),
+      };
+      const { result } = await build(files);
+      expect(result.problems).toEqual([
+        {
+          page: "site.config.ts",
+          message: `analytics.src must be an absolute http(s) URL: ${src}`,
+        },
+      ]);
+    }, 300_000);
+  }
+});
+
 describe("a preview build", () => {
   let out: FilesApi;
   beforeAll(async () => {
