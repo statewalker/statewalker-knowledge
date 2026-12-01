@@ -1,30 +1,13 @@
 // Seam 1: a project whose config names a workspace package gets its API reference pages, built
-// from TypeDoc JSON (the host runs TypeDoc; here over a copy of the package on disk).
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
-import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
-import { runTypedoc } from "@statewalker/site-api-reference/typedoc";
+// from TypeDoc JSON. The host runs TypeDoc: in Node over a copy on disk, in Chromium through the
+// test's Node side (a tab cannot run it).
 import type { FilesApi } from "@statewalker/webrun-files";
 import { MemFilesApi } from "@statewalker/webrun-files-mem";
-import { NodeFilesApi } from "@statewalker/webrun-files-node";
-import * as esbuild from "esbuild-wasm";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { type GenerateResult, generate } from "../src/index.ts";
 import { FIXTURE, fixtureFiles } from "./fixture.ts";
-
-const here = dirname(fileURLToPath(import.meta.url));
-const require = createRequire(import.meta.url);
-const themeDir = dirname(require.resolve("@statewalker/site-theme/package.json"));
-const cacheDir = join(here, "../node_modules/.cache/site-generator-packages");
-mkdirSync(cacheDir, { recursive: true });
-
-const read = async (files: FilesApi, path: string) => {
-  const parts: Uint8Array[] = [];
-  for await (const c of files.read(path)) parts.push(c);
-  return new TextDecoder().decode(Buffer.concat(parts));
-};
+import { readText as read } from "./read.ts";
+import { seamEnv } from "./seam-env.ts";
 
 const PACKAGE: Record<string, string> = {
   "packages/shapes/package.json": JSON.stringify({
@@ -61,32 +44,16 @@ const CONFIG = [
   ``,
 ].join("\n");
 
-const disk: string[] = [];
-afterAll(() => {
-  for (const d of disk) rmSync(d, { recursive: true, force: true });
-});
-
-/** The host's TypeDoc runner, over the project's files copied to disk. */
-const typedocOver = (files: Record<string, string>) => async (packageDir: string) => {
-  const root = mkdtempSync(join(tmpdir(), "site-api-"));
-  disk.push(root);
-  for (const [rel, text] of Object.entries(files)) {
-    mkdirSync(dirname(join(root, rel)), { recursive: true });
-    writeFileSync(join(root, rel), text);
-  }
-  return runTypedoc(join(root, packageDir));
-};
-
 async function build(pkg: Record<string, string>) {
   const files = { ...FIXTURE, "site/site.config.ts": CONFIG, ...pkg };
   const out = new MemFilesApi();
   const result = await generate({
     source: await fixtureFiles(files),
     out,
-    theme: new NodeFilesApi({ rootDir: themeDir }),
-    cache: new NodeFilesApi({ rootDir: cacheDir }),
-    esbuild,
-    typedoc: typedocOver(files),
+    theme: seamEnv.theme,
+    cache: seamEnv.cache,
+    esbuild: seamEnv.esbuild,
+    typedoc: seamEnv.typedoc(files),
   });
   return { out, result };
 }
@@ -150,9 +117,9 @@ it("reports a problem when the config names API packages and the host runs no Ty
   const result = await generate({
     source: await fixtureFiles(files),
     out: new MemFilesApi(),
-    theme: new NodeFilesApi({ rootDir: themeDir }),
-    cache: new NodeFilesApi({ rootDir: cacheDir }),
-    esbuild,
+    theme: seamEnv.theme,
+    cache: seamEnv.cache,
+    esbuild: seamEnv.esbuild,
   });
   expect(result.problems).toEqual([
     { page: "site.config.ts", message: "api: @fixture/shapes needs a TypeDoc runner (typedoc)" },
