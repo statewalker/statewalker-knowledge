@@ -58,8 +58,9 @@ export interface GenerateOptions {
   /** Runs TypeDoc for the config's `api` packages (a Node host passes `runTypedoc`). */
   typedoc?: TypedocRunner;
   /**
-   * The presets a config may name (`preset`), by name. A named preset that is not here is a
-   * problem. The Node host passes `@statewalker/site-preset`.
+   * The presets a config may name (`preset`), by name: a named preset that is not here is a
+   * problem. Without this map the config's preset is left to the checks (`check`) and the build
+   * applies none. The hosts are to pass `@statewalker/site-preset`.
    */
   presets?: Record<string, BuildPreset>;
 }
@@ -153,8 +154,8 @@ export async function generate(o: GenerateOptions): Promise<GenerateResult> {
     if (problems.length) return { pages: [], problems, timings, packages: stats };
   }
   let preset: BuildPreset | undefined;
-  if (config.preset !== undefined) {
-    preset = o.presets?.[config.preset];
+  if (config.preset !== undefined && o.presets) {
+    preset = o.presets[config.preset];
     if (!preset) {
       problems.push({ page: "site.config.ts", message: `preset not found: ${config.preset}` });
       return { pages: [], problems, timings, packages: stats };
