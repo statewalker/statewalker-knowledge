@@ -25,6 +25,10 @@
  * to the registry's folder) is read as it is. A site's `sources` are mounted read-only under
  * `sources/<name>/`. A private remote's token is read from the variable its `tokenEnv` names,
  * which is removed from the environment before anything is built: only the git fetcher sees it.
+ * Every selected site and all its sources are opened (every network fetch done, through the
+ * `fetch` taken when the CLI starts) before the first site is built: a site's own code (its
+ * config, its data loaders) runs in this process and may replace the global `fetch`, so it must
+ * not see a later site's requests or token.
  * Exits 1 when the checks or the build report problems, 2 on a usage error.
  */
 import { mkdirSync, rmSync } from "node:fs";
@@ -53,6 +57,10 @@ import {
   takeTokens,
 } from "./node-sources.ts";
 import { outDirRefusal } from "./out-dir.ts";
+
+// Taken before any site's code runs: the git requests go through it, never through a global
+// `fetch` a site's loader may have replaced.
+const startupFetch = globalThis.fetch.bind(globalThis);
 
 const USAGE =
   "usage: site-generator build [project-dir] [--out dir] [--cache dir] [--preview] [--source name=dir]... | " +
@@ -232,23 +240,34 @@ if (command === "build-all" || values.site !== undefined) {
     base,
     reposDir,
     tokens: takeTokens(registry, process.env),
+    fetch: (request) => startupFetch(request),
     log: (message) => console.log(`  ${message}`),
   });
   let ok = true;
+  // Every site is opened before any is built: building runs the site's own code in this process.
+  const opened: { site: SiteEntry; files: FilesApi; commit?: string }[] = [];
   for (const site of sites) {
+    try {
+      const { files, project } = await openSite(site, host);
+      opened.push({ site, files, commit: project.commit });
+    } catch (error) {
+      console.error(`✗ ${site.name}: ${(error as Error).message}`);
+      ok = false;
+    }
+  }
+  for (const { site, files, commit } of opened) {
     const outDir = join(outBase, site.name);
     rmSync(outDir, { recursive: true, force: true });
     try {
-      const opened = await openSite(site, host);
       const statistics = registry.defaults.statistics;
       ok =
         (await buildSite({
           label: `${site.name}: `,
-          source: opened.files,
+          source: files,
           outDir,
           projectDir: isGitUrl(site.repo) ? undefined : resolve(base, site.repo, site.path ?? "."),
           repo: site.repo,
-          commit: opened.project.commit,
+          commit,
           analytics:
             statistics && site.statistics
               ? { provider: "umami", src: statistics.src, websiteId: site.statistics }
