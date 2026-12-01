@@ -30,6 +30,10 @@ export interface OpenedSource {
   commit?: string;
   /** The remote ref read (git only). */
   ref?: string;
+  /** The whole repository (at its root), read-only: what `files` is a folder of. */
+  repository: FilesApi;
+  /** The folder of `repository` that `files` shows (`""` for the root). */
+  path: string;
 }
 
 export interface OpenedSite {
@@ -83,16 +87,18 @@ export async function openSource(spec: SourceSpec, host: SourceHost): Promise<Op
       ref: spec.ref,
       store: await host.store(spec.repo),
     });
-    opened = { ...git, repo: spec.repo };
+    opened = { ...git, repo: spec.repo, repository: git.files, path: "" };
   } else {
     const local = await host.local(spec.repo);
-    opened = { files: readOnly(local.files), commit: local.commit, repo: spec.repo };
+    const files = readOnly(local.files);
+    opened = { files, commit: local.commit, repo: spec.repo, repository: files, path: "" };
   }
   const path = (spec.path ?? "").replace(/^\/+|\/+$/g, "");
   if (path && path !== ".") {
     if ((await opened.files.stats(`/${path}`))?.kind !== "directory")
       throw new Error(`${spec.repo}: path ${path} is not a folder`);
     opened.files = new CompositeFilesApi(opened.files, `/${path}`);
+    opened.path = path;
   }
   return opened;
 }
