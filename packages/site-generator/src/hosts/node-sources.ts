@@ -77,6 +77,8 @@ export function nodeSourceHost(opts: {
   base: string;
   reposDir: string;
   tokens: Map<string, string>;
+  /** The `fetch` the git requests go through: one taken before any site's code ran. */
+  fetch?: (request: Request) => Promise<Response>;
   log?: (message: string) => void;
 }): SourceHost {
   return {
@@ -92,6 +94,7 @@ export function nodeSourceHost(opts: {
       return new NodeFilesApi({ rootDir: dir });
     },
     token: (name) => opts.tokens.get(name),
+    fetch: opts.fetch,
     log: opts.log,
   };
 }
