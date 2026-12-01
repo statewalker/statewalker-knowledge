@@ -1,8 +1,7 @@
 // The prototype's browser checks (protos/site-generator/test/verify.ts, its "76 checks": 75 as
 // the file counts them), ported one test each, run on the kit's build of the prototype fixture.
-// A check whose feature is not built yet is skipped and names the ticket that builds it:
-//   statewalker-root#508  the statistics script (Umami)
-// ALL=1 runs the skipped ones too.
+// A check whose feature is not built yet is skipped and names the ticket that builds it (none is
+// left); ALL=1 runs the skipped ones too.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "playwright";
@@ -93,7 +92,7 @@ for (const p of PAGES) {
     check("canonical link present", p.needs, async () => {
       expect(await (await page(p.slug)).page.locator('link[rel="canonical"]').count()).toBe(1);
     });
-    check("statistics script tag present", "#508", async () => {
+    check("statistics script tag present", undefined, async () => {
       const o = await page(p.slug);
       expect(await o.page.locator('script[src*="stats.httpeers.net"]').count()).toBe(1);
     });

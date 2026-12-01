@@ -22,6 +22,7 @@ export const FIXTURE: Record<string, string | Uint8Array> = {
     `  tags: ["cells", "guides"],`,
     `  ogImage: "social-card.png",`,
     `  analytics: { provider: "umami", src: "https://stats.example.com/script.js", websiteId: "w1" },`,
+    `  privacy: "https://hub.example.com/privacy/",`,
     `  csp: { "frame-src": ["https://demo.example.com"] },`,
     `});`,
     ``,

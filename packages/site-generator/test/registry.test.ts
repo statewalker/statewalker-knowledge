@@ -69,3 +69,21 @@ it.each([
 ])("refuses %j", (json, message) => {
   expect(() => parseSiteRegistry(JSON.stringify(json))).toThrow(message);
 });
+
+it("parses the privacy page every site's footer links", () => {
+  const registry = parseSiteRegistry(
+    JSON.stringify({
+      defaults: { privacy: "https://statewalker.com/privacy/" },
+      sites: [{ name: "a", repo: "." }],
+    }),
+  );
+  expect(registry.defaults.privacy).toBe("https://statewalker.com/privacy/");
+});
+
+it("refuses a privacy page that is no http(s) URL", () => {
+  expect(() =>
+    parseSiteRegistry(
+      JSON.stringify({ defaults: { privacy: "/privacy/" }, sites: [{ name: "a", repo: "." }] }),
+    ),
+  ).toThrow(/defaults\.privacy must be an http\(s\) URL/);
+});

@@ -1,3 +1,5 @@
+import type { DemoDeclaration } from "@statewalker/site-generator-demos";
+
 /**
  * The one description of a site: `site/site.config.ts` default-exports `defineSite({...})`.
  * Paths are relative to the project root (the folder that holds `site/`), except where noted.
@@ -52,9 +54,24 @@ export interface SiteConfig {
    * the sources its CSP fallback gives (`script-src-elem` from `script-src`…), so it only adds.
    */
   csp?: Record<string, string[]>;
+  /**
+   * The project's demos: apps built from the project and published each on an origin of its own
+   * by the Node-only demos runner (`site-generator demos`, `@statewalker/site-generator-demos`):
+   * build, outputs, test, headers and non-secret env. The site's `demos/` page lists the ones
+   * whose last run passed.
+   */
+  demos?: DemoConfig[];
   /** Visitor statistics script (omitted from preview builds). */
   analytics?: { provider: "umami"; src: string; websiteId: string };
+  /**
+   * The privacy page every footer links (an absolute URL or a path): what is measured and why. A
+   * build with statistics needs one.
+   */
+  privacy?: string;
 }
+
+/** A demo as `site.config.ts` declares it (see `@statewalker/site-generator-demos`). */
+export type DemoConfig = DemoDeclaration;
 
 export function defineSite(config: SiteConfig): SiteConfig {
   return config;

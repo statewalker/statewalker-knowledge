@@ -55,6 +55,8 @@ export interface GenerateOptions {
    * registry gives each site its website id).
    */
   analytics?: SiteConfig["analytics"];
+  /** The privacy page every footer links, in place of the config's `privacy`. */
+  privacy?: string;
   log?: (msg: string) => void;
   /**
    * Static checks run on the project once its config is loaded, before anything is built; the
@@ -70,6 +72,20 @@ export interface GenerateOptions {
    * applies none. The hosts are to pass `@statewalker/site-preset`.
    */
   presets?: Record<string, BuildPreset>;
+  /**
+   * The demos the site's `demos/` page lists: the passing ones of the demos runner's status file
+   * (`@statewalker/site-generator-demos`' `passingDemos`). The page is written when this is given
+   * or the config declares demos; without it, it lists none.
+   */
+  demos?: ListedDemo[];
+}
+
+/** A demo as the site's demos index lists it. */
+export interface ListedDemo {
+  name: string;
+  title: string;
+  description?: string;
+  url: string;
 }
 
 /** A page as a preset's page transform sees it. */
@@ -126,6 +142,56 @@ function isHttpUrl(value: unknown): boolean {
 
 const SITE_GENERATOR_MODULE = "export const defineSite = (config) => config;\n";
 
+/**
+ * Loads a project's `site/site.config.ts` alone (bundled and imported as the build does), for
+ * hosts that need the config without a build: the demos runner reads its `demos`.
+ */
+export async function loadSiteConfig(o: {
+  source: FilesApi;
+  theme: FilesApi;
+  cache: FilesApi;
+  esbuild: Esbuild;
+  pins?: Record<string, string>;
+  fetch?: typeof fetch;
+}): Promise<SiteConfig> {
+  const pins = o.pins ?? PINS;
+  const store = pinnedPackages({
+    cache: o.cache,
+    pins,
+    fetch: o.fetch,
+    stats: { cached: 0, fetched: 0 },
+  });
+  const ws = await createWorkspace({
+    project: o.source,
+    theme: o.theme,
+    pins,
+    aliases: { "@statewalker/site-generator": "/entries/site-generator.js" },
+  });
+  const bundler = createBundler(o.esbuild, ws, store);
+  await bundler.entry("site-generator.js", SITE_GENERATOR_MODULE);
+  return (
+    await importCode<{ default: SiteConfig }>(
+      await bundler.bundle("/project/site/site.config.ts", { platform: "neutral" }),
+    )
+  ).default;
+}
+
+const escapeHtml = (s: string) =>
+  s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+/** The demos index's HTML: one link per listed demo. */
+function demosHtml(title: string, demos: ListedDemo[]): string {
+  if (!demos.length)
+    return `<h1>Demos</h1>\n<p>No demo of ${escapeHtml(title)} is available right now.</p>\n`;
+  const items = demos.map(
+    (d) =>
+      `<li><a href="${escapeHtml(d.url)}" data-demo="${escapeHtml(d.name)}">${escapeHtml(d.title)}</a>` +
+      (d.description ? ` — ${escapeHtml(d.description)}` : "") +
+      "</li>",
+  );
+  return `<h1>Demos</h1>\n<ul class="demos">\n${items.join("\n")}\n</ul>\n`;
+}
+
 export async function generate(o: GenerateOptions): Promise<GenerateResult> {
   const log = o.log ?? (() => {});
   const pins = o.pins ?? PINS;
@@ -177,6 +243,14 @@ export async function generate(o: GenerateOptions): Promise<GenerateResult> {
     ws.aliases[name] = `/project/${entry}`;
   }
   if (o.analytics) config.analytics = o.analytics;
+  if (o.privacy) config.privacy = o.privacy;
+  // Visitors are told what is measured: a build with statistics links a privacy page.
+  if (config.analytics && !o.preview && !config.privacy) {
+    problems.push({
+      page: "site.config.ts",
+      message: "analytics needs a privacy page: set privacy",
+    });
+  }
   // The statistics script: its origin goes into the CSP, so it must be an absolute http(s) URL.
   if (config.analytics && !isHttpUrl(config.analytics.src)) {
     problems.push({
@@ -197,6 +271,13 @@ export async function generate(o: GenerateOptions): Promise<GenerateResult> {
   pages.push(...api.pages);
   nav.push(...api.nav);
   checkTags(pages, config, problems);
+  const demosIndex = o.demos !== undefined || !!config.demos?.length;
+  if (demosIndex && pages.some((p) => p.slug === "demos")) {
+    problems.push({
+      page: "site/pages/demos.md",
+      message: "the demos index is generated at demos/: this page would replace it",
+    });
+  }
   const ogImage = config.ogImage ? `/site/${config.ogImage}` : undefined;
   if (ogImage && !(await o.source.exists(ogImage))) {
     problems.push({
@@ -249,6 +330,9 @@ export async function generate(o: GenerateOptions): Promise<GenerateResult> {
     `import "@statewalker/site-theme/client/tag-filter";`,
   );
   names.set("filter", "tag-filter");
+  // The theme's script on every page: snippet copy buttons and the statistics events.
+  entries.theme = await bundler.entry("theme.js", `import "@statewalker/site-theme/client/site";`);
+  names.set("theme", "theme");
   const urls = new Map<string, string>(); // entry key -> URL
   const bundled = await bundler.bundleEntries(entries, { minify: true });
   const assets = new Map<string, string>(); // asset name -> code
@@ -272,6 +356,7 @@ export async function generate(o: GenerateOptions): Promise<GenerateResult> {
     if (url) scripts.set(p.slug, url);
   }
   const filterUrl = urls.get("filter");
+  const themeUrl = urls.get("theme");
   lap("bundles");
 
   // 5. CSS: Tailwind compiled for the classes the theme, the site's components and the pages use.
@@ -314,6 +399,16 @@ export async function generate(o: GenerateOptions): Promise<GenerateResult> {
     repo: o.repo ?? "",
     preview: !!o.preview,
     ogImage: ogImageUrl,
+    privacy: config.privacy,
+    // Statistics in normal builds only: a preview is never counted.
+    statistics:
+      config.analytics && !o.preview
+        ? {
+            src: config.analytics.src,
+            websiteId: config.analytics.websiteId,
+            domains: origin ? new URL(origin).hostname : undefined,
+          }
+        : undefined,
   };
   const written: { path: string; html: string }[] = [];
   const write = async (slug: string, html: string) => {
@@ -335,7 +430,7 @@ export async function generate(o: GenerateOptions): Promise<GenerateResult> {
         nav,
         site,
         html: p.html,
-        assets: { css: cssUrl, script: scripts.get(p.slug) },
+        assets: { css: cssUrl, site: themeUrl, script: scripts.get(p.slug) },
       }),
     );
   }
@@ -351,12 +446,26 @@ export async function generate(o: GenerateOptions): Promise<GenerateResult> {
     for (const { tag, pages: tagged } of tags) {
       const slug = tagHref(tag).slice(1, -1);
       const page = { title: `Tag: ${tag}`, description: `Pages tagged ${tag}.`, slug };
-      const props = { page, nav, site, html: "", assets: { css: cssUrl } };
+      const props = { page, nav, site, html: "", assets: { css: cssUrl, site: themeUrl } };
       await write(slug, renderTagPage(props, tag, tagged));
     }
     const page = { title: "Tags", description: `Every tag of ${config.title}.`, slug: "tags" };
-    const props = { page, nav, site, html: "", assets: { css: cssUrl, script: filterUrl } };
+    const props = {
+      page,
+      nav,
+      site,
+      html: "",
+      assets: { css: cssUrl, site: themeUrl, script: filterUrl },
+    };
     await write("tags", renderTagIndex(props, tags));
+  }
+  if (demosIndex) {
+    const page = { title: "Demos", description: `The demos of ${config.title}.`, slug: "demos" };
+    const html = demosHtml(config.title, o.demos ?? []);
+    await write(
+      "demos",
+      render({ page, nav, site, html, assets: { css: cssUrl, site: themeUrl } }),
+    );
   }
   lap("render");
 

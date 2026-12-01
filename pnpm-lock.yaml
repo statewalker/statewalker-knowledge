@@ -431,6 +431,9 @@ importers:
       '@statewalker/site-checks':
         specifier: workspace:^
         version: link:../site-checks
+      '@statewalker/site-generator-demos':
+        specifier: workspace:^
+        version: link:../site-generator-demos
       '@statewalker/site-preset':
         specifier: workspace:^
         version: link:../site-preset
@@ -501,6 +504,19 @@ importers:
       vitest:
         specifier: 'catalog:'
         version: 5.0.3(@types/node@26.6.4)(jsdom@30.1.2(@noble/hashes@2.4.0))(vite@8.3.2(@types/node@26.6.4)(esbuild@0.28.2)(yaml@2.9.1))
+
+  packages/site-generator-demos:
+    dependencies:
+      '@statewalker/webrun-files':
+        specifier: 'catalog:'
+        version: 0.12.0
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.4
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
 
   packages/site-preset:
     dependencies:
