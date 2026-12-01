@@ -287,3 +287,46 @@ describe("a broken site/ folder reports problems", () => {
     ]);
   }, 300_000);
 });
+
+describe("imports in cells", () => {
+  const MARK = "site-generator-import:";
+  const withCell = (code: string) => ({
+    ...FIXTURE,
+    "site/pages/imports.md": [`---`, `title: Imports`, `---`, ``, "```js", code, "```", ``].join(
+      "\n",
+    ),
+  });
+
+  it("bundle an import with attributes", async () => {
+    const out = new MemFilesApi();
+    const result = await build(
+      withCell(`import pkg from "react/package.json" with {type: "json"};\ndisplay(pkg.name);`),
+      out,
+    );
+    expect(result.problems).toEqual([]);
+    const code = await cellModule(out, await read(out, "/imports/index.html"));
+    expect(code).toContain("React is a JavaScript library");
+    expect(code).not.toContain(MARK);
+  }, 300_000);
+
+  it("give import.meta.resolve the specifier as written", async () => {
+    const out = new MemFilesApi();
+    const result = await build(
+      withCell(`const where = import.meta.resolve("some-module-name");\ndisplay(where);`),
+      out,
+    );
+    expect(result.problems).toEqual([]);
+    const code = await cellModule(out, await read(out, "/imports/index.html"));
+    expect(code).toContain('"some-module-name"');
+    expect(code).not.toContain(MARK);
+  }, 300_000);
+
+  it("report an import form they cannot bundle, naming the page", async () => {
+    const result = await build(
+      withCell(`const options = {with: {}};\nconst m = await import("htl", options);\ndisplay(m);`),
+    );
+    expect(result.problems).toHaveLength(1);
+    expect(result.problems[0]).toMatchObject({ page: "site/pages/imports.md" });
+    expect(result.problems[0]!.message).toContain('import("htl", …)');
+  }, 300_000);
+});
