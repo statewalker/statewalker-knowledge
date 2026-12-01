@@ -18,7 +18,7 @@
  * `init` writes a minimal `site/` (config naming the statewalker preset, one page per required
  * section) that passes `check`; it refuses a project that already has `site/`. Its title defaults
  * to the project folder's name.
- * `build-all` builds every site of a registry (`sites.json`, a path or an http(s) URL; see
+ * `build-all` builds every site of a registry (`sites.json`, a path or an https URL; see
  * `src/sources/registry.ts`) into `<out>/<name>/`, and `build <sites.json> --site <name>` one of
  * them. A git site is read from a webrun-vcs bare clone kept under `--repos` (default
  * `~/.cache/statewalker-site-generator/repos`) and fetched incrementally; a local path (relative

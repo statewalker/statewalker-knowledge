@@ -1,6 +1,6 @@
 /**
- * The Node side of reading sites from a registry: the registry read from a path or an http(s)
- * URL, local repositories read from disk (with the commit their checkout is at, read through
+ * The Node side of reading sites from a registry: the registry read from a path or an https
+ * URL (which may name git remotes only), local repositories read from disk (with the commit their checkout is at, read through
  * webrun-vcs, no native git), bare clones kept in one folder per repository, and private remotes'
  * tokens taken out of the environment before any build runs, so only the git fetcher holds them.
  */
@@ -17,11 +17,36 @@ export interface LoadedRegistry {
   base: string;
 }
 
-export async function loadRegistry(uri: string): Promise<LoadedRegistry> {
+/**
+ * Reads the registry from a path or an http(s) URL. A registry fetched over the network is only
+ * taken over https and may name git remotes only: a local path in it (absolute or `../..`) would
+ * be read, mounted and run from this machine.
+ */
+export async function loadRegistry(
+  uri: string,
+  opts: { fetch?: (input: string) => Promise<Response> } = {},
+): Promise<LoadedRegistry> {
   if (isGitUrl(uri)) {
-    const response = await fetch(uri);
+    if (!uri.startsWith("https://"))
+      throw new Error(`${uri}: a remote registry is read over https only`);
+    const response = await (opts.fetch ?? fetch)(uri);
     if (!response.ok) throw new Error(`${uri}: HTTP ${response.status}`);
-    return { registry: parseSiteRegistry(await response.text()), base: process.cwd() };
+    const registry = parseSiteRegistry(await response.text());
+    for (const site of registry.sites) {
+      const specs = [
+        [`sites.${site.name}`, site] as const,
+        ...Object.entries(site.sources ?? {}).map(
+          ([name, spec]) => [`sites.${site.name}.sources.${name}`, spec] as const,
+        ),
+      ];
+      for (const [where, spec] of specs) {
+        if (!isGitUrl(spec.repo))
+          throw new Error(
+            `sites.json: ${where}.repo must be a git URL in a registry read from ${uri}, got ${spec.repo}`,
+          );
+      }
+    }
+    return { registry, base: process.cwd() };
   }
   const path = resolve(uri.startsWith("file://") ? new URL(uri).pathname : uri);
   return { registry: parseSiteRegistry(readFileSync(path, "utf8")), base: dirname(path) };

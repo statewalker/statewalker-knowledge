@@ -80,7 +80,8 @@ every page, `X-Robots-Tag: noindex` in `_headers` and `Disallow: /` in `robots.t
 ## Sites from a registry
 
 `build-all <uri>` builds every site of a registry into `<out>/<name>/`, `build <uri> --site <name>`
-one of them. The registry (`sites.json`) is plain JSON read from a path or an `http(s)://` URL:
+one of them. The registry (`sites.json`) is plain JSON read from a path or an `https://` URL
+(a registry read from a URL may name git remotes only, never a local path):
 
 ```json
 {
@@ -114,7 +115,9 @@ one of them. The registry (`sites.json`) is plain JSON read from a path or an `h
 - `tokenEnv` names the environment variable holding a private remote's token. The CLI takes every
   such variable out of its environment before anything is built and hands the tokens to the git
   fetcher only (HTTP Basic, `x-access-token`), so the config, loaders and page code never see them.
-  A URL carrying credentials is refused.
+  A URL carrying credentials (a user name or a password) is refused. Every site and its sources
+  are fetched before the first site is built, so no site's code runs while a token is in use.
+- An existing `<out>/<name>/` is emptied only when it holds a `build.json` from an earlier build.
 - `statistics` with `defaults.statistics.src` sets the build's `analytics` (Umami).
 - API reference pages need TypeDoc on disk: a git site's `api` packages are reported as problems
   until the generator runs TypeDoc over a commit.
