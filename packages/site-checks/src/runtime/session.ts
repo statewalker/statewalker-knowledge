@@ -5,8 +5,51 @@ import { chromium } from "playwright";
 import pkg from "../../package.json" with { type: "json" };
 import { type ServedSite, serveSite } from "./serve.ts";
 
-/** Statistics hosts allowed off-origin (stubbed: the request is answered with an empty script). */
+/** Statistics hosts allowed off-origin (stubbed: nothing reaches them, see {@link FAKE_UMAMI}). */
 export const DEFAULT_STATISTICS_HOSTS = ["stats.statewalker.com", "stats.httpeers.net"];
+
+/** What the page sent the statistics host: a visit (no `name`) or a named event. */
+export interface StatisticsHit {
+  name?: string;
+  data?: Record<string, string>;
+  website?: string;
+  url?: string;
+}
+
+/**
+ * The stand-in for Umami's tracker that a statistics host's script request gets: Umami's public
+ * interface (`window.umami.track(name, data)`, `data-umami-event` and `data-umami-event-*`
+ * attributes on clicked elements, a visit on load) sending Umami's `/api/send` body to the script's
+ * origin. Unlike Umami it ignores `data-domains`, so a site served from a test origin is counted.
+ */
+export const FAKE_UMAMI = `(() => {
+  const script = document.currentScript;
+  const host = new URL(script.src).origin;
+  const website = script.getAttribute("data-website-id");
+  const send = (payload) =>
+    fetch(host + "/api/send", {
+      method: "POST",
+      keepalive: true,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        type: "event",
+        payload: { website, hostname: location.hostname, url: location.pathname, ...payload },
+      }),
+    }).catch(() => {});
+  window.umami = { track: (name, data) => send(typeof name === "string" ? { name, data } : {}) };
+  document.addEventListener("click", (e) => {
+    const el = e.target instanceof Element ? e.target.closest("[data-umami-event]") : null;
+    if (!el) return;
+    const data = {};
+    for (const a of el.attributes) {
+      const m = a.name.match(/^data-umami-event-(.+)$/);
+      if (m) data[m[1]] = a.value;
+    }
+    window.umami.track(el.getAttribute("data-umami-event"), data);
+  }, true);
+  send({});
+})();
+`;
 
 export interface OpenedPage {
   page: Page;
@@ -15,6 +58,8 @@ export interface OpenedPage {
   errors: string[];
   offOrigin: string[];
   statistics: string[];
+  /** What the page sent the (stubbed) statistics host, in order. */
+  events: StatisticsHit[];
   /** Whether a URL is on a statistics host. */
   isStatistics(url: string): boolean;
   /** CSP violations: `<directive> blocked <uri>`. */
@@ -88,14 +133,27 @@ export async function openSiteSession(opts: SessionOptions): Promise<SiteSession
     const errors: string[] = [];
     const offOrigin: string[] = [];
     const statistics: string[] = [];
-    // Nothing leaves the machine: statistics requests get an empty answer, the rest is aborted.
+    const events: StatisticsHit[] = [];
+    // Nothing leaves the machine: a statistics host's script request gets the fake tracker, its
+    // events are recorded and answered, the rest is aborted.
     await context.route(
       (url) => url.origin !== origin,
       (route) => {
-        const url = route.request().url();
+        const request = route.request();
+        const url = request.url();
         if (isStats(url)) {
           statistics.push(url);
-          return route.fulfill({ status: 200, contentType: "text/javascript", body: "" });
+          if (request.method() === "POST") {
+            try {
+              const body = JSON.parse(request.postData() ?? "{}") as { payload?: StatisticsHit };
+              const { name, data, website, url: page } = body.payload ?? {};
+              events.push({ name: name ?? undefined, data, website, url: page });
+            } catch {
+              events.push({});
+            }
+            return route.fulfill({ status: 200, contentType: "application/json", body: "{}" });
+          }
+          return route.fulfill({ status: 200, contentType: "text/javascript", body: FAKE_UMAMI });
         }
         return route.abort();
       },
@@ -126,6 +184,7 @@ export async function openSiteSession(opts: SessionOptions): Promise<SiteSession
       errors,
       offOrigin,
       statistics,
+      events,
       isStatistics: isStats,
       violations: () =>
         page.evaluate(

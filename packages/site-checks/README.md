@@ -48,7 +48,12 @@ matching rule in file order, a header set twice joined with `, `, `! Name` remov
 - each input whose cell feeds another cell changes that cell when changed;
 - each React cell (`jsx`, `tsx`) with a button shows something else after a click;
 - charts have a size and tables have rows;
-- a statistics script on the page is requested;
+- a statistics script on the page is requested, and clicking the first `data-umami-event`
+  element and the first element of each kind the theme records (a `data-demo` element, a snippet's
+  copy button, an npm, a GitHub and another outbound link; links kept from navigating) sends
+  exactly one event of its name. The stubbed host answers the script request with a stand-in for
+  Umami's tracker (`FAKE_UMAMI`: `umami.track`, `data-umami-event`, a visit on load, Umami's
+  `/api/send` body) and records what reaches it (`OpenedPage.events`);
 - the CSP holds: no `securitypolicyviolation`;
 - in dark mode the page still runs and its colours change;
 - at 390 px wide the page does not scroll sideways;
@@ -110,6 +115,6 @@ so a broken project stops before anything is built.
   (needs the npm registry).
 - `pnpm test:browser`: builds the fixture with `site-generator build`, then the runtime checks
   pass on it and fail on broken copies, the prototype's browser checks
-  (`protos/site-generator/test/verify.ts`) run, and `pnpm dlx site-checks runtime` runs on it. The
-  prototype checks that need a feature not built yet are skipped and name its ticket: the
-  statistics script tag, statewalker-root#508. `ALL=1` runs them too.
+  (`protos/site-generator/test/verify.ts`) run, and `pnpm dlx site-checks runtime` runs on it. A
+  prototype check that needs a feature not built yet is skipped and names its ticket (none is
+  left); `ALL=1` runs such checks too.

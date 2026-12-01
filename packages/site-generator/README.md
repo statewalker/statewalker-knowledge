@@ -77,6 +77,12 @@ Missing snippet files or regions, cell syntax errors, nav entries naming no page
 A preview build (`preview: true`, `--preview`) is marked `noindex` three ways: a robots meta on
 every page, `X-Robots-Tag: noindex` in `_headers` and `Disallow: /` in `robots.txt`.
 
+Statistics: a normal build with `analytics` (or the host's `analytics` option) loads the Umami
+script on every page with the site's website id, and the theme's script records its events
+(see `@statewalker/site-theme`). A preview build has no statistics script and no statistics host
+in its CSP. Every footer links the privacy page (`privacy`, or the host's `privacy` option); a
+build with statistics and no privacy page is a problem: visitors are told what is measured.
+
 ## Sites from a registry
 
 `build-all <uri>` builds every site of a registry into `<out>/<name>/`, `build <uri> --site <name>`
@@ -84,7 +90,10 @@ one of them. The registry (`sites.json`) is plain JSON read from a path or an `h
 
 ```json
 {
-  "defaults": { "statistics": { "src": "https://stats.statewalker.com/script.js" } },
+  "defaults": {
+    "statistics": { "src": "https://stats.statewalker.com/script.js" },
+    "privacy": "https://statewalker.com/privacy/"
+  },
   "sites": [
     {
       "name": "httpeers",
@@ -115,7 +124,8 @@ one of them. The registry (`sites.json`) is plain JSON read from a path or an `h
   such variable out of its environment before anything is built and hands the tokens to the git
   fetcher only (HTTP Basic, `x-access-token`), so the config, loaders and page code never see them.
   A URL carrying credentials is refused.
-- `statistics` with `defaults.statistics.src` sets the build's `analytics` (Umami).
+- `statistics` with `defaults.statistics.src` sets the build's `analytics` (Umami);
+  `defaults.privacy` is the privacy page every site's footer links.
 - API reference pages need TypeDoc on disk: a git site's `api` packages are reported as problems
   until the generator runs TypeDoc over a commit.
 

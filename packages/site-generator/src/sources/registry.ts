@@ -2,7 +2,10 @@
 // are published. Plain JSON read from a URI by the host; parsed and checked here.
 //
 // {
-//   "defaults": { "statistics": { "src": "https://stats.statewalker.com/script.js" } },
+//   "defaults": {
+//     "statistics": { "src": "https://stats.statewalker.com/script.js" },
+//     "privacy": "https://statewalker.com/privacy/"   // the page every footer links
+//   },
 //   "sites": [
 //     {
 //       "name": "httpeers",
@@ -50,6 +53,8 @@ export interface SiteRegistry {
   defaults: {
     /** The statistics script every site with a `statistics` id loads. */
     statistics?: { src: string };
+    /** The privacy page every site's footer links (the hub's). */
+    privacy?: string;
   };
   sites: SiteEntry[];
 }
@@ -108,6 +113,11 @@ export function parseSiteRegistry(text: string): SiteRegistry {
     const src = optionalString(statistics?.src, "defaults.statistics.src");
     if (!src || !isGitUrl(src)) fail("defaults.statistics.src must be an http(s) URL");
     defaults.statistics = { src };
+  }
+  if (raw.defaults?.privacy !== undefined) {
+    const privacy = optionalString(raw.defaults.privacy, "defaults.privacy");
+    if (!privacy || !isGitUrl(privacy)) fail("defaults.privacy must be an http(s) URL");
+    defaults.privacy = privacy;
   }
   const names = new Set<string>();
   const sites = raw.sites.map((value, i): SiteEntry => {

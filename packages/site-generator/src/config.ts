@@ -54,6 +54,11 @@ export interface SiteConfig {
   csp?: Record<string, string[]>;
   /** Visitor statistics script (omitted from preview builds). */
   analytics?: { provider: "umami"; src: string; websiteId: string };
+  /**
+   * The privacy page every footer links (an absolute URL or a path): what is measured and why. A
+   * build with statistics needs one.
+   */
+  privacy?: string;
 }
 
 export function defineSite(config: SiteConfig): SiteConfig {

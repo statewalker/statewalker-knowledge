@@ -92,7 +92,11 @@ describe("the fixture build", () => {
   it("writes one page per tag listing its pages", async () => {
     const listed = async (path: string) => {
       const html = await read(out, path);
-      const main = html.match(/<main[\s\S]*<\/main>/)?.[0] ?? "";
+      // The page's own links: the footer (privacy page) is left out.
+      const main = (html.match(/<main[\s\S]*<\/main>/)?.[0] ?? "").replace(
+        /<footer[\s\S]*<\/footer>/,
+        "",
+      );
       return { html, links: [...main.matchAll(/<a href="([^"]*)"[^>]*>([^<]*)<\/a>/g)] };
     };
     const cells = await listed("/tags/cells/index.html");

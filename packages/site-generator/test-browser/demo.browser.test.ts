@@ -18,6 +18,7 @@ import { type Browser, chromium, type Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { demoFiles } from "../test/demo-fixture.ts";
 import { headersFor, parseHeaders } from "./headers.ts";
+import { isStatistics, stubStatistics } from "./statistics-stub.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const cli = join(here, "../src/hosts/cli.ts");
@@ -89,6 +90,7 @@ async function open(
     colorScheme: o.colorScheme ?? "light",
   });
   const page = await context.newPage();
+  await stubStatistics(page);
   const errors: string[] = [];
   const offOrigin: string[] = [];
   page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
@@ -102,7 +104,7 @@ async function open(
   );
   page.on("request", (r) => {
     const u = r.url();
-    if (!u.startsWith(origin) && !u.startsWith("data:")) offOrigin.push(u);
+    if (!u.startsWith(origin) && !u.startsWith("data:") && !isStatistics(u)) offOrigin.push(u);
   });
   await page.goto(`${origin}/${slug}${slug ? "/" : ""}`, { waitUntil: "networkidle" });
   await page.waitForTimeout(300);
