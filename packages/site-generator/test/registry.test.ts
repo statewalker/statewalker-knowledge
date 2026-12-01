@@ -52,6 +52,18 @@ it.each([
   ],
   [{ sites: [{ name: "a" }] }, /repo is required/],
   [{ sites: [{ name: "a", repo: "https://u:p@example.com/x.git" }] }, /must not carry credentials/],
+  [
+    { sites: [{ name: "a", repo: "https://:ghp_x@example.com/x.git" }] },
+    /must not carry credentials/,
+  ],
+  [
+    { sites: [{ name: "a", repo: ".", sources: { s: "https://:ghp_x@example.com/x.git" } }] },
+    /must not carry credentials/,
+  ],
+  [
+    { sites: [{ name: "a", repo: "https://exa mple.com:99999/x.git" }] },
+    /^sites\.json: .*not a valid URL/,
+  ],
   [{ sites: [{ name: "a", repo: ".", path: "../up" }] }, /must stay inside the repository/],
   [{ sites: [{ name: "a", repo: ".", ref: "main" }] }, /ref applies to a git URL only/],
 ])("refuses %j", (json, message) => {

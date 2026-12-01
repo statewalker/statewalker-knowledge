@@ -77,8 +77,17 @@ function sourceSpec(value: unknown, where: string): SourceSpec {
     fail(`${where} must be a repository (a string) or an object with "repo"`);
   const v = value as Record<string, unknown>;
   const repo = optionalString(v.repo, `${where}.repo`) ?? fail(`${where}.repo is required`);
-  if (isGitUrl(repo) && new URL(repo).username)
-    fail(`${where}.repo must not carry credentials: name the token's variable in "tokenEnv"`);
+  if (isGitUrl(repo)) {
+    let url: URL;
+    try {
+      url = new URL(repo);
+    } catch {
+      fail(`${where}.repo is not a valid URL`);
+    }
+    // A password alone (`https://:token@host/`) is a credential too.
+    if (url.username || url.password)
+      fail(`${where}.repo must not carry credentials: name the token's variable in "tokenEnv"`);
+  }
   const path = optionalString(v.path, `${where}.path`);
   if (path?.split("/").includes(".."))
     fail(`${where}.path must stay inside the repository: ${path}`);
