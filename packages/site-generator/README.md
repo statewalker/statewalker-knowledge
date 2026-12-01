@@ -10,6 +10,7 @@ site-generator build path/to/project --out dist [--preview]
 site-generator fetch sites.json [--site <name>] [--repos dir]
 site-generator build-all sites.json --out dist [--repos dir] [--preview]
 site-generator build sites.json --site <name> --out dist [--repos dir] [--preview]
+site-generator demos sites.json [--site <name>] --out demos-dist [--work dir] [--force]
 site-generator init path/to/project [--title name]
 ```
 
@@ -135,6 +136,43 @@ The core does the same over any FilesApi (`fetchSite(entry, host)` then `openSit
 `fetchGitSource`, `readGitSource`, `openGitSource`,
 `parseSiteRegistry`); the CLI supplies the Node host (`src/hosts/node-sources.ts`).
 
+## Demos
+
+A site declares its demos in `site.config.ts`; each is an app built from the project and
+published on an origin of its own:
+
+```ts
+export default defineSite({
+  title: "httpeers",
+  demos: [
+    {
+      name: "chat",
+      title: "Chat",
+      description: "Two peers chatting over the mesh.",
+      domain: "demo.httpeers.com", // listed under the site's "demos" in sites.json
+      dir: "demos/chat", // where the commands run; default: the project root
+      paths: ["demos/chat", "packages/client"], // a change here rebuilds it; default: [dir]
+      install: "pnpm install --frozen-lockfile",
+      build: "pnpm build",
+      outputs: "dist", // relative to dir: what is published
+      test: "pnpm test",
+      headers: { "Cross-Origin-Opener-Policy": "same-origin" },
+      env: { DEMO_MODE: "public" }, // non-secret only
+    },
+  ],
+});
+```
+
+`site-generator demos <sites.json>` runs them through the Node-only
+`@statewalker/site-generator-demos`: each project is checked out under `--work`, each demo
+installed, built and tested with a clean environment (`PATH`, a home folder of the runner's own,
+`CI=true` and the declared `env`; nothing else of the runner's environment, so no token and no
+publishing key), and its outputs published to `<out>/<domain>/` only when its test passes. A
+failing demo keeps its last passing folder. `<out>/_status/<site>.json` records every verdict. A
+demo whose declaration and paths did not change since its last run is skipped; `--force` runs
+it anyway (the weekly and on-demand runs). `build-all --demos <out>` gives each site a `demos/`
+page listing only its passing demos.
+
 ## In a browser tab
 
 `@statewalker/site-generator/browser` builds a site in a tab, for previews:
@@ -166,7 +204,8 @@ to an in-memory FilesApi; `opfsFolder(path)` gives a folder of the origin privat
 - `pnpm test` also covers sources and the registry CLI: `openGitSource` and `fetch`, `build-all`/`build
   --site` against native `git http-backend` behind a loopback server (`test/git-server.ts`;
   needs `git` on `PATH`), and one live clone of a public GitHub repository
-  (`SITE_GENERATOR_OFFLINE=1` skips it).
+  (`SITE_GENERATOR_OFFLINE=1` skips it), and `demos` over a fixture with a passing and a
+  failing demo (`test/cli-demos.test.ts`).
 - `pnpm test:browser`: builds the fixtures with the CLI, serves them with their `_headers`
   applied and opens them in Chromium (Playwright): cells run, inputs drive them, data renders,
   nothing is fetched off-origin, no console error or CSP violation, dark mode and phone width

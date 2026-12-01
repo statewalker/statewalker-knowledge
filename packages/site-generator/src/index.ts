@@ -1,9 +1,11 @@
-export { defineSite, type NavEntry, type SiteConfig } from "./config.ts";
+export { type DemoConfig, defineSite, type NavEntry, type SiteConfig } from "./config.ts";
 export {
   type BuildPreset,
   type GenerateOptions,
   type GenerateResult,
   generate,
+  type ListedDemo,
+  loadSiteConfig,
   type PresetPage,
 } from "./core/generate.ts";
 export { type InitOptions, type InitResult, initSite } from "./core/init.ts";

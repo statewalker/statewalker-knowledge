@@ -70,6 +70,20 @@ export interface GenerateOptions {
    * applies none. The hosts are to pass `@statewalker/site-preset`.
    */
   presets?: Record<string, BuildPreset>;
+  /**
+   * The demos the site's `demos/` page lists: the passing ones of the demos runner's status file
+   * (`@statewalker/site-generator-demos`' `passingDemos`). The page is written when this is given
+   * or the config declares demos; without it, it lists none.
+   */
+  demos?: ListedDemo[];
+}
+
+/** A demo as the site's demos index lists it. */
+export interface ListedDemo {
+  name: string;
+  title: string;
+  description?: string;
+  url: string;
 }
 
 /** A page as a preset's page transform sees it. */
@@ -125,6 +139,56 @@ function isHttpUrl(value: unknown): boolean {
 }
 
 const SITE_GENERATOR_MODULE = "export const defineSite = (config) => config;\n";
+
+/**
+ * Loads a project's `site/site.config.ts` alone (bundled and imported as the build does), for
+ * hosts that need the config without a build: the demos runner reads its `demos`.
+ */
+export async function loadSiteConfig(o: {
+  source: FilesApi;
+  theme: FilesApi;
+  cache: FilesApi;
+  esbuild: Esbuild;
+  pins?: Record<string, string>;
+  fetch?: typeof fetch;
+}): Promise<SiteConfig> {
+  const pins = o.pins ?? PINS;
+  const store = pinnedPackages({
+    cache: o.cache,
+    pins,
+    fetch: o.fetch,
+    stats: { cached: 0, fetched: 0 },
+  });
+  const ws = await createWorkspace({
+    project: o.source,
+    theme: o.theme,
+    pins,
+    aliases: { "@statewalker/site-generator": "/entries/site-generator.js" },
+  });
+  const bundler = createBundler(o.esbuild, ws, store);
+  await bundler.entry("site-generator.js", SITE_GENERATOR_MODULE);
+  return (
+    await importCode<{ default: SiteConfig }>(
+      await bundler.bundle("/project/site/site.config.ts", { platform: "neutral" }),
+    )
+  ).default;
+}
+
+const escapeHtml = (s: string) =>
+  s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+/** The demos index's HTML: one link per listed demo. */
+function demosHtml(title: string, demos: ListedDemo[]): string {
+  if (!demos.length)
+    return `<h1>Demos</h1>\n<p>No demo of ${escapeHtml(title)} is available right now.</p>\n`;
+  const items = demos.map(
+    (d) =>
+      `<li><a href="${escapeHtml(d.url)}" data-demo="${escapeHtml(d.name)}">${escapeHtml(d.title)}</a>` +
+      (d.description ? ` — ${escapeHtml(d.description)}` : "") +
+      "</li>",
+  );
+  return `<h1>Demos</h1>\n<ul class="demos">\n${items.join("\n")}\n</ul>\n`;
+}
 
 export async function generate(o: GenerateOptions): Promise<GenerateResult> {
   const log = o.log ?? (() => {});
@@ -197,6 +261,13 @@ export async function generate(o: GenerateOptions): Promise<GenerateResult> {
   pages.push(...api.pages);
   nav.push(...api.nav);
   checkTags(pages, config, problems);
+  const demosIndex = o.demos !== undefined || !!config.demos?.length;
+  if (demosIndex && pages.some((p) => p.slug === "demos")) {
+    problems.push({
+      page: "site/pages/demos.md",
+      message: "the demos index is generated at demos/: this page would replace it",
+    });
+  }
   const ogImage = config.ogImage ? `/site/${config.ogImage}` : undefined;
   if (ogImage && !(await o.source.exists(ogImage))) {
     problems.push({
@@ -357,6 +428,11 @@ export async function generate(o: GenerateOptions): Promise<GenerateResult> {
     const page = { title: "Tags", description: `Every tag of ${config.title}.`, slug: "tags" };
     const props = { page, nav, site, html: "", assets: { css: cssUrl, script: filterUrl } };
     await write("tags", renderTagIndex(props, tags));
+  }
+  if (demosIndex) {
+    const page = { title: "Demos", description: `The demos of ${config.title}.`, slug: "demos" };
+    const html = demosHtml(config.title, o.demos ?? []);
+    await write("demos", render({ page, nav, site, html, assets: { css: cssUrl } }));
   }
   lap("render");
 

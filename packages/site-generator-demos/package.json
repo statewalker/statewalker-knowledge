@@ -1,0 +1,30 @@
+{
+  "name": "@statewalker/site-generator-demos",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The Node-only demos runner of the site generator: checks a project out to disk, installs, builds and tests its demos, and publishes one folder per origin.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/statewalker/statewalker-knowledge.git",
+    "directory": "packages/site-generator-demos"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@statewalker/webrun-files": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:"
+  }
+}
