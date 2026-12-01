@@ -1,33 +1,17 @@
 // Seam 1 over the prototype's demo project: live cells with workspace packages and site
 // components, data files and loaders, snippets, repository files, navigation and redirects, and
 // the problems a broken `site/` folder reports.
-import { mkdirSync } from "node:fs";
-import { createRequire } from "node:module";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import type { FilesApi } from "@statewalker/webrun-files";
 import { MemFilesApi } from "@statewalker/webrun-files-mem";
-import { NodeFilesApi } from "@statewalker/webrun-files-node";
-import * as esbuild from "esbuild-wasm";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type GenerateResult, generate } from "../src/index.ts";
 import { demoFiles } from "./demo-fixture.ts";
 import { FIXTURE, fixtureFiles } from "./fixture.ts";
+import { readText as read } from "./read.ts";
+import { seamEnv } from "./seam-env.ts";
 
 /** A string literal of @observablehq/runtime, which every page with cells runs. */
 const RUNTIME_MARKER = "circular definition";
-
-const here = dirname(fileURLToPath(import.meta.url));
-const require = createRequire(import.meta.url);
-const themeDir = dirname(require.resolve("@statewalker/site-theme/package.json"));
-const cacheDir = join(here, "../node_modules/.cache/site-generator-packages");
-mkdirSync(cacheDir, { recursive: true });
-
-const read = async (files: FilesApi, path: string) => {
-  const parts: Uint8Array[] = [];
-  for await (const c of files.read(path)) parts.push(c);
-  return new TextDecoder().decode(Buffer.concat(parts));
-};
 
 async function build(
   files: Record<string, string | Uint8Array>,
@@ -36,9 +20,9 @@ async function build(
   return generate({
     source: await fixtureFiles(files),
     out,
-    theme: new NodeFilesApi({ rootDir: themeDir }),
-    cache: new NodeFilesApi({ rootDir: cacheDir }),
-    esbuild,
+    theme: seamEnv.theme,
+    cache: seamEnv.cache,
+    esbuild: seamEnv.esbuild,
   });
 }
 

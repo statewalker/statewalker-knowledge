@@ -107,3 +107,51 @@ describe("checkSource()", () => {
     ]);
   });
 });
+
+describe("checkSource() rules", () => {
+  it("runs a site's rules over its pages and config, after the built-in checks", async () => {
+    const seen: string[] = [];
+    const problems = await checkSource({
+      files: await memFiles(fixture()),
+      config,
+      rules: [
+        {
+          name: "every page mentions greet",
+          check: ({ pages, config: cfg }) => {
+            seen.push(String(cfg.title));
+            return pages
+              .filter((p) => !p.text.includes("greet"))
+              .map((p) => ({ page: p.path, message: `no greet (slug "${p.slug}")` }));
+          },
+        },
+      ],
+    });
+    expect(seen).toEqual(["Demo project"]);
+    expect(problems).toEqual([
+      { page: "site/pages/guide/data.md", message: 'no greet (slug "guide/data")' },
+      { page: "site/pages/index.md", message: 'no greet (slug "")' },
+    ]);
+  });
+
+  it("gives rules each page's front matter and reads files through the site's FilesApi", async () => {
+    const files = fixture();
+    files["sources/root/GLOSSARY.md"] = "# Glossary\n";
+    const out: string[] = [];
+    await checkSource({
+      files: await memFiles(files),
+      config,
+      rules: [
+        {
+          name: "probe",
+          check: async ({ pages, read }) => {
+            out.push(String(pages.find((p) => p.slug === "guide/live-cells")?.data.title));
+            out.push(String(await read("sources/root/GLOSSARY.md")));
+            out.push(String(await read("sources/gone.md")));
+            return [];
+          },
+        },
+      ],
+    });
+    expect(out).toEqual(["Live cells", "# Glossary\n", "undefined"]);
+  });
+});

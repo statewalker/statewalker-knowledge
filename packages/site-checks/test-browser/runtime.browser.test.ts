@@ -123,6 +123,15 @@ describe("a broken built site fails with a problem naming the page and the cause
       },
     ],
     [
+      "a page names a resource with a malformed escape",
+      PAGE,
+      (t: string) => t.replace("</body>", `<img src="/a%E0.png" alt=""></body>`),
+      {
+        page: "/guide/live-cells/",
+        message: expect.stringMatching(/^no page or console errors: .*status of 400/),
+      },
+    ],
+    [
       "a cell failed",
       PAGE,
       (t: string) =>

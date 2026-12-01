@@ -2,6 +2,7 @@
 // (page and console errors, off-origin requests, CSP violations, statistics requests).
 import type { Browser, BrowserContext, Page } from "playwright";
 import { chromium } from "playwright";
+import pkg from "../../package.json" with { type: "json" };
 import { type ServedSite, serveSite } from "./serve.ts";
 
 /** Statistics hosts allowed off-origin (stubbed: the request is answered with an empty script). */
@@ -62,7 +63,8 @@ export async function openSiteSession(opts: SessionOptions): Promise<SiteSession
     await served.close();
     throw new Error(
       `Chromium did not start (${(e as Error).message.split("\n")[0]}). ` +
-        "Install it with `pnpm dlx playwright install chromium`.",
+        "Install it with `site-checks install-browser`, or " +
+        `\`pnpm dlx @statewalker/site-checks@${pkg.version} install-browser\`.`,
     );
   }
   const contexts = new Set<BrowserContext>();

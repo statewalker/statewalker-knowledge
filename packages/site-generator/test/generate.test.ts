@@ -1,27 +1,10 @@
 // Seam 1: generate() over in-memory FilesApi projects; assertions on the files it writes.
-import { mkdirSync } from "node:fs";
-import { createRequire } from "node:module";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
-import type { FilesApi } from "@statewalker/webrun-files";
 import { MemFilesApi } from "@statewalker/webrun-files-mem";
-import { NodeFilesApi } from "@statewalker/webrun-files-node";
-import * as esbuild from "esbuild-wasm";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type GenerateResult, generate } from "../src/index.ts";
 import { fixtureFiles } from "./fixture.ts";
-
-const here = dirname(fileURLToPath(import.meta.url));
-const require = createRequire(import.meta.url);
-const themeDir = dirname(require.resolve("@statewalker/site-theme/package.json"));
-const cacheDir = join(here, "../node_modules/.cache/site-generator-packages");
-mkdirSync(cacheDir, { recursive: true });
-
-const read = async (files: FilesApi, path: string) => {
-  const parts: Uint8Array[] = [];
-  for await (const c of files.read(path)) parts.push(c);
-  return new TextDecoder().decode(Buffer.concat(parts));
-};
+import { readText as read } from "./read.ts";
+import { seamEnv } from "./seam-env.ts";
 
 describe("generate() over an in-memory project", () => {
   const out = new MemFilesApi();
@@ -31,9 +14,9 @@ describe("generate() over an in-memory project", () => {
     result = await generate({
       source: await fixtureFiles(),
       out,
-      theme: new NodeFilesApi({ rootDir: themeDir }),
-      cache: new NodeFilesApi({ rootDir: cacheDir }),
-      esbuild,
+      theme: seamEnv.theme,
+      cache: seamEnv.cache,
+      esbuild: seamEnv.esbuild,
     });
   }, 300_000);
 
@@ -91,9 +74,9 @@ describe("generate() with static checks", () => {
     const result = await generate({
       source: await fixtureFiles(),
       out,
-      theme: new NodeFilesApi({ rootDir: themeDir }),
-      cache: new NodeFilesApi({ rootDir: cacheDir }),
-      esbuild,
+      theme: seamEnv.theme,
+      cache: seamEnv.cache,
+      esbuild: seamEnv.esbuild,
       check: async ({ files, config }) => {
         seen.push(config.title, String(await files.exists("/site/pages/index.md")));
         return [{ page: "site/pages/index.md", message: "missing snippet" }];

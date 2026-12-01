@@ -17,6 +17,10 @@ export interface SiteConfig {
   lang?: string;
   /** Theme package name; the generator resolves it. Default: `@statewalker/site-theme`. */
   theme?: string;
+  /**
+   * The preset whose rules the site's checks add, by package name (`@statewalker/site-preset`).
+   */
+  preset?: string;
   /** A CSS file, relative to `site/`, loaded after the theme: the local theme override. */
   themeOverride?: string;
   /** Explicit table of contents; pages it doesn't list follow in folder order. */
