@@ -56,7 +56,7 @@ import {
   nodeSourceHost,
   takeTokens,
 } from "./node-sources.ts";
-import { outDirRefusal } from "./out-dir.ts";
+import { outDirRefusal, siteOutDirRefusal } from "./out-dir.ts";
 
 // Taken before any site's code runs: the git requests go through it, never through a global
 // `fetch` a site's loader may have replaced.
@@ -221,19 +221,22 @@ if (command === "build-all" || values.site !== undefined) {
     }
   }
   // The output folders are emptied: none may hold a local repository, the registry's folder,
-  // the bare clones or the current directory.
+  // the bare clones or the current directory, and an existing one must hold an earlier build.
   const outBase = resolve(values.out as string);
   const reposDir = resolve(
     values.repos ?? join(homedir(), ".cache/statewalker-site-generator/repos"),
   );
   const kept = [...new Set([...localRepositories(loaded), base, reposDir, cacheDir])];
   for (const site of sites) {
-    for (const dir of kept) {
-      const refusal = outDirRefusal(join(outBase, site.name), dir, process.cwd());
-      if (refusal) {
-        console.error(`site-generator: ${refusal}`);
-        process.exit(2);
-      }
+    const refusals = [
+      ...kept.map((dir) => outDirRefusal(join(outBase, site.name), dir, process.cwd())),
+      // Only a folder this generator built is emptied.
+      siteOutDirRefusal(join(outBase, site.name)),
+    ];
+    const refusal = refusals.find((r) => r !== undefined);
+    if (refusal) {
+      console.error(`site-generator: ${refusal}`);
+      process.exit(2);
     }
   }
   const host = nodeSourceHost({
