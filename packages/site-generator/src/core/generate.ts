@@ -2,9 +2,18 @@
 // the hosts (../hosts/) supply esbuild, the FilesApi instances and fetch.
 import type { Esbuild } from "@statewalker/webrun-bundler";
 import type { FilesApi } from "@statewalker/webrun-files";
+import { CompositeFilesApi } from "@statewalker/webrun-files-composite";
 import type { SiteConfig } from "../config.ts";
 import { createBundler, createWorkspace } from "./bundler.ts";
-import { importCode, listFiles, readText, tryReadText, writeText } from "./fs.ts";
+import {
+  importCode,
+  listFiles,
+  readBytes,
+  readText,
+  tryReadText,
+  writeBytes,
+  writeText,
+} from "./fs.ts";
 import { pinnedPackages } from "./packages.ts";
 import { buildNav, collectPages, type PageModel, type Problem } from "./pages.ts";
 import { PINS } from "./pins.ts";
@@ -78,12 +87,22 @@ export async function generate(o: GenerateOptions): Promise<GenerateResult> {
   ).default;
   ws.aliases["@site"] = "/project/site";
   ws.aliases["@statewalker/site-theme"] = "/theme/src";
+  // Workspace packages: cells and site components import the project's source, not npm.
+  for (const [name, entry] of Object.entries(config.packages ?? {})) {
+    if (!(await o.source.exists(`/${entry}`)))
+      problems.push({ page: "site.config.ts", message: `package ${name}: ${entry} not found` });
+    ws.aliases[name] = `/project/${entry}`;
+  }
   lap("config");
 
   // 2. Page models and navigation.
-  const pages = await collectPages(o.source, problems);
+  const pages = await collectPages(o.source, config, problems);
   const nav = buildNav(pages, config, problems);
   lap("pages");
+
+  // Data: static files copied, loaders (`name.ext.ts`) run with the site's files and fetch only.
+  if (!problems.length) await writeData(o, bundler, problems);
+  lap("data");
   if (problems.length) return { pages, problems, timings, packages: stats };
 
   // 3. The theme's server renderer: React components bundled once, rendered per page.
@@ -114,10 +133,14 @@ export async function generate(o: GenerateOptions): Promise<GenerateResult> {
   }
   lap("bundles");
 
-  // 5. CSS: Tailwind compiled for the classes the theme and the pages use.
+  // 5. CSS: Tailwind compiled for the classes the theme, the site's components and the pages use.
   const sources = pages.map((p) => p.html + p.cellsModule);
   for (const rel of await listFiles(o.theme, "/src")) {
     if (/\.(tsx?|jsx?)$/.test(rel)) sources.push(await readText(o.theme, `/src/${rel}`));
+  }
+  for (const rel of await listFiles(o.source, "/site/components")) {
+    if (/\.(tsx?|jsx?)$/.test(rel))
+      sources.push(await readText(o.source, `/site/components/${rel}`));
   }
   const css = await buildCss({
     store,
@@ -153,7 +176,16 @@ export async function generate(o: GenerateOptions): Promise<GenerateResult> {
   }
   lap("render");
 
-  // 7. What was built, from what.
+  // 7. Files for the host: `_redirects` (Cloudflare/Netlify format) from the config's redirects.
+  await writeText(
+    o.out,
+    "/_redirects",
+    Object.entries(config.redirects ?? {})
+      .map(([from, to]) => `${from} ${to} 301\n`)
+      .join(""),
+  );
+
+  // 8. What was built, from what.
   await writeText(
     o.out,
     "/build.json",
@@ -175,4 +207,38 @@ export async function generate(o: GenerateOptions): Promise<GenerateResult> {
     )}\n`,
   );
   return { pages, problems, timings, packages: stats };
+}
+
+/** A data file named `name.ext.ts` (or `.js`) is a loader whose result becomes `name.ext`. */
+const LOADER = /^(.+\.\w+)\.(ts|js)$/;
+
+async function writeData(
+  o: GenerateOptions,
+  bundler: ReturnType<typeof createBundler>,
+  problems: Problem[],
+): Promise<void> {
+  const files = new CompositeFilesApi(o.source, "/site");
+  for (const rel of await listFiles(o.source, "/site/data")) {
+    const loader = rel.match(LOADER);
+    if (!loader) {
+      await writeBytes(o.out, `/data/${rel}`, await readBytes(o.source, `/site/data/${rel}`));
+      continue;
+    }
+    try {
+      const mod = await importCode<{
+        default: (ctx: { files: FilesApi; fetch: typeof fetch }) => unknown;
+      }>(await bundler.bundle(`/project/site/data/${rel}`, { platform: "neutral" }));
+      const value = await mod.default({ files, fetch: o.fetch ?? fetch });
+      await writeText(
+        o.out,
+        `/data/${loader[1]}`,
+        typeof value === "string" ? value : JSON.stringify(value, null, 2),
+      );
+    } catch (e) {
+      problems.push({
+        page: `site/data/${rel}`,
+        message: `data loader failed: ${(e as Error).message}`,
+      });
+    }
+  }
 }
