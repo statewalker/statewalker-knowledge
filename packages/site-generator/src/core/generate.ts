@@ -57,6 +57,36 @@ export interface GenerateOptions {
   check?: (input: { files: FilesApi; config: SiteConfig }) => Promise<Problem[]> | Problem[];
   /** Runs TypeDoc for the config's `api` packages (a Node host passes `runTypedoc`). */
   typedoc?: TypedocRunner;
+  /**
+   * The presets a config may name (`preset`), by name. A named preset that is not here is a
+   * problem. The Node host passes `@statewalker/site-preset`.
+   */
+  presets?: Record<string, BuildPreset>;
+}
+
+/** A page as a preset's page transform sees it. */
+export interface PresetPage {
+  slug: string;
+  /** Project-relative source file: `site/pages/guide.md`, `GLOSSARY.md`. */
+  source: string;
+}
+
+/**
+ * What the generator applies from the preset a site names (`@statewalker/site-checks`' presets
+ * carry these beside their rules).
+ */
+export interface BuildPreset {
+  name: string;
+  /** A token stylesheet (CSS text): loaded after the theme, before the site's `themeOverride`. */
+  tokensCss?: string;
+  /**
+   * Called once per build, after the pages are collected, with the project's files (sources
+   * mounted under `sources/<name>/`); the transform it returns rewrites each page's HTML (not the
+   * API reference's).
+   */
+  pageHtml?(ctx: {
+    read(path: string): Promise<string | undefined>;
+  }): Promise<((html: string, page: PresetPage) => string) | undefined>;
 }
 
 export interface GenerateResult {
@@ -122,6 +152,14 @@ export async function generate(o: GenerateOptions): Promise<GenerateResult> {
     lap("checks");
     if (problems.length) return { pages: [], problems, timings, packages: stats };
   }
+  let preset: BuildPreset | undefined;
+  if (config.preset !== undefined) {
+    preset = o.presets?.[config.preset];
+    if (!preset) {
+      problems.push({ page: "site.config.ts", message: `preset not found: ${config.preset}` });
+      return { pages: [], problems, timings, packages: stats };
+    }
+  }
   ws.aliases["@site"] = "/project/site";
   ws.aliases["@statewalker/site-theme"] = "/theme/src";
   // Workspace packages: cells and site components import the project's source, not npm.
@@ -141,6 +179,10 @@ export async function generate(o: GenerateOptions): Promise<GenerateResult> {
 
   // 2. Page models and navigation.
   const pages = await collectPages(o.source, config, problems);
+  const transform = await preset?.pageHtml?.({
+    read: (path) => tryReadText(o.source, `/${path.replace(/^\/+/, "")}`),
+  });
+  if (transform) for (const p of pages) p.html = transform(p.html, p);
   const nav = buildNav(pages, config, problems);
   const api = await collectApiPages(config, o.typedoc, problems);
   pages.push(...api.pages);
@@ -236,6 +278,7 @@ export async function generate(o: GenerateOptions): Promise<GenerateResult> {
     store,
     pins,
     themeCss: await readText(o.theme, "/src/theme.css"),
+    presetCss: preset?.tokensCss,
     overrideCss: config.themeOverride
       ? await tryReadText(o.source, `/site/${config.themeOverride}`)
       : undefined,

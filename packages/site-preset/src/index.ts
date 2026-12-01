@@ -3,8 +3,12 @@
 // glossary lint against the root glossary, read through the site's sources.
 import type { Problem, SitePreset, StaticRule, StaticRuleContext } from "@statewalker/site-checks";
 import { glossaryTerms, termKey } from "./glossary.ts";
+import { rootTermLinker } from "./root-terms.ts";
+import { TOKENS_CSS } from "./tokens.ts";
 
 export { type GlossaryTerm, glossaryTerms, termKey } from "./glossary.ts";
+export { type RootTermLinker, rootTermLinker, termAnchor } from "./root-terms.ts";
+export { TOKENS_CSS } from "./tokens.ts";
 
 export const PRESET_NAME = "@statewalker/site-preset";
 const CONFIG = "site/site.config.ts";
@@ -28,6 +32,39 @@ export interface StatewalkerPresetOptions {
    * `sources/root/GLOSSARY.md` (statewalker-root mounted as the source `root`).
    */
   rootGlossary?: string;
+  /**
+   * The root glossary's page, where root-term links point (`<url>#term-<slug>`). Default:
+   * `https://statewalker.com/glossary/`, the hub rendering the root glossary as its `glossary`
+   * page with this preset (which gives each term its anchor there).
+   */
+  rootGlossaryUrl?: string;
+}
+
+/** A page as the generator hands it to a preset's page transform. */
+export interface PresetPage {
+  slug: string;
+  /** Project-relative source file: `site/pages/guide.md`, `sources/root/GLOSSARY.md`. */
+  source: string;
+}
+
+/** What the generator gives a preset once per build, after the pages are collected. */
+export interface PresetBuildContext {
+  /** A project-relative file's text (sources mounted under `sources/<name>/`), or `undefined`. */
+  read(path: string): Promise<string | undefined>;
+}
+
+/** Rewrites a page's rendered HTML. */
+export type PageHtmlTransform = (html: string, page: PresetPage) => string;
+
+/**
+ * The statewalker preset: the checks' rules plus what the generator applies when it builds a site
+ * naming the preset (its default tokens and the root-term links).
+ */
+export interface StatewalkerPreset extends SitePreset {
+  /** The default tokens as CSS text: loaded after the theme, before the site's themeOverride. */
+  tokensCss: string;
+  /** The page transform of a build: root-term links (none when the root glossary is missing). */
+  pageHtml(ctx: PresetBuildContext): Promise<PageHtmlTransform | undefined>;
 }
 
 const isText = (v: unknown): v is string => typeof v === "string" && v.trim() !== "";
@@ -126,14 +163,24 @@ function glossaryLint(rootGlossary: string): StaticRule {
 }
 
 /** The statewalker preset, reading the root glossary where `options` say. */
-export function createStatewalkerPreset(options: StatewalkerPresetOptions = {}): SitePreset {
+export function createStatewalkerPreset(options: StatewalkerPresetOptions = {}): StatewalkerPreset {
+  const rootGlossary = options.rootGlossary ?? "sources/root/GLOSSARY.md";
+  const rootGlossaryUrl = options.rootGlossaryUrl ?? "https://statewalker.com/glossary/";
   return {
     name: PRESET_NAME,
-    rules: [sections, tags, glossaryLint(options.rootGlossary ?? "sources/root/GLOSSARY.md")],
+    rules: [sections, tags, glossaryLint(rootGlossary)],
     tokens: `${PRESET_NAME}/tokens.css`,
+    tokensCss: TOKENS_CSS,
+    async pageHtml({ read }) {
+      const root = await read(rootGlossary);
+      if (root === undefined) return undefined;
+      const linker = rootTermLinker(root, rootGlossaryUrl);
+      return (html, page) =>
+        page.source === rootGlossary ? linker.anchor(html) : linker.link(html);
+    },
   };
 }
 
 /** The preset a site names with `preset: "@statewalker/site-preset"`. */
-export const statewalkerPreset: SitePreset = createStatewalkerPreset();
+export const statewalkerPreset: StatewalkerPreset = createStatewalkerPreset();
 export default statewalkerPreset;
