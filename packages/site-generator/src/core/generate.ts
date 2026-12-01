@@ -184,14 +184,14 @@ export async function generate(o: GenerateOptions): Promise<GenerateResult> {
 
   // 4. The pages' scripts (a cell module per page with live cells, the tag filter), bundled in
   // one run: what two or more of them import (the notebook runtime, React…) is a shared chunk,
-  // shipped once for the whole site. Entries are named by content; chunks are already.
+  // shipped once for the whole site. Entry files are named by page index (slugs `a/b` and `a-b`
+  // would share a readable name); assets by readable name and content, made unique below.
   const entries: Record<string, string> = {};
-  const names = new Map<string, string>(); // entry key -> asset name
+  const names = new Map<string, string>(); // entry key -> readable asset name
   for (const [i, p] of pages.entries()) {
     if (!p.cellsModule) continue;
-    const name = p.slug.replace(/\//g, "-") || "index";
-    entries[`page-${i}`] = await bundler.entry(`page-${name}.js`, p.cellsModule);
-    names.set(`page-${i}`, name);
+    entries[`page-${i}`] = await bundler.entry(`page-${i}.js`, p.cellsModule);
+    names.set(`page-${i}`, p.slug.replace(/\//g, "-") || "index");
   }
   entries.filter = await bundler.entry(
     "tag-filter.js",
@@ -199,10 +199,21 @@ export async function generate(o: GenerateOptions): Promise<GenerateResult> {
   );
   names.set("filter", "tag-filter");
   const urls = new Map<string, string>(); // entry key -> URL
-  for (const f of await bundler.bundleEntries(entries, { minify: true })) {
-    const name = f.entry === undefined ? f.name : `${names.get(f.entry)}-${hash(f.code)}.js`;
+  const bundled = await bundler.bundleEntries(entries, { minify: true });
+  const assets = new Map<string, string>(); // asset name -> code
+  for (const f of bundled) if (f.entry === undefined) assets.set(f.name, f.code);
+  for (const f of bundled) {
+    if (f.entry === undefined) {
+      await writeText(o.out, `/_assets/${f.name}`, f.code);
+      continue;
+    }
+    // Chunks are imported by their names, so an entry yields: `<name>-<hash>[-<n>].js`.
+    const base = `${names.get(f.entry)}-${hash(f.code)}`;
+    let name = `${base}.js`;
+    for (let n = 2; assets.has(name) && assets.get(name) !== f.code; n++) name = `${base}-${n}.js`;
+    assets.set(name, f.code);
     await writeText(o.out, `/_assets/${name}`, f.code);
-    if (f.entry !== undefined) urls.set(f.entry, `/_assets/${name}`);
+    urls.set(f.entry, `/_assets/${name}`);
   }
   const scripts = new Map<string, string>();
   for (const [i, p] of pages.entries()) {

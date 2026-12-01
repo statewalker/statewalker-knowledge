@@ -2,7 +2,7 @@
 import { MemFilesApi } from "@statewalker/webrun-files-mem";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type GenerateResult, generate } from "../src/index.ts";
-import { fixtureFiles } from "./fixture.ts";
+import { FIXTURE, fixtureFiles } from "./fixture.ts";
 import { readText as read } from "./read.ts";
 import { seamEnv } from "./seam-env.ts";
 
@@ -86,5 +86,39 @@ describe("generate() with static checks", () => {
     expect(result.problems).toEqual([{ page: "site/pages/index.md", message: "missing snippet" }]);
     expect(await out.exists("/index.html")).toBe(false);
     expect(await out.exists("/build.json")).toBe(false);
+  }, 300_000);
+});
+
+describe("generate() with pages whose slugs differ only by '/' and '-'", () => {
+  const cellPage = (title: string, text: string) =>
+    [`---`, `title: ${title}`, `---`, ``, "```js", `html\`<p>${text}</p>\``, "```", ``].join("\n");
+
+  it("gives each page its own script with its own cell code", async () => {
+    const out = new MemFilesApi();
+    const result = await generate({
+      source: await fixtureFiles({
+        ...FIXTURE,
+        "site/pages/a/b.md": cellPage("Slash", "Nested page cell"),
+        "site/pages/a-b.md": cellPage("Dash", "Dashed page cell"),
+      }),
+      out,
+      theme: seamEnv.theme,
+      cache: seamEnv.cache,
+      esbuild: seamEnv.esbuild,
+    });
+    expect(result.problems).toEqual([]);
+    const scriptOf = async (path: string) => {
+      const html = await read(out, path);
+      const src = html.match(/<script type="module" src="(\/_assets\/[^"]+\.js)"/)?.[1];
+      expect(src).toBeDefined();
+      return { src: src!, code: await read(out, src!) };
+    };
+    const nested = await scriptOf("/a/b/index.html");
+    const dashed = await scriptOf("/a-b/index.html");
+    expect(nested.src).not.toBe(dashed.src);
+    expect(nested.code).toContain("Nested page cell");
+    expect(nested.code).not.toContain("Dashed page cell");
+    expect(dashed.code).toContain("Dashed page cell");
+    expect(dashed.code).not.toContain("Nested page cell");
   }, 300_000);
 });
