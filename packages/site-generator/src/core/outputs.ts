@@ -35,8 +35,49 @@ export async function cspHash(text: string): Promise<string> {
 }
 
 /**
+ * CSP3's fallback lists: a fetch directive the
+ * policy lacks is governed by the first of these it has. Fetch directives not listed fall back to
+ * `default-src` alone; other directives (`sandbox`, `report-uri`…) have no fallback.
+ */
+const CSP_FALLBACKS: Record<string, string[]> = {
+  "script-src-elem": ["script-src", "default-src"],
+  "script-src-attr": ["script-src", "default-src"],
+  "style-src-elem": ["style-src", "default-src"],
+  "style-src-attr": ["style-src", "default-src"],
+  "worker-src": ["child-src", "script-src", "default-src"],
+  "frame-src": ["child-src", "default-src"],
+  "fenced-frame-src": ["frame-src", "child-src", "default-src"],
+  "child-src": ["default-src"],
+  "script-src": ["default-src"],
+  "style-src": ["default-src"],
+  "connect-src": ["default-src"],
+  "font-src": ["default-src"],
+  "img-src": ["default-src"],
+  "manifest-src": ["default-src"],
+  "media-src": ["default-src"],
+  "object-src": ["default-src"],
+  "prefetch-src": ["default-src"],
+};
+
+function fallbackDepth(name: string): number {
+  const first = CSP_FALLBACKS[name]?.[0];
+  return first ? 1 + fallbackDepth(first) : 0;
+}
+
+/** The sources a directive the policy lacks is governed by now: its first present fallback's. */
+function fallbackSources(name: string, directives: Map<string, string[]>): string[] {
+  for (const fallback of CSP_FALLBACKS[name] ?? []) {
+    const sources = directives.get(fallback);
+    if (sources) return sources;
+  }
+  return [];
+}
+
+/**
  * The strict default: everything from the site's own origin, inline scripts only by hash, the
- * statistics host for its script and events, then the site's extension added per directive.
+ * statistics host for its script and events, then the site's extension added per directive (a
+ * directive the defaults lack starts from the sources its CSP fallback gives, so an extension only
+ * ever adds sources).
  * Inline styles stay allowed: charts and inputs (Plot, Inputs, the inspector) set them.
  */
 export function contentSecurityPolicy(o: {
@@ -57,8 +98,12 @@ export function contentSecurityPolicy(o: {
     ["form-action", ["'self'"]],
     ["frame-ancestors", ["'self'"]],
   ]);
-  for (const [name, sources] of Object.entries(o.extension ?? {})) {
-    const current = directives.get(name) ?? [...(directives.get("default-src") ?? [])];
+  // Fallbacks first, so a new directive is seeded from its fallback as already extended.
+  const extension = Object.entries(o.extension ?? {}).sort(
+    ([a], [b]) => fallbackDepth(a) - fallbackDepth(b),
+  );
+  for (const [name, sources] of extension) {
+    const current = directives.get(name) ?? [...fallbackSources(name, directives)];
     directives.set(name, [...current, ...sources.filter((s) => !current.includes(s))]);
   }
   return [...directives].map(([name, values]) => [name, ...values].join(" ")).join("; ");
