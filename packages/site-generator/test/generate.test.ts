@@ -74,9 +74,9 @@ describe("generate() with static checks", () => {
     const result = await generate({
       source: await fixtureFiles(),
       out,
-      theme: new NodeFilesApi({ rootDir: themeDir }),
-      cache: new NodeFilesApi({ rootDir: cacheDir }),
-      esbuild,
+      theme: seamEnv.theme,
+      cache: seamEnv.cache,
+      esbuild: seamEnv.esbuild,
       check: async ({ files, config }) => {
         seen.push(config.title, String(await files.exists("/site/pages/index.md")));
         return [{ page: "site/pages/index.md", message: "missing snippet" }];
