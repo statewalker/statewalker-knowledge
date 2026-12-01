@@ -11,6 +11,7 @@ import {
   readdirSync,
   readFileSync,
   statSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -105,7 +106,12 @@ let server: GitServer;
 let served: string;
 
 /** A git repository served as `<name>.git` whose site lists `api`; returns its checkout. */
-async function servedProject(name: string, packages: Record<string, string>, api: string) {
+async function servedProject(
+  name: string,
+  packages: Record<string, string>,
+  api: string,
+  links: Record<string, string> = {},
+) {
   const checkout = join(work, `${name}-work`);
   expect((await run(["init", checkout, "--title", name])).code).toBe(0);
   const config = join(checkout, "site/site.config.ts");
@@ -116,6 +122,10 @@ async function servedProject(name: string, packages: Record<string, string>, api
   for (const [path, text] of Object.entries(packages)) {
     mkdirSync(dirname(join(checkout, path)), { recursive: true });
     writeFileSync(join(checkout, path), text);
+  }
+  for (const [path, target] of Object.entries(links)) {
+    mkdirSync(dirname(join(checkout, path)), { recursive: true });
+    symlinkSync(target, join(checkout, path));
   }
   git(checkout, "init", "-q", "--initial-branch=main");
   git(checkout, "add", "-A");
@@ -230,5 +240,49 @@ it("reports a problem naming a package whose types cannot be resolved, and clean
   expect(build.stderr).toContain("Cannot find module '@fixture/missing'");
   // The message names the package in the repository, never the temporary folder.
   expect(build.stderr).not.toContain(temp);
+  expect(readdirSync(temp)).toEqual([]);
+}, 600_000);
+
+it("follows a symbolic link inside the repository, as a local build does, and none outside", async () => {
+  const linked: Record<string, string> = {
+    "docs/linked.md": "# Linked\n\nDocumented through a link.\n",
+    "packages/linked/package.json": JSON.stringify({
+      name: "@fixture/linked",
+      version: "1.0.0",
+      type: "module",
+      exports: { ".": "./src/index.ts" },
+    }),
+    "packages/linked/tsconfig.json": JSON.stringify({
+      extends: "../../tsconfig.base.json",
+      include: ["src"],
+    }),
+    "packages/linked/src/index.ts": "/** One. */\nexport const one = 1;\n",
+  };
+  const outside = join(work, "outside.md");
+  writeFileSync(outside, "outside the repository");
+  await servedProject(
+    "linked",
+    { "tsconfig.base.json": SHAPES["tsconfig.base.json"] as string, ...linked },
+    '{ "@fixture/linked": "packages/linked" }',
+    // The README is a link into the repository; the other links leave it.
+    {
+      "packages/linked/README.md": "../../docs/linked.md",
+      "packages/linked/escape.md": "../../../../outside.md",
+      "packages/linked/absolute.md": outside,
+    },
+  );
+  const repos = join(work, "linked-repos");
+  const registry = await fetchedRegistry("linked", repos);
+  const temp = join(work, "linked-tmp");
+  mkdirSync(temp);
+  const build = await run(
+    ["build-all", registry, "--out", join(work, "linked-out"), "--repos", repos],
+    { TMPDIR: temp },
+  );
+  expect(build.stderr).toBe("");
+  expect(build.code).toBe(0);
+  const pages = apiPages(join(work, "linked-out/linked"));
+  expect(pages["fixture-linked/index.html"]).toContain("Documented through a link.");
+  expect(Object.values(pages).join("")).not.toContain("outside the repository");
   expect(readdirSync(temp)).toEqual([]);
 }, 600_000);
