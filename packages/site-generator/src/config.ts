@@ -23,12 +23,27 @@ export interface SiteConfig {
   nav?: NavEntry[];
   /** Project packages cells and components may import, mapped to their source entry. */
   packages?: Record<string, string>;
+  /**
+   * Packages given an API reference, generated from their exported types: npm name -> package
+   * folder (relative to the project root). The README is the reference's first page.
+   */
+  api?: Record<string, string>;
   /** Repository files rendered as pages: file path -> slug. */
   repoFiles?: Record<string, string>;
   /** Old URL -> new URL, emitted as `_redirects`. */
   redirects?: Record<string, string>;
   /** Extra response headers, emitted as `_headers` for every path. */
   headers?: Record<string, string>;
+  /** The tag vocabulary: a page's front-matter `tags` must come from it. */
+  tags?: string[];
+  /** The site's social card (Open Graph and Twitter image), relative to `site/`. */
+  ogImage?: string;
+  /**
+   * CSP extension: sources added to the strict default, per directive
+   * (`{ "frame-src": ["https://demo.example.com"] }`). A directive the default lacks starts from
+   * the sources its CSP fallback gives (`script-src-elem` from `script-src`…), so it only adds.
+   */
+  csp?: Record<string, string[]>;
   /** Visitor statistics script (omitted from preview builds). */
   analytics?: { provider: "umami"; src: string; websiteId: string };
 }

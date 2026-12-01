@@ -6,7 +6,7 @@ import type { FilesApi } from "@statewalker/webrun-files";
 import MarkdownIt from "markdown-it";
 import { parse as parseYaml } from "yaml";
 import type { NavEntry, SiteConfig } from "../config.ts";
-import { listFiles, readText } from "./fs.ts";
+import { listFiles, readText, tryReadText } from "./fs.ts";
 
 const md = new MarkdownIt({ html: true, linkify: true });
 
@@ -14,6 +14,7 @@ export interface PageModel {
   slug: string;
   title: string;
   description?: string;
+  tags: string[];
   source: string;
   html: string;
   cellsModule: string;
@@ -37,6 +38,105 @@ function frontMatter(text: string): { data: Record<string, unknown>; content: st
   };
 }
 
+const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** A fence with a `src` attribute: ```ts src="path/to/file.ts#region"``` and an empty body. */
+const SNIPPET = /^```(\w+)[ \t]+src="([^"]+)"[^\n]*\n([\s\S]*?)^```[ \t]*$/gm;
+
+/**
+ * Replaces every snippet fence with a placeholder (an HTML comment, which markdown passes through
+ * untouched) for the code it names, cut from the project's file (the `#region <name>` …
+ * `#endregion` lines, or the whole file) and dedented, so shown code is code that is tested. The
+ * placeholders are filled after markdown rendering, so the code reaches the page byte for byte
+ * (blank lines, lines that look like markdown). A missing file or region is a problem.
+ */
+async function expandSnippets(
+  text: string,
+  project: FilesApi,
+  page: string,
+  problems: Problem[],
+): Promise<{ text: string; snippets: Map<string, string> }> {
+  const replacements: string[] = [];
+  for (const m of text.matchAll(SNIPPET)) {
+    const lang = m[1] ?? "";
+    const src = m[2] ?? "";
+    const [file = "", region] = src.split("#");
+    let code = await tryReadText(project, `/${file}`);
+    if (code === undefined) {
+      problems.push({ page, message: `snippet file not found: ${file}` });
+      replacements.push(
+        `<pre class="snippet snippet-missing">missing snippet: ${escapeHtml(src)}</pre>`,
+      );
+      continue;
+    }
+    if (region) {
+      const r = code.match(
+        new RegExp(
+          `#region ${escapeRegExp(region)}(?![\\w-])[^\\n]*\\n([\\s\\S]*?)\\n[^\\n]*#endregion`,
+        ),
+      );
+      if (!r) {
+        problems.push({ page, message: `snippet region not found: ${src}` });
+        replacements.push(
+          `<pre class="snippet snippet-missing">missing snippet: ${escapeHtml(src)}</pre>`,
+        );
+        continue;
+      }
+      code = r[1] ?? "";
+    }
+    const lines = code.replace(/\s+$/, "").split("\n");
+    const indent = Math.min(
+      ...lines.filter((l) => l.trim()).map((l) => (l.match(/^\s*/) ?? [""])[0].length),
+    );
+    code = lines.map((l) => l.slice(indent)).join("\n");
+    replacements.push(
+      `<figure class="snippet"><figcaption>${escapeHtml(file)}</figcaption>` +
+        `<pre><code class="language-${escapeHtml(lang)}">${escapeHtml(code)}</code></pre></figure>`,
+    );
+  }
+  const nonce = crypto.randomUUID();
+  const snippets = new Map<string, string>();
+  let i = 0;
+  const expanded = text.replace(SNIPPET, () => {
+    const token = `<!--snippet-${nonce}-${i}-->`;
+    snippets.set(token, replacements[i++] ?? "");
+    return token;
+  });
+  return { text: expanded, snippets };
+}
+
+/** Puts the snippets' HTML in place of their placeholders. */
+function fillSnippets(html: string, snippets: Map<string, string>): string {
+  if (!snippets.size) return html;
+  return html.replace(/<!--snippet-[0-9a-f-]+-\d+-->/g, (token) => snippets.get(token) ?? token);
+}
+
+function frontMatterTags(value: unknown, source: string, problems: Problem[]): string[] {
+  if (value === undefined || value === null) return [];
+  const list = Array.isArray(value) ? value : [value];
+  if (list.some((t) => typeof t !== "string")) {
+    problems.push({ page: source, message: "front-matter tags must be strings" });
+    return [];
+  }
+  return list as string[];
+}
+
+/** Every page tag must come from the site's vocabulary (`tags` in `site.config.ts`). */
+export function checkTags(pages: PageModel[], config: SiteConfig, problems: Problem[]): void {
+  const declared = new Set(config.tags ?? []);
+  const list = [...declared].join(", ") || "none declared";
+  for (const p of pages) {
+    for (const t of p.tags) {
+      if (!declared.has(t)) {
+        problems.push({
+          page: p.source,
+          message: `tag "${t}" is not declared in site.config.ts (tags: ${list})`,
+        });
+      }
+    }
+  }
+}
+
 function defineCall(cell: CellDefinition): string {
   const state = `{root: document.getElementById("cell-${cell.id}"), variables: [], expanded: []}`;
   const output = cell.output === undefined ? "" : `"output":${JSON.stringify(cell.output)},`;
@@ -47,21 +147,24 @@ function defineCall(cell: CellDefinition): string {
   );
 }
 
-export function buildPage(
+export async function buildPage(
   text: string,
   slug: string,
   source: string,
+  project: FilesApi,
   problems: Problem[],
-): PageModel {
+): Promise<PageModel> {
   const fm = frontMatter(text);
-  const nb = parseMarkdown(fm.content);
+  const expanded = await expandSnippets(fm.content, project, source, problems);
+  const nb = parseMarkdown(expanded.text);
   const defs = transpileNotebook(nb, new Map());
   const prose = new Map(nb.cells.map((c) => [c.id, c.value]));
   const parts: string[] = [];
   const defines: string[] = [];
   for (const cell of defs) {
     if (cell.mode === "md" || (!cell.body && !cell.error)) {
-      parts.push(`<div class="prose-block">${md.render(prose.get(cell.id) ?? "")}</div>`);
+      const html = fillSnippets(md.render(prose.get(cell.id) ?? ""), expanded.snippets);
+      parts.push(`<div class="prose-block">${html}</div>`);
     } else if (cell.error) {
       problems.push({ page: source, message: `cell ${cell.id} (${cell.mode}): ${cell.error}` });
       parts.push(
@@ -76,6 +179,7 @@ export function buildPage(
     slug,
     title: (fm.data.title as string | undefined) ?? nb.title ?? slug,
     description: fm.data.description as string | undefined,
+    tags: frontMatterTags(fm.data.tags, source, problems),
     source,
     html: parts.join("\n"),
     cellsModule: defines.length
@@ -93,15 +197,32 @@ export function buildPage(
   };
 }
 
-/** Every `site/pages/**\/*.md`, in folder order; `index.md` is its folder's page. */
-export async function collectPages(project: FilesApi, problems: Problem[]): Promise<PageModel[]> {
+/**
+ * Every `site/pages/**\/*.md`, in folder order (`index.md` is its folder's page), then the
+ * repository files the config renders as pages (`repoFiles`: README, GLOSSARY, CHANGELOG…).
+ */
+export async function collectPages(
+  project: FilesApi,
+  config: SiteConfig,
+  problems: Problem[],
+): Promise<PageModel[]> {
   const pages: PageModel[] = [];
   for (const rel of await listFiles(project, "/site/pages")) {
     if (!rel.endsWith(".md")) continue;
     const name = rel.replace(/\.md$/, "");
     const slug = name === "index" ? "" : name.replace(/\/index$/, "");
     const source = `site/pages/${rel}`;
-    pages.push(buildPage(await readText(project, `/${source}`), slug, source, problems));
+    pages.push(
+      await buildPage(await readText(project, `/${source}`), slug, source, project, problems),
+    );
+  }
+  for (const [file, slug] of Object.entries(config.repoFiles ?? {})) {
+    const text = await tryReadText(project, `/${file}`);
+    if (text === undefined) {
+      problems.push({ page: "site.config.ts", message: `repository file not found: ${file}` });
+      continue;
+    }
+    pages.push(await buildPage(text, slug, file, project, problems));
   }
   return pages;
 }

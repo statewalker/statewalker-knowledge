@@ -1,5 +1,6 @@
-// Seam 2 (one check): the site the Node `build` CLI writes opens in Chromium with the cell's
-// output shown and no console error. Set SITE_SCREENSHOT=<file.png> to keep a screenshot.
+// Seam 2: the site the Node `build` CLI writes, served with its own `_headers` applied, opens in
+// Chromium with the cell's output shown, no console error and no CSP violation on any page.
+// Set SITE_SCREENSHOT=<file.png> to keep a screenshot.
 import { execFile } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
@@ -10,6 +11,7 @@ import { promisify } from "node:util";
 import { chromium } from "playwright";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { FIXTURE } from "../test/fixture.ts";
+import { type HeaderRule, headersFor, parseHeaders } from "./headers.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const cli = join(here, "../src/hosts/cli.ts");
@@ -24,6 +26,7 @@ const TYPES: Record<string, string> = {
 };
 let server: Server;
 let origin: string;
+let headerRules: HeaderRule[] = [];
 
 beforeAll(async () => {
   for (const [path, text] of Object.entries(FIXTURE)) {
@@ -35,12 +38,15 @@ beforeAll(async () => {
     ["--experimental-strip-types", "--no-warnings", cli, "build", project, "--out", out],
     { cwd: here },
   );
+  headerRules = parseHeaders(readFileSync(join(out, "_headers"), "utf8"));
   server = createServer((req, res) => {
-    let path = join(out, decodeURIComponent(new URL(req.url ?? "/", "http://x").pathname));
+    const urlPath = decodeURIComponent(new URL(req.url ?? "/", "http://x").pathname);
+    let path = join(out, urlPath);
     try {
       if (statSync(path).isDirectory()) path = join(path, "index.html");
       const body = readFileSync(path);
-      res.writeHead(200, { "Content-Type": TYPES[extname(path)] ?? "application/octet-stream" });
+      const type = TYPES[extname(path)] ?? "application/octet-stream";
+      res.writeHead(200, headersFor(headerRules, urlPath, type));
       res.end(body);
     } catch {
       res.writeHead(404).end();
@@ -77,6 +83,54 @@ it("shows the cell's output with no console error", async () => {
     expect(errors).toEqual([]);
     expect(offOrigin).toEqual([]);
     if (process.env.SITE_SCREENSHOT) await page.screenshot({ path: process.env.SITE_SCREENSHOT });
+  } finally {
+    await browser.close();
+  }
+});
+
+it("holds the CSP from _headers on every page, with no violation reported", async () => {
+  expect(headerRules.some((r) => r.headers.some(([k]) => k === "Content-Security-Policy"))).toBe(
+    true,
+  );
+  const build = JSON.parse(readFileSync(join(out, "build.json"), "utf8"));
+  const paths = [
+    ...build.pages.map((p: { slug: string }) => `/${p.slug}${p.slug ? "/" : ""}`),
+    "/tags/",
+    "/tags/cells/",
+    "/tags/guides/",
+  ];
+  const browser = await chromium.launch();
+  try {
+    for (const path of paths) {
+      const page = await browser.newPage();
+      await page.addInitScript(() => {
+        const seen: string[] = [];
+        (window as unknown as { __cspViolations: string[] }).__cspViolations = seen;
+        document.addEventListener("securitypolicyviolation", (e) =>
+          seen.push(`${e.violatedDirective} ${e.blockedURI}`),
+        );
+      });
+      const errors: string[] = [];
+      page.on("console", (m) => {
+        if (m.type() === "error") errors.push(m.text());
+      });
+      page.on("pageerror", (e) => errors.push(e.message));
+      const response = await page.goto(`${origin}${path}`, { waitUntil: "networkidle" });
+      expect(response?.headers()["content-security-policy"]).toContain("default-src 'self'");
+      if (path === "/") {
+        await expect.poll(() => page.getByTestId("answer").textContent()).toBe("The answer is 42");
+      }
+      if (path === "/tags/") {
+        await page.locator("input[data-tag-filter]").fill("gui");
+        await expect.poll(() => page.locator('[data-tag="cells"]').isHidden()).toBe(true);
+        expect(await page.locator('[data-tag="guides"]').isVisible()).toBe(true);
+      }
+      const violations = await page.evaluate(
+        () => (window as unknown as { __cspViolations: string[] }).__cspViolations,
+      );
+      expect({ path, violations, errors }).toEqual({ path, violations: [], errors: [] });
+      await page.close();
+    }
   } finally {
     await browser.close();
   }

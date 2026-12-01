@@ -6,7 +6,7 @@ browser tab (ADR `subjects/sites/adr/2026-11-30-isomorphic-site-generator.md` in
 Private until the kit's first release.
 
 ```sh
-site-generator build path/to/project --out dist
+site-generator build path/to/project --out dist [--preview]
 ```
 
 ```ts
@@ -23,20 +23,54 @@ by the host.
 
 1. `site/site.config.ts`, written with `defineSite`, is bundled and imported from source text;
    `@statewalker/site-generator` resolves to a generated module.
-2. Every `site/pages/**/*.md` becomes a page model (`notebook-build` parses and transpiles its cells).
-3. The theme's `Layout` is bundled once and rendered per page with `react-dom/server`.
-4. Each page with live cells gets one module of notebook-kit `define()` calls, bundled by
+2. Every `site/pages/**/*.md` becomes a page model (`notebook-build` parses and transpiles its
+   cells), then each `repoFiles` entry (README, GLOSSARY, CHANGELOG…) under its slug. A fence
+   ```` ```ts src="packages/x/src/index.ts#greet" ```` shows the lines between `#region greet` and
+   `#endregion` of that file. The navigation is `nav`, then every unlisted page in folder order.
+   Cells and `site/components/` import `packages` (workspace source), `@site/...`, the theme and
+   React; notebook-kit's esm.sh imports map to bundled Inputs, Plot, htl, d3-dsv and React, and any
+   other esm.sh URL is a stub that throws only when used, so a page fetches nothing off-origin.
+3. `site/data/` files are copied to `/data/`; a loader `name.ext.ts` runs at build time with
+   `{ files, fetch }` (`files` is `site/`) and its result is written as `/data/name.ext`.
+4. The theme's `Layout` is bundled once and rendered per page with `react-dom/server`.
+5. Each page with live cells gets one module of notebook-kit `define()` calls, bundled by
    webrun-bundler with pinned packages (`PINS`).
-5. Tailwind compiles only the classes the theme and the pages use, over the theme's tokens.
-6. `build.json` records the pages and their cells.
+6. Tailwind compiles only the classes the theme, the site's components and the pages use, over
+   the theme's tokens and the site's `themeOverride`.
+7. Front-matter `tags` must come from the config's `tags` vocabulary (an undeclared tag is a
+   problem). Each tag gets a page at `/tags/<tag>/`, and `/tags/` lists them with a filter.
+8. Every page's head carries the description, canonical URL, Open Graph and Twitter tags, one
+   `article:tag` per tag and JSON-LD (`TechArticle` in its `WebSite`); no keywords meta. The
+   config's `ogImage` (relative to `site/`) is copied to `/social-card.<ext>`: the site's one
+   social card.
+9. The config's `api` packages (npm name -> package folder) get API reference pages from TypeDoc
+   JSON (`@statewalker/site-api-reference`), the README first, under one "API reference" nav group.
+   The core cannot run TypeDoc: the host passes `typedoc` (the CLI passes `runTypedoc`).
+10. `_redirects` holds `redirects` (`from to 301`). `_headers` sets the security headers and a
+    strict CSP: `default-src 'self'`, inline scripts only by the hash of the ones the theme
+    renders, the statistics host (`analytics.src`) for scripts and events, plus the config's `csp`
+    extension per directive (`csp: { "frame-src": ["https://demo.example.com"] }`). `robots.txt`
+    names `sitemap.xml`, which lists every page and tag page (both need the config's `url`).
+    Live cells run under that CSP: the pinned htl and d3-dsv are patched as they load
+    (`src/core/csp-safe.ts`), so no inline handler is parsed and no row is built with `eval`.
+11. `build.json` records the pages and their cells.
 
-This is the kit's tracer bullet (statewalker-root#499): snippets, data, `_headers`, `_redirects`,
-the sitemap, tags and the browser host follow in later tickets of the spec statewalker-root#490.
+Missing snippet files or regions, cell syntax errors, nav entries naming no page, missing
+`packages` or `repoFiles` entries, failing loaders and undeclared tags are returned as `problems`.
+
+A preview build (`preview: true`, `--preview`) is marked `noindex` three ways: a robots meta on
+every page, `X-Robots-Tag: noindex` in `_headers` and `Disallow: /` in `robots.txt`.
+
+The browser host follows in a later ticket of the spec
+statewalker-root#490.
 
 ## Tests
 
 - `pnpm test`: `generate()` over an in-memory project (Seam 1), and a browser bundle of the core
   that must not import `node:*`. The first run fetches packages from the npm registry into
   `node_modules/.cache/site-generator-packages`.
-- `pnpm test:browser`: builds the fixture with the CLI and opens it in Chromium (Playwright).
-  `SITE_SCREENSHOT=page.png` keeps a screenshot.
+  `test/fixtures/demo-repo` is the prototype's demo project, built whole and in broken variants.
+- `pnpm test:browser`: builds the fixtures with the CLI, serves them with their `_headers`
+  applied and opens them in Chromium (Playwright): cells run, inputs drive them, data renders,
+  nothing is fetched off-origin, no console error or CSP violation, dark mode and phone width
+  work. `SITE_SCREENSHOT=page.png` and `SITE_SCREENSHOTS=<path prefix>` keep screenshots.
