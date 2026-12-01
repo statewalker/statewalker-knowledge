@@ -11,6 +11,7 @@ import { promisify } from "node:util";
 import { chromium } from "playwright";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { FIXTURE } from "../test/fixture.ts";
+import { type HeaderRule, headersFor, parseHeaders } from "./headers.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const cli = join(here, "../src/hosts/cli.ts");
@@ -25,26 +26,7 @@ const TYPES: Record<string, string> = {
 };
 let server: Server;
 let origin: string;
-let headerRules: { pattern: RegExp; headers: [string, string][] }[] = [];
-
-/** `_headers` (Cloudflare/Netlify format): a path pattern, then indented `Name: value` lines. */
-function parseHeaders(text: string) {
-  const rules: typeof headerRules = [];
-  for (const line of text.split("\n")) {
-    if (!line.trim() || line.trim().startsWith("#")) continue;
-    if (!/^\s/.test(line)) {
-      const glob = line
-        .trim()
-        .replace(/[.+?^${}()|[\]\\]/g, "\\$&")
-        .replace(/\*/g, ".*");
-      rules.push({ pattern: new RegExp(`^${glob}$`), headers: [] });
-    } else {
-      const at = line.indexOf(":");
-      rules.at(-1)?.headers.push([line.slice(0, at).trim(), line.slice(at + 1).trim()]);
-    }
-  }
-  return rules;
-}
+let headerRules: HeaderRule[] = [];
 
 beforeAll(async () => {
   for (const [path, text] of Object.entries(FIXTURE)) {
@@ -63,13 +45,8 @@ beforeAll(async () => {
     try {
       if (statSync(path).isDirectory()) path = join(path, "index.html");
       const body = readFileSync(path);
-      const headers: Record<string, string> = {
-        "Content-Type": TYPES[extname(path)] ?? "application/octet-stream",
-      };
-      for (const rule of headerRules) {
-        if (rule.pattern.test(urlPath)) for (const [k, v] of rule.headers) headers[k] = v;
-      }
-      res.writeHead(200, headers);
+      const type = TYPES[extname(path)] ?? "application/octet-stream";
+      res.writeHead(200, headersFor(headerRules, urlPath, type));
       res.end(body);
     } catch {
       res.writeHead(404).end();

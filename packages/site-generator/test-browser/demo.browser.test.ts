@@ -1,6 +1,7 @@
 // Seam 2 over the prototype's demo project (its test/verify.ts checks for live cells, data,
 // snippets, repository files and navigation): the site the Node `build` CLI writes, opened in
-// Chromium. Every page loads with no failed cell, no console error and nothing fetched off-origin;
+// Chromium, served with its `_headers` applied. Every page loads with no failed cell, no console
+// error, no CSP violation and nothing fetched off-origin;
 // inputs drive dependent cells; React components keep their state; charts and tables render from
 // data; dark mode and phone width work.
 //
@@ -16,6 +17,7 @@ import { promisify } from "node:util";
 import { type Browser, chromium, type Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { demoFiles } from "../test/demo-fixture.ts";
+import { headersFor, parseHeaders } from "./headers.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const cli = join(here, "../src/hosts/cli.ts");
@@ -46,12 +48,15 @@ beforeAll(async () => {
     { cwd: here },
   );
   build = JSON.parse(readFileSync(join(out, "build.json"), "utf8"));
+  const headerRules = parseHeaders(readFileSync(join(out, "_headers"), "utf8"));
   server = createServer((req, res) => {
-    let path = join(out, decodeURIComponent(new URL(req.url ?? "/", "http://x").pathname));
+    const urlPath = decodeURIComponent(new URL(req.url ?? "/", "http://x").pathname);
+    let path = join(out, urlPath);
     try {
       if (statSync(path).isDirectory()) path = join(path, "index.html");
       const body = readFileSync(path);
-      res.writeHead(200, { "Content-Type": TYPES[extname(path)] ?? "application/octet-stream" });
+      const type = TYPES[extname(path)] ?? "application/octet-stream";
+      res.writeHead(200, headersFor(headerRules, urlPath, type));
       res.end(body);
     } catch {
       res.writeHead(404).end();
@@ -90,6 +95,11 @@ async function open(
   page.on("console", (m) => {
     if (m.type() === "error") errors.push(`console: ${m.text()}`);
   });
+  await page.addInitScript(() =>
+    document.addEventListener("securitypolicyviolation", (e) =>
+      console.error(`CSP violation: ${e.violatedDirective} ${e.blockedURI}`),
+    ),
+  );
   page.on("request", (r) => {
     const u = r.url();
     if (!u.startsWith(origin) && !u.startsWith("data:")) offOrigin.push(u);

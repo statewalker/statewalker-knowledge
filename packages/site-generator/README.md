@@ -48,6 +48,8 @@ by the host.
    renders, the statistics host (`analytics.src`) for scripts and events, plus the config's `csp`
    extension per directive (`csp: { "frame-src": ["https://demo.example.com"] }`). `robots.txt`
    names `sitemap.xml`, which lists every page and tag page (both need the config's `url`).
+   Live cells run under that CSP: the pinned htl and d3-dsv are patched as they load
+   (`src/core/csp-safe.ts`), so no inline handler is parsed and no row is built with `eval`.
 10. `build.json` records the pages and their cells.
 
 Missing snippet files or regions, cell syntax errors, nav entries naming no page, missing
