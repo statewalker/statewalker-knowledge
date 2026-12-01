@@ -13,14 +13,27 @@ export interface RunTypedocOptions {
   /**
    * When given, an import of a package that cannot be resolved (nothing installed) does not fail
    * the package: its types are shown unresolved and this is told the import, as
-   * `unresolved import '<name>' (<file>:<line>)`, the file relative to the package. Without it such
+   * `unresolved import '<name>' (<file>:<line>)`, the file relative to the package (a missing
+   * `types` library as `unresolved type library '<name>'`). Without it such
    * an import is an error, as any other type error.
    */
   unresolvedImport?: (warning: string) => void;
 }
 
-/** "Cannot find module" (2307, 2792) and "Could not find a declaration file" (7016). */
-const UNRESOLVED_MODULE_CODES = new Set([2307, 2792, 7016]);
+/**
+ * "Cannot find module" (2307, 2792), "Could not find a declaration file" (7016) and "Cannot find
+ * name 'node:…'. Do you need to install type definitions for node?" (2591): an import of types
+ * that are not installed.
+ */
+const UNRESOLVED_MODULE_CODES = new Set([2307, 2792, 7016, 2591]);
+/** "Cannot find type definition file for '<name>'": a `types` library that is not installed. */
+const MISSING_TYPE_LIBRARY = 2688;
+
+/** The type library a diagnostic says is not installed, if it is one. */
+function missingTypeLibrary(d: ts.Diagnostic): string | undefined {
+  if (d.code !== MISSING_TYPE_LIBRARY) return undefined;
+  return /'([^']+)'/.exec(ts.flattenDiagnosticMessageText(d.messageText, "\n"))?.[1];
+}
 
 /** The bare specifier a diagnostic says cannot be resolved, if it is one (never a relative path). */
 function unresolvedSpecifier(d: ts.Diagnostic): string | undefined {
@@ -68,6 +81,11 @@ export async function runTypedoc(
     app.converter.on(Converter.EVENT_BEGIN, (context) => {
       const errors: ts.Diagnostic[] = [];
       for (const d of context.programs.flatMap((p) => ts.getPreEmitDiagnostics(p))) {
+        const library = missingTypeLibrary(d);
+        if (library !== undefined) {
+          report(`unresolved type library '${library}'`);
+          continue;
+        }
         const name = unresolvedSpecifier(d);
         if (name === undefined) {
           if (d.category === ts.DiagnosticCategory.Error) errors.push(d);
