@@ -123,7 +123,8 @@ function frontMatterTags(value: unknown, source: string, problems: Problem[]): s
 
 /** Every page tag must come from the site's vocabulary (`tags` in `site.config.ts`). */
 export function checkTags(pages: PageModel[], config: SiteConfig, problems: Problem[]): void {
-  const declared = new Set(config.tags ?? []);
+  const tags = config.tags ?? [];
+  const declared = new Set(Array.isArray(tags) ? tags : Object.keys(tags));
   const list = [...declared].join(", ") || "none declared";
   for (const p of pages) {
     for (const t of p.tags) {

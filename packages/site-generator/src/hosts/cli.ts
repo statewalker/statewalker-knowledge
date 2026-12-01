@@ -5,6 +5,7 @@
  *
  *   site-generator build [project-dir] [--out dist] [--cache dir] [--preview] [--source name=dir]...
  *   site-generator check [project-dir] [--source name=dir]...
+ *   site-generator init [project-dir] [--title name]
  *
  * `--preview` marks the build `noindex` (meta, `X-Robots-Tag`, `Disallow: /`) and drops statistics.
  * `project-dir` (default: the current directory) holds `site/`. `--source name=dir` mounts a
@@ -12,12 +13,15 @@
  * statewalker preset the root glossary). The static checks of `@statewalker/site-checks`, with the
  * rules of the site's preset, run first. `check` (check mode) also type-checks the live cells
  * against the project's workspace packages (`@statewalker/notebook-typecheck`) and builds nothing.
+ * `init` writes a minimal `site/` (config naming the statewalker preset, one page per required
+ * section) that passes `check`; it refuses a project that already has `site/`. Its title defaults
+ * to the project folder's name.
  * Exits 1 when the checks or the build report problems, 2 on a usage error.
  */
 import { mkdirSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import { homedir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { typecheckProject } from "@statewalker/notebook-typecheck";
 import { runTypedoc } from "@statewalker/site-api-reference/typedoc";
@@ -29,11 +33,13 @@ import { CompositeFilesApi } from "@statewalker/webrun-files-composite";
 import { NodeFilesApi } from "@statewalker/webrun-files-node";
 import * as esbuild from "esbuild-wasm";
 import { generate } from "../core/generate.ts";
+import { initSite } from "../core/init.ts";
 import { outDirRefusal } from "./out-dir.ts";
 
 const USAGE =
   "usage: site-generator build [project-dir] [--out dir] [--cache dir] [--preview] [--source name=dir]... | " +
-  "site-generator check [project-dir] [--source name=dir]...";
+  "site-generator check [project-dir] [--source name=dir]... | " +
+  "site-generator init [project-dir] [--title name]";
 const require = createRequire(import.meta.url);
 
 const { positionals, values } = parseArgs({
@@ -43,12 +49,28 @@ const { positionals, values } = parseArgs({
     cache: { type: "string" },
     preview: { type: "boolean", default: false },
     source: { type: "string", multiple: true },
+    title: { type: "string" },
   },
 });
 const [command, projectArg = "."] = positionals;
-if ((command !== "build" && command !== "check") || positionals.length > 2) {
+if (!["build", "check", "init"].includes(command ?? "") || positionals.length > 2) {
   console.error(USAGE);
   process.exit(2);
+}
+
+if (command === "init") {
+  const project = resolve(projectArg);
+  mkdirSync(project, { recursive: true });
+  const { written, refusal } = await initSite(new NodeFilesApi({ rootDir: project }), {
+    title: (values.title as string | undefined) ?? basename(project),
+  });
+  if (refusal) {
+    console.error(`site-generator: ${refusal}`);
+    process.exit(2);
+  }
+  for (const path of written) console.log(`  ${path}`);
+  console.log(`✓ init: ${written.length} files → ${join(project, "site")}`);
+  process.exit(0);
 }
 
 // The project as the checks see it: its folder, with each source mounted under sources/<name>/.

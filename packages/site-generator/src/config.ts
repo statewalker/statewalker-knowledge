@@ -38,8 +38,11 @@ export interface SiteConfig {
   redirects?: Record<string, string>;
   /** Extra response headers, emitted as `_headers` for every path. */
   headers?: Record<string, string>;
-  /** The tag vocabulary: a page's front-matter `tags` must come from it. */
-  tags?: string[];
+  /**
+   * The tag vocabulary: a page's front-matter `tags` must come from it. A list of names, or a map
+   * of name to description (the statewalker preset asks for descriptions).
+   */
+  tags?: string[] | Record<string, string>;
   /** The site's social card (Open Graph and Twitter image), relative to `site/`. */
   ogImage?: string;
   /**
