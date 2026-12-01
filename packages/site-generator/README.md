@@ -7,6 +7,9 @@ Private until the kit's first release.
 
 ```sh
 site-generator build path/to/project --out dist [--preview]
+site-generator fetch sites.json [--site <name>] [--repos dir]
+site-generator build-all sites.json --out dist [--repos dir] [--preview]
+site-generator build sites.json --site <name> --out dist [--repos dir] [--preview]
 site-generator init path/to/project [--title name]
 ```
 
@@ -66,13 +69,71 @@ by the host.
     names `sitemap.xml`, which lists every page and tag page (both need the config's `url`).
     Live cells run under that CSP: the pinned htl and d3-dsv are patched as they load
     (`src/core/csp-safe.ts`), so no inline handler is parsed and no row is built with `eval`.
-11. `build.json` records the pages and their cells.
+11. `build.json` records the repository and commit built from, the build time, the pages and
+    their cells.
 
 Missing snippet files or regions, cell syntax errors, nav entries naming no page, missing
 `packages` or `repoFiles` entries, failing loaders and undeclared tags are returned as `problems`.
 
 A preview build (`preview: true`, `--preview`) is marked `noindex` three ways: a robots meta on
 every page, `X-Robots-Tag: noindex` in `_headers` and `Disallow: /` in `robots.txt`.
+
+## Sites from a registry
+
+`fetch <uri>` creates or updates the bare clones of a registry's git repositories (`--site <name>`:
+one site's), `build-all <uri>` then builds every site into `<out>/<name>/`, `build <uri> --site
+<name>` one of them. The registry (`sites.json`) is plain JSON read from a path or an `https://` URL
+(a registry read from a URL may name `https://` git remotes only, never a local path, a plain
+`http://` remote or a `tokenEnv`):
+
+```json
+{
+  "defaults": { "statistics": { "src": "https://stats.statewalker.com/script.js" } },
+  "sites": [
+    {
+      "name": "httpeers",
+      "repo": "https://github.com/statewalker/httpeers.git",
+      "ref": "main",
+      "path": ".",
+      "domain": "httpeers.com",
+      "demos": ["demo.httpeers.com"],
+      "sources": { "root": "https://github.com/statewalker/statewalker-root.git" },
+      "statistics": "<umami website id>",
+      "tokenEnv": "SITES_HTTPEERS_TOKEN"
+    }
+  ]
+}
+```
+
+- `repo` is a git URL (smart HTTP) or a local path, relative to the registry's folder. A git
+  repository is kept as a webrun-vcs bare clone under `--repos` (default
+  `~/.cache/statewalker-site-generator/repos`), which `fetch` creates and updates incrementally
+  (depth 1); the builds read it through `commitFilesApi`, with no checkout, no native git and no
+  network: every git entry, public or private, is fetched by `fetch` beforehand, and a build that
+  finds no clone of an entry's ref reports a problem telling to run `fetch`. A local path is read
+  as it is; `build.json` gets its checkout's commit when it is one.
+- `ref` (git only) is a branch, a tag or a full ref; by default the remote's HEAD. `path` is the
+  folder of the repository that holds `site/`.
+- `sources` mounts more repositories (a URL or path, or `{ repo, ref, path, tokenEnv }`)
+  read-only under `sources/<name>/`: snippets, the preset (the root glossary under
+  `sources/root/`) and the checks read them there.
+- `tokenEnv` names the environment variable holding a private remote's token. Only `fetch`
+  reads it, and sends it to that remote's git requests only (HTTP Basic, `x-access-token`);
+  `fetch` imports no site code. `build-all` and `build --site` never read a token and make no git
+  request. Site code (the config, data loaders) runs in the build's process as the same user, and
+  on Linux a process can read the environment of any process of its user (`/proc/<pid>/environ`,
+  a parent's too, even after the variable is deleted), so a token must never be in a build's
+  environment: the central build runs `fetch` in a CI job of its own (its runner runs no site
+  code) and hands the clones to the build job. A build that finds such a variable set warns. A
+  URL carrying credentials (a user name or a password) is refused.
+- An existing `<out>/<name>/` is emptied only when it holds a `build.json` from an earlier build.
+- `statistics` with `defaults.statistics.src` sets the build's `analytics` (Umami).
+- API reference pages need TypeDoc on disk: a git site's `api` packages are reported as problems
+  until the generator runs TypeDoc over a commit.
+
+The core does the same over any FilesApi (`fetchSite(entry, host)` then `openSite(entry, host)`,
+`fetchGitSource`, `readGitSource`, `openGitSource`,
+`parseSiteRegistry`); the CLI supplies the Node host (`src/hosts/node-sources.ts`).
 
 ## In a browser tab
 
@@ -102,6 +163,10 @@ to an in-memory FilesApi; `opfsFolder(path)` gives a folder of the origin privat
   `test/seam-env.ts` and imports nothing from Node, so it can run in a tab too. The first run fetches packages from the npm registry into
   `node_modules/.cache/site-generator-packages`.
   `test/fixtures/demo-repo` is the prototype's demo project, built whole and in broken variants.
+- `pnpm test` also covers sources and the registry CLI: `openGitSource` and `fetch`, `build-all`/`build
+  --site` against native `git http-backend` behind a loopback server (`test/git-server.ts`;
+  needs `git` on `PATH`), and one live clone of a public GitHub repository
+  (`SITE_GENERATOR_OFFLINE=1` skips it).
 - `pnpm test:browser`: builds the fixtures with the CLI, serves them with their `_headers`
   applied and opens them in Chromium (Playwright): cells run, inputs drive them, data renders,
   nothing is fetched off-origin, no console error or CSP violation, dark mode and phone width
