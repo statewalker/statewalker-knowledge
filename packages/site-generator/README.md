@@ -28,7 +28,10 @@ by the host.
 4. Each page with live cells gets one module of notebook-kit `define()` calls, bundled by
    webrun-bundler with pinned packages (`PINS`).
 5. Tailwind compiles only the classes the theme and the pages use, over the theme's tokens.
-6. `build.json` records the pages and their cells.
+6. The config's `api` packages (npm name -> package folder) get API reference pages from TypeDoc
+   JSON (`@statewalker/site-api-reference`), the README first, under one "API reference" nav group.
+   The core cannot run TypeDoc: the host passes `typedoc` (the CLI passes `runTypedoc`).
+7. `build.json` records the pages and their cells.
 
 This is the kit's tracer bullet (statewalker-root#499): snippets, data, `_headers`, `_redirects`,
 the sitemap, tags and the browser host follow in later tickets of the spec statewalker-root#490.
