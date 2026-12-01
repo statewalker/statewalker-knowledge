@@ -127,8 +127,11 @@ if (refusal) {
 rmSync(outDir, { recursive: true, force: true });
 const t0 = Date.now();
 const { pages, problems } = await generate({
-  source: new NodeFilesApi({ rootDir: resolve(projectArg) }),
+  // The sources (`--source name=dir`) are mounted under `sources/<name>/`, so the preset reads the
+  // root glossary there both in the checks and in the build.
+  source: withSources(new NodeFilesApi({ rootDir: resolve(projectArg) })),
   out: folder(outDir),
+  presets,
   theme: new NodeFilesApi({ rootDir: themeDir }),
   cache: folder(
     resolve(values.cache ?? join(homedir(), ".cache/statewalker-site-generator/packages")),
@@ -139,7 +142,7 @@ const { pages, problems } = await generate({
     const preset = config.preset === undefined ? undefined : presets[config.preset];
     if (config.preset !== undefined && !preset)
       return [{ page: "site/site.config.ts", message: `preset not found: ${config.preset}` }];
-    return checkSource({ files: withSources(files), config, rules: preset?.rules });
+    return checkSource({ files, config, rules: preset?.rules });
   },
   typedoc: (dir) => runTypedoc(resolve(projectArg, dir)),
 });
