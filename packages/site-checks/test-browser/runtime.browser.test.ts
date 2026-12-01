@@ -5,14 +5,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import { checkBuiltSite, type RuntimeReport } from "../src/runtime/index.ts";
+import { fixture } from "../test/fixture.ts";
 import { buildProject } from "./build.ts";
-import { todayProject } from "./today.ts";
 
 let dist: string;
 let report: RuntimeReport;
 
 beforeAll(async () => {
-  dist = await buildProject(todayProject());
+  dist = await buildProject(fixture());
   report = await checkBuiltSite({ dir: dist });
 }, 600_000);
 
@@ -22,7 +22,16 @@ describe("the runtime checks on the kit's build of the fixture", () => {
   });
 
   it("check every page in light mode, dark mode and at phone width", () => {
-    for (const page of ["/", "/guide/inputs/"]) {
+    const pages = [
+      "/",
+      "/guide/getting-started/",
+      "/guide/live-cells/",
+      "/guide/data/",
+      "/readme/",
+      "/glossary/",
+      "/changelog/",
+    ];
+    for (const page of pages) {
       const names = report.checks.filter((c) => c.page === page).map((c) => c.check);
       expect(names).toEqual(
         expect.arrayContaining([
@@ -44,11 +53,28 @@ describe("the runtime checks on the kit's build of the fixture", () => {
     }
   });
 
-  it("drive every input that feeds another cell", () => {
+  it("drive every input that feeds another cell: the slider, the name and the region", () => {
     const inputs = report.checks.filter((c) => /^input in cell \d+ drives/.test(c.check));
     expect(inputs.map((c) => [c.page, c.ok])).toEqual([
-      ["/guide/inputs/", true],
-      ["/guide/inputs/", true],
+      ["/guide/data/", true],
+      ["/guide/live-cells/", true],
+      ["/guide/live-cells/", true],
+    ]);
+  });
+
+  it("click the React component with a button (the site's Counter)", () => {
+    const react = report.checks.filter((c) => c.check.startsWith("React state updates"));
+    expect(react.map((c) => [c.page, c.ok])).toEqual([["/guide/live-cells/", true]]);
+  });
+
+  it("check the site's sitemap, robots.txt and _redirects", () => {
+    const files = ["/sitemap.xml", "/robots.txt", "/_redirects"];
+    expect(
+      report.checks.filter((c) => files.includes(c.page)).map((c) => [c.page, c.check, c.ok]),
+    ).toEqual([
+      ["/sitemap.xml", "lists every page", true],
+      ["/robots.txt", "points at the sitemap", true],
+      ["/_redirects", "every line names a source and a target", true],
     ]);
   });
 });
@@ -57,6 +83,7 @@ describe("the runtime checks on the kit's build of the fixture", () => {
 function variant(file: string, change: (text: string) => string): string {
   const dir = mkdtempSync(join(tmpdir(), "site-checks-variant-"));
   cpSync(dist, dir, { recursive: true });
+  writeFileSync(join(dir, "_assets/broken.js"), 'throw new Error("broken on purpose");\n');
   const path = join(dir, file);
   const before = (() => {
     try {
@@ -71,58 +98,55 @@ function variant(file: string, change: (text: string) => string): string {
   return dir;
 }
 
-const INPUTS = "guide/inputs/index.html";
+const PAGE = "guide/live-cells/index.html";
 
 describe("a broken built site fails with a problem naming the page and the cause", () => {
   it.each([
     [
       "a script throws",
-      INPUTS,
+      PAGE,
       (t: string) =>
-        t.replace(
-          "</body>",
-          `<script type="module">throw new Error("broken on purpose")</script></body>`,
-        ),
+        t.replace("</body>", `<script type="module" src="/_assets/broken.js"></script></body>`),
       {
-        page: "/guide/inputs/",
+        page: "/guide/live-cells/",
         message: expect.stringMatching(/^no page or console errors: .*broken on purpose/),
       },
     ],
     [
       "a page fetches off-origin",
-      INPUTS,
+      PAGE,
       (t: string) =>
         t.replace("</body>", `<img src="https://cdn.example.com/x.png" alt=""></body>`),
       {
-        page: "/guide/inputs/",
+        page: "/guide/live-cells/",
         message: "nothing fetched off-origin: https://cdn.example.com/x.png",
       },
     ],
     [
       "a cell failed",
-      INPUTS,
+      PAGE,
       (t: string) =>
         t.replace(
           "</main>",
           `<div class="observablehq--error">RuntimeError: x is not defined</div></main>`,
         ),
-      { page: "/guide/inputs/", message: "no failed cells: RuntimeError: x is not defined" },
+      { page: "/guide/live-cells/", message: "no failed cells: RuntimeError: x is not defined" },
     ],
     [
       "a live cell lost its root",
-      INPUTS,
+      PAGE,
       (t: string) => t.replace(/<div id="cell-(\d+)" class="cell" data-mode="js"><\/div>/, ""),
       {
-        page: "/guide/inputs/",
-        message: "one root per live cell: 6 live cells in build.json, 5 roots on the page",
+        page: "/guide/live-cells/",
+        message: "one root per live cell: 9 live cells in build.json, 8 roots on the page",
       },
     ],
     [
       "the page overflows a phone",
-      INPUTS,
+      PAGE,
       (t: string) => t.replace("</main>", `<div style="width:1000px;height:1px"></div></main>`),
       {
-        page: "/guide/inputs/",
+        page: "/guide/live-cells/",
         message: expect.stringMatching(/^no horizontal scroll at 390 px: overflows by \d+ px$/),
       },
     ],
@@ -131,14 +155,14 @@ describe("a broken built site fails with a problem naming the page and the cause
       "_headers",
       () => "/*\n  Content-Security-Policy: default-src 'self'\n",
       {
-        page: "/guide/inputs/",
+        page: "/guide/live-cells/",
         message: expect.stringMatching(/^the CSP holds: script-src(-elem)? blocked inline/),
       },
     ],
   ])("when %s", async (_what, file, change, problem) => {
     const { problems } = await checkBuiltSite({
       dir: variant(file, change),
-      pages: ["guide/inputs"],
+      pages: ["guide/live-cells"],
     });
     expect(problems).toContainEqual(problem);
   });

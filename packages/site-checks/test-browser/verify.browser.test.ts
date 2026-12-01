@@ -1,26 +1,24 @@
 // The prototype's browser checks (protos/site-generator/test/verify.ts, its "76 checks": 75 as
-// the file counts them), ported one test each onto the runtime package. A check whose feature is
-// not built yet is skipped and names the ticket that builds it:
-//   statewalker-root#501  live cells beyond js, packages, components, data, snippets, repoFiles, _redirects
-//   statewalker-root#503  _headers, sitemap.xml, robots.txt
-//   statewalker-root#508  the statistics script
-// They are written against the full fixture; un-skip them as those tickets land.
+// the file counts them), ported one test each, run on the kit's build of the prototype fixture.
+// A check whose feature is not built yet is skipped and names the ticket that builds it:
+//   statewalker-root#508  the statistics script (Umami)
+// ALL=1 runs the skipped ones too.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { type OpenedPage, openSiteSession, type SiteSession } from "../src/runtime/index.ts";
+import { fixture } from "../test/fixture.ts";
 import { buildProject } from "./build.ts";
-import { todayProject } from "./today.ts";
 
 const PAGES: { slug: string; title: string; needs?: string }[] = [
   { slug: "", title: "Demo project" },
-  { slug: "guide/getting-started", title: "Getting started", needs: "#501" },
-  { slug: "guide/live-cells", title: "Live cells", needs: "#501" },
-  { slug: "guide/data", title: "Data", needs: "#501" },
-  { slug: "readme", title: "Demo project", needs: "#501" },
-  { slug: "glossary", title: "Glossary", needs: "#501" },
-  { slug: "changelog", title: "Changelog", needs: "#501" },
+  { slug: "guide/getting-started", title: "Getting started" },
+  { slug: "guide/live-cells", title: "Live cells" },
+  { slug: "guide/data", title: "Data" },
+  { slug: "readme", title: "Demo project" },
+  { slug: "glossary", title: "Glossary" },
+  { slug: "changelog", title: "Changelog" },
 ];
 
 let dist: string;
@@ -29,7 +27,7 @@ let build: { pages: { slug: string; cells: unknown[] }[] };
 const opened = new Map<string, OpenedPage>();
 
 beforeAll(async () => {
-  dist = await buildProject(todayProject());
+  dist = await buildProject(fixture());
   build = JSON.parse(readFileSync(join(dist, "build.json"), "utf8"));
   session = await openSiteSession({ dir: dist });
 }, 600_000);
@@ -58,7 +56,7 @@ const text = (p: Page, id: string) =>
 
 /** One ported check: skipped, naming its ticket, while the feature it needs is not built. */
 function check(name: string, needs: string | undefined, fn: () => Promise<void>) {
-  if (needs) it.skip(`${name} [needs statewalker-root${needs}]`, fn);
+  if (needs && !process.env.ALL) it.skip(`${name} [needs statewalker-root${needs}]`, fn);
   else it(name, fn);
 }
 
@@ -204,11 +202,11 @@ describe("dark mode", () => {
     return dark;
   };
   afterAll(() => dark?.close());
-  common("guide/live-cells", "#501", open, "guide/live-cells");
+  common("guide/live-cells", undefined, open, "guide/live-cells");
 });
 
 describe("mobile", () => {
-  check("no horizontal page scroll at 390 px", "#501", async () => {
+  check("no horizontal page scroll at 390 px", undefined, async () => {
     const o = await session.open("guide/data", { viewport: { width: 390, height: 844 } });
     const overflow = await o.page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     await o.close();
@@ -218,16 +216,16 @@ describe("mobile", () => {
 
 describe("generated files", () => {
   const file = (name: string) => readFileSync(join(dist, name), "utf8");
-  check("_headers carries the config's headers", "#503", async () => {
+  check("_headers carries the config's headers", undefined, async () => {
     expect(file("_headers")).toContain("Cross-Origin-Opener-Policy: same-origin");
   });
-  check("_redirects from site.config.ts", "#501", async () => {
+  check("_redirects from site.config.ts", undefined, async () => {
     expect(file("_redirects")).toContain("/docs/* /guide/getting-started/ 301");
   });
-  check("sitemap.xml lists the pages", "#503", async () => {
+  check("sitemap.xml lists the pages", undefined, async () => {
     expect(file("sitemap.xml")).toContain("https://demo.statewalker.com/guide/live-cells/");
   });
-  check("robots.txt points at the sitemap", "#503", async () => {
+  check("robots.txt points at the sitemap", undefined, async () => {
     expect(file("robots.txt")).toContain("Sitemap:");
   });
 });

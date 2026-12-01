@@ -104,5 +104,5 @@ so a broken project stops before anything is built.
 - `pnpm test:browser`: builds the fixture with `site-generator build`, then the runtime checks
   pass on it and fail on broken copies, the prototype's browser checks
   (`protos/site-generator/test/verify.ts`) run, and `pnpm dlx site-checks runtime` runs on it. The
-  prototype checks that need features not built yet are skipped and name the ticket
-  (statewalker-root#501, #503, #508).
+  prototype checks that need a feature not built yet are skipped and name its ticket: the
+  statistics script tag, statewalker-root#508. `ALL=1` runs them too.

@@ -7,8 +7,8 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { beforeAll, expect, it } from "vitest";
+import { fixture } from "../test/fixture.ts";
 import { buildProject } from "./build.ts";
-import { todayProject } from "./today.ts";
 
 const run = promisify(execFile);
 const pkgDir = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -19,7 +19,7 @@ beforeAll(async () => {
   const dest = mkdtempSync(join(tmpdir(), "site-checks-pack-"));
   await run("pnpm", ["pack", "--pack-destination", dest], { cwd: pkgDir });
   tarball = join(dest, readdirSync(dest).find((f) => f.endsWith(".tgz"))!);
-  dist = await buildProject(todayProject());
+  dist = await buildProject(fixture());
 }, 600_000);
 
 async function dlx(...args: string[]) {
@@ -47,7 +47,7 @@ it("passes on the kit's build", async () => {
 it("fails on a broken copy, naming the page and the cause", async () => {
   const broken = mkdtempSync(join(tmpdir(), "site-checks-broken-"));
   cpSync(dist, broken, { recursive: true });
-  const page = join(broken, "guide/inputs/index.html");
+  const page = join(broken, "guide/live-cells/index.html");
   writeFileSync(
     page,
     readFileSync(page, "utf8").replace(
@@ -55,9 +55,9 @@ it("fails on a broken copy, naming the page and the cause", async () => {
       '<img src="https://cdn.example.com/x.png" alt=""></body>',
     ),
   );
-  const { code, stderr } = await dlx("runtime", broken, "--page", "guide/inputs");
+  const { code, stderr } = await dlx("runtime", broken, "--page", "guide/live-cells");
   expect(stderr).toContain(
-    "✗ /guide/inputs/: nothing fetched off-origin: https://cdn.example.com/x.png",
+    "✗ /guide/live-cells/: nothing fetched off-origin: https://cdn.example.com/x.png",
   );
   expect(code).toBe(1);
 });

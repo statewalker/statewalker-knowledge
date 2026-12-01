@@ -39,8 +39,8 @@ it("stops before building when the static checks report problems", async () => {
     (e: { code: number; stderr: string }) => e,
   );
   expect(result.code).toBe(1);
-  expect(result.stderr).toContain(
-    "✗ site/pages/index.md: snippet file not found: src/gone.ts (line 12)",
+  expect(result.stderr).toMatch(
+    /^✗ site\/pages\/index\.md: snippet file not found: src\/gone\.ts \(line \d+\)$/m,
   );
   expect(existsSync(join(work, "out/index.html"))).toBe(false);
 }, 120_000);

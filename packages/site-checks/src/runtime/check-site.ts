@@ -15,7 +15,7 @@ export interface BuiltPage {
 
 /** One check on one page: what was checked and, when it failed, why. */
 export interface CheckResult {
-  /** The page's URL path (`/guide/data/`), or `/` for the site's files. */
+  /** The page's URL path (`/guide/data/`), or the site file's (`/sitemap.xml`). */
   page: string;
   check: string;
   ok: boolean;
@@ -102,7 +102,7 @@ export async function checkBuiltSite(opts: CheckSiteOptions): Promise<RuntimeRep
       at(`no horizontal scroll at ${width} px`, overflow <= 0, `overflows by ${overflow} px`);
       await phone.close();
     }
-    siteFileChecks(opts.dir, build.pages, (check, ok, cause) => record("/", check, ok, cause));
+    siteFileChecks(opts.dir, build.pages, record);
   } finally {
     await session.close();
   }
@@ -183,7 +183,7 @@ async function statisticsCheck(o: OpenedPage, at: At) {
   at("statistics script loads", missing.length === 0, `not requested: ${missing.join(", ")}`);
 }
 
-/** Inputs whose cell feeds another cell: changing each one changes a dependent cell's output. */
+/** Inputs whose cell feeds others: changing each one changes what a dependent cell shows. */
 async function inputChecks(o: OpenedPage, p: BuiltPage, at: At) {
   const used = new Set(p.cells.flatMap((c) => c.inputs));
   const feeding = p.cells.filter((c) => c.outputs.some((name) => used.has(name)));
@@ -191,9 +191,7 @@ async function inputChecks(o: OpenedPage, p: BuiltPage, at: At) {
     const root = o.page.locator(`#cell-${cell.id}`);
     const input = root.locator("input, select, textarea").first();
     if (!(await input.count())) continue;
-    const dependents = p.cells.filter(
-      (c) => c.id !== cell.id && c.inputs.some((name) => cell.outputs.includes(name)),
-    );
+    const dependents = dependentsOf(p, cell);
     const snapshot = () =>
       Promise.all(dependents.map((c) => o.page.locator(`#cell-${c.id}`).innerText()));
     const before = await snapshot();
@@ -210,6 +208,22 @@ async function inputChecks(o: OpenedPage, p: BuiltPage, at: At) {
         : `${how}: cells ${dependents.map((c) => c.id).join(", ")} did not change`,
     );
   }
+}
+
+/** Every cell that reads `cell`'s outputs, directly or through other cells. */
+function dependentsOf(p: BuiltPage, cell: BuiltPage["cells"][number]): BuiltPage["cells"] {
+  const names = new Set(cell.outputs);
+  const found = new Set<number>([cell.id]);
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const c of p.cells) {
+      if (found.has(c.id) || !c.inputs.some((n) => names.has(n))) continue;
+      found.add(c.id);
+      for (const n of c.outputs) names.add(n);
+      grew = true;
+    }
+  }
+  return p.cells.filter((c) => c.id !== cell.id && found.has(c.id));
 }
 
 async function changeInput(input: import("playwright").Locator): Promise<string> {
@@ -289,8 +303,12 @@ async function reactChecks(o: OpenedPage, at: At) {
   }
 }
 
-/** The generated files the site carries, when it carries them. */
-function siteFileChecks(dir: string, pages: BuiltPage[], at: At) {
+/** The generated files the site carries, when it carries them; each result names its file. */
+function siteFileChecks(
+  dir: string,
+  pages: BuiltPage[],
+  record: (page: string, check: string, ok: boolean, cause?: string) => void,
+) {
   const read = (name: string) => {
     const path = join(dir, name);
     return existsSync(path) ? readFileSync(path, "utf8") : undefined;
@@ -302,11 +320,21 @@ function siteFileChecks(dir: string, pages: BuiltPage[], at: At) {
       return URL.canParse(loc) ? new URL(loc).pathname : loc;
     });
     const missing = pages.map((p) => pathOf(p.slug)).filter((path) => !locs.includes(path));
-    at("sitemap.xml lists every page", missing.length === 0, `missing ${missing.join(", ")}`);
+    record(
+      "/sitemap.xml",
+      "lists every page",
+      missing.length === 0,
+      `missing ${missing.join(", ")}`,
+    );
   }
   const robots = read("robots.txt");
   if (robots !== undefined && sitemap !== undefined) {
-    at("robots.txt points at the sitemap", /^Sitemap:\s*\S+/m.test(robots), "no Sitemap: line");
+    record(
+      "/robots.txt",
+      "points at the sitemap",
+      /^Sitemap:\s*\S+/m.test(robots),
+      "no Sitemap: line",
+    );
   }
   const redirects = read("_redirects");
   if (redirects !== undefined) {
@@ -314,6 +342,6 @@ function siteFileChecks(dir: string, pages: BuiltPage[], at: At) {
       .split(/\r?\n/)
       .filter((l) => l.trim() && !l.trim().startsWith("#"))
       .filter((l) => l.trim().split(/\s+/).length < 2);
-    at("_redirects lines name a source and a target", bad.length === 0, list(bad));
+    record("/_redirects", "every line names a source and a target", bad.length === 0, list(bad));
   }
 }
