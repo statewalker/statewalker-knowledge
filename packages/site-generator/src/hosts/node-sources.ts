@@ -19,8 +19,10 @@ export interface LoadedRegistry {
 
 /**
  * Reads the registry from a path or an http(s) URL. A registry fetched over the network is only
- * taken over https and may name git remotes only: a local path in it (absolute or `../..`) would
- * be read, mounted and run from this machine.
+ * taken over https and may name https git remotes only: a local path in it (absolute or `../..`)
+ * would be read, mounted and run from this machine, a plain http remote could be rewritten on the
+ * way. Nor may it name a `tokenEnv`: it would pick which of this machine's variables is sent to
+ * which host.
  */
 export async function loadRegistry(
   uri: string,
@@ -43,6 +45,15 @@ export async function loadRegistry(
         if (!isGitUrl(spec.repo))
           throw new Error(
             `sites.json: ${where}.repo must be a git URL in a registry read from ${uri}, got ${spec.repo}`,
+          );
+        if (!spec.repo.startsWith("https://"))
+          throw new Error(
+            `sites.json: ${where}.repo must be an https URL in a registry read from ${uri}, got ${spec.repo}`,
+          );
+        // The registry's author would choose which of this machine's variables goes to which host.
+        if (spec.tokenEnv !== undefined)
+          throw new Error(
+            `sites.json: ${where}.tokenEnv is not allowed in a registry read from ${uri}: keep a registry naming private remotes in a file`,
           );
       }
     }

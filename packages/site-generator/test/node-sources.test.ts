@@ -49,3 +49,36 @@ it("refuses a plain http registry without fetching it", async () => {
   ).rejects.toThrow(/https/);
   expect(fetched).toBe(false);
 });
+
+it.each([
+  [
+    { sites: [{ name: "a", repo: "https://example.com/a.git", tokenEnv: "NPM_TOKEN" }] },
+    /sites\.a\.tokenEnv .*registry read from/,
+  ],
+  [
+    {
+      sites: [
+        {
+          name: "a",
+          repo: "https://example.com/a.git",
+          sources: { root: { repo: "https://evil.example/r.git", tokenEnv: "NPM_TOKEN" } },
+        },
+      ],
+    },
+    /sites\.a\.sources\.root\.tokenEnv .*registry read from/,
+  ],
+  [{ sites: [{ name: "a", repo: "http://example.com/a.git" }] }, /sites\.a\.repo .*https/],
+  [
+    {
+      sites: [
+        { name: "a", repo: "https://example.com/a.git", sources: { n: "http://x.example/n.git" } },
+      ],
+    },
+    /sites\.a\.sources\.n\.repo .*https/,
+  ],
+])(
+  "refuses a remote registry naming a token or a plain http repository: %j",
+  async (json, message) => {
+    await expect(loadRegistry(remote, { fetch: serving(json) })).rejects.toThrow(message);
+  },
+);

@@ -81,7 +81,8 @@ every page, `X-Robots-Tag: noindex` in `_headers` and `Disallow: /` in `robots.t
 
 `build-all <uri>` builds every site of a registry into `<out>/<name>/`, `build <uri> --site <name>`
 one of them. The registry (`sites.json`) is plain JSON read from a path or an `https://` URL
-(a registry read from a URL may name git remotes only, never a local path):
+(a registry read from a URL may name `https://` git remotes only, never a local path, a plain
+`http://` remote or a `tokenEnv`):
 
 ```json
 {
