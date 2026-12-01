@@ -1,0 +1,61 @@
+{
+  "name": "@statewalker/site-checks",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Checks for a project's site/ folder (static: parse, fences, snippets, config, tags) and for the built site in Chromium (runtime).",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/statewalker/statewalker-knowledge.git",
+    "directory": "packages/site-checks"
+  },
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.mts",
+      "import": "./dist/index.mjs"
+    },
+    "./runtime": {
+      "source": "./src/runtime/index.ts",
+      "types": "./dist/runtime/index.d.mts",
+      "import": "./dist/runtime/index.mjs"
+    },
+    "./node": {
+      "source": "./src/node/index.ts",
+      "types": "./dist/node/index.d.mts",
+      "import": "./dist/node/index.mjs"
+    },
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "site-checks": "./dist/cli.mjs"
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "scripts": {
+    "build": "tsdown",
+    "prepack": "pnpm run build",
+    "test": "pnpm --filter @statewalker/notebook-build run build && pnpm run build && vitest run",
+    "test:browser": "pnpm --filter @statewalker/notebook-build run build && pnpm run build && vitest run --config vitest.browser.config.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@statewalker/notebook-build": "workspace:^",
+    "@statewalker/webrun-files": "catalog:",
+    "@statewalker/webrun-files-node": "catalog:",
+    "playwright": "catalog:",
+    "yaml": "catalog:"
+  },
+  "devDependencies": {
+    "@statewalker/site-generator": "workspace:^",
+    "@statewalker/webrun-files-mem": "catalog:",
+    "@types/node": "catalog:",
+    "esbuild-wasm": "catalog:",
+    "tsdown": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

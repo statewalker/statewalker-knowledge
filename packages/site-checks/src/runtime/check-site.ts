@@ -1,0 +1,319 @@
+// The runtime checks: a built site (with its `build.json`) served with its `_headers` and opened in
+// Chromium, every page in light mode, dark mode and at phone width.
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import type { Page } from "playwright";
+import type { Problem } from "../static/check-source.ts";
+import { type OpenedPage, openSiteSession, type SessionOptions } from "./session.ts";
+
+export interface BuiltPage {
+  slug: string;
+  title: string;
+  source?: string;
+  cells: { id: number; mode: string; inputs: string[]; outputs: string[]; error?: string }[];
+}
+
+/** One check on one page: what was checked and, when it failed, why. */
+export interface CheckResult {
+  /** The page's URL path (`/guide/data/`), or `/` for the site's files. */
+  page: string;
+  check: string;
+  ok: boolean;
+  cause?: string;
+}
+
+export interface RuntimeReport {
+  checks: CheckResult[];
+  /** The failed checks, as problems naming the page and the cause. */
+  problems: Problem[];
+}
+
+export interface CheckSiteOptions extends Omit<SessionOptions, "dir"> {
+  /** The built site: the folder that holds `build.json`. */
+  dir: string;
+  /** Only these slugs (default: every page of `build.json`). */
+  pages?: string[];
+  /** Phone viewport width. Default 390. */
+  phoneWidth?: number;
+  /** Called for each result as it is known. */
+  onResult?: (result: CheckResult) => void;
+}
+
+const pathOf = (slug: string) => `/${slug}${slug ? "/" : ""}`;
+const list = (items: string[]) => items.join(" | ");
+
+export function readBuild(dir: string): { pages: BuiltPage[] } {
+  const file = join(dir, "build.json");
+  if (!existsSync(file)) throw new Error(`${dir} has no build.json: is it a built site?`);
+  return JSON.parse(readFileSync(file, "utf8"));
+}
+
+/** Runs every runtime check and returns the results. */
+export async function checkBuiltSite(opts: CheckSiteOptions): Promise<RuntimeReport> {
+  const build = readBuild(opts.dir);
+  const checks: CheckResult[] = [];
+  const record = (page: string, check: string, ok: boolean, cause?: string) => {
+    const r: CheckResult = ok ? { page, check, ok } : { page, check, ok, cause };
+    checks.push(r);
+    opts.onResult?.(r);
+  };
+  const session = await openSiteSession(opts);
+  try {
+    const pages = build.pages.filter((p) => !opts.pages || opts.pages.includes(p.slug));
+    for (const p of pages) {
+      const path = pathOf(p.slug);
+      const at = (check: string, ok: boolean, cause?: string) => record(path, check, ok, cause);
+
+      // Light mode: the page loads and runs.
+      const light = await session.open(p.slug);
+      const background = await bodyBackground(light.page);
+      await loadChecks(light, p, at);
+      await headChecks(light, p, at);
+      await renderChecks(light, at);
+      await statisticsCheck(light, at);
+      await inputChecks(light, p, at);
+      await reactChecks(light, at);
+      const violations = await light.violations();
+      at("the CSP holds", violations.length === 0, list(violations));
+      await light.close();
+
+      // Dark mode: the page still runs, and the colours change.
+      const dark = await session.open(p.slug, { colorScheme: "dark" });
+      const failed = await failedCells(dark.page);
+      at(
+        "runs in dark mode",
+        dark.errors.length === 0 && failed.length === 0,
+        list([...dark.errors, ...failed]),
+      );
+      const darkBackground = await bodyBackground(dark.page);
+      at(
+        "dark mode changes the page colours",
+        darkBackground !== background,
+        `background stays ${background}`,
+      );
+      await dark.close();
+
+      // Phone width: no horizontal page scroll.
+      const width = opts.phoneWidth ?? 390;
+      const phone = await session.open(p.slug, { viewport: { width, height: 844 } });
+      const overflow = await phone.page.evaluate(
+        () => document.documentElement.scrollWidth - window.innerWidth,
+      );
+      at(`no horizontal scroll at ${width} px`, overflow <= 0, `overflows by ${overflow} px`);
+      await phone.close();
+    }
+    siteFileChecks(opts.dir, build.pages, (check, ok, cause) => record("/", check, ok, cause));
+  } finally {
+    await session.close();
+  }
+  return {
+    checks,
+    problems: checks
+      .filter((c) => !c.ok)
+      .map((c) => ({ page: c.page, message: `${c.check}: ${c.cause ?? "failed"}` })),
+  };
+}
+
+type At = (check: string, ok: boolean, cause?: string) => void;
+
+const failedCells = (page: Page) =>
+  page.locator("main .observablehq--error, main .cell-error").allTextContents();
+
+const bodyBackground = (page: Page) =>
+  page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+
+async function loadChecks(o: OpenedPage, p: BuiltPage, at: At) {
+  at("loads", o.status === 200, `HTTP ${o.status}`);
+  const failed = await failedCells(o.page);
+  at("no failed cells", failed.length === 0, list(failed));
+  at("no page or console errors", o.errors.length === 0, list(o.errors));
+  at("nothing fetched off-origin", o.offOrigin.length === 0, o.offOrigin.join(", "));
+  const roots = await o.page.locator("main .cell").count();
+  at(
+    "one root per live cell",
+    roots === p.cells.length,
+    `${p.cells.length} live cells in build.json, ${roots} roots on the page`,
+  );
+}
+
+async function headChecks(o: OpenedPage, p: BuiltPage, at: At) {
+  const title = await o.page.title();
+  // The home page's title is the site's; every other page's starts with its own.
+  const ok = title.trim() !== "" && (p.slug === "" || title.startsWith(p.title));
+  at("title", ok, `"${title}" for a page titled "${p.title}"`);
+  const canonical = await o.page
+    .locator('link[rel="canonical"]')
+    .evaluateAll((links) => links.map((l) => l.getAttribute("href") ?? ""));
+  const [only] = canonical;
+  const canonicalOk =
+    canonical.length === 0 ||
+    (canonical.length === 1 &&
+      only !== undefined &&
+      URL.canParse(only) &&
+      new URL(only).pathname === o.path);
+  at("canonical link names the page", canonicalOk, canonical.join(", ") || "none");
+}
+
+async function renderChecks(o: OpenedPage, at: At) {
+  const charts = await o.page.locator("main .cell svg").evaluateAll((svgs) =>
+    svgs
+      .filter((s) => !s.parentElement?.closest("svg"))
+      .map((s) => {
+        const r = s.getBoundingClientRect();
+        return { w: r.width, h: r.height };
+      }),
+  );
+  const empty = charts.filter((c) => c.w === 0 || c.h === 0).length;
+  at("charts render", empty === 0, `${empty} of ${charts.length} charts have no size`);
+  const tables = await o.page
+    .locator("main .cell table")
+    .evaluateAll((ts) => ts.map((t) => t.querySelectorAll("tbody tr").length));
+  const bare = tables.filter((rows) => rows === 0).length;
+  at("tables render rows", bare === 0, `${bare} of ${tables.length} tables have no rows`);
+}
+
+/** A statistics script on the page is requested (the host is stubbed, nothing leaves). */
+async function statisticsCheck(o: OpenedPage, at: At) {
+  const scripts = await o.page
+    .locator("script[src]")
+    .evaluateAll((s) => s.map((e) => (e as HTMLScriptElement).src));
+  const stats = scripts.filter((src) => o.isStatistics(src));
+  if (!stats.length) return;
+  const missing = stats.filter((src) => !o.statistics.includes(src));
+  at("statistics script loads", missing.length === 0, `not requested: ${missing.join(", ")}`);
+}
+
+/** Inputs whose cell feeds another cell: changing each one changes a dependent cell's output. */
+async function inputChecks(o: OpenedPage, p: BuiltPage, at: At) {
+  const used = new Set(p.cells.flatMap((c) => c.inputs));
+  const feeding = p.cells.filter((c) => c.outputs.some((name) => used.has(name)));
+  for (const cell of feeding) {
+    const root = o.page.locator(`#cell-${cell.id}`);
+    const input = root.locator("input, select, textarea").first();
+    if (!(await input.count())) continue;
+    const dependents = p.cells.filter(
+      (c) => c.id !== cell.id && c.inputs.some((name) => cell.outputs.includes(name)),
+    );
+    const snapshot = () =>
+      Promise.all(dependents.map((c) => o.page.locator(`#cell-${c.id}`).innerText()));
+    const before = await snapshot();
+    const errorsBefore = o.errors.length;
+    const how = await changeInput(input);
+    await o.page.waitForTimeout(400);
+    const after = await snapshot();
+    const changed = after.some((t, i) => t !== before[i]);
+    at(
+      `input in cell ${cell.id} drives its dependent cells`,
+      changed && o.errors.length === errorsBefore,
+      changed
+        ? list(o.errors.slice(errorsBefore))
+        : `${how}: cells ${dependents.map((c) => c.id).join(", ")} did not change`,
+    );
+  }
+}
+
+async function changeInput(input: import("playwright").Locator): Promise<string> {
+  const info = await input.evaluate((el) => {
+    const e = el as HTMLInputElement;
+    return {
+      tag: e.tagName.toLowerCase(),
+      type: e.type,
+      value: e.value,
+      min: e.min,
+      max: e.max,
+      step: e.step,
+      checked: e.checked,
+      name: e.name,
+    };
+  });
+  if (info.tag === "select") {
+    const values = await input
+      .locator("option")
+      .evaluateAll((os) => os.map((op) => (op as HTMLOptionElement).value));
+    const next = values.find((v) => v !== info.value) ?? info.value;
+    await input.selectOption(next);
+    return `selected "${next}"`;
+  }
+  if (info.type === "radio") {
+    const form = input.locator("xpath=ancestor::form[1]");
+    const radios = (await form.count()) ? form.locator("input[type=radio]") : input;
+    const n = await radios.count();
+    for (let i = 0; i < n; i++) {
+      const r = radios.nth(i);
+      if (!(await r.isChecked())) {
+        await r.check();
+        return `checked radio "${await r.getAttribute("value")}"`;
+      }
+    }
+    return "no other radio to check";
+  }
+  if (info.type === "checkbox") {
+    await input.click();
+    return "toggled the checkbox";
+  }
+  if (info.type === "range" || info.type === "number") {
+    const max = info.max === "" ? Number(info.value) + 1 : Number(info.max);
+    const min = info.min === "" ? Number(info.value) - 1 : Number(info.min);
+    const next = String(Number(info.value) === max ? min : max);
+    await input.fill(next);
+    await input.dispatchEvent("input");
+    return `set ${info.type} to ${next}`;
+  }
+  const next = `${info.value}x`;
+  await input.fill(next);
+  await input.dispatchEvent("input");
+  return `typed "${next}"`;
+}
+
+/** React cells (`jsx`, `tsx`) keep and update their own state: a click changes what they show. */
+async function reactChecks(o: OpenedPage, at: At) {
+  const roots = o.page.locator('main .cell[data-mode="jsx"], main .cell[data-mode="tsx"]');
+  const n = await roots.count();
+  for (let i = 0; i < n; i++) {
+    const root = roots.nth(i);
+    const button = root.getByRole("button").first();
+    if (!(await button.count())) continue;
+    const id = await root.getAttribute("id");
+    const before = await root.innerText();
+    const errorsBefore = o.errors.length;
+    await button.click();
+    await o.page.waitForTimeout(200);
+    const after = await root.innerText();
+    at(
+      `React state updates on click in ${id}`,
+      after !== before && o.errors.length === errorsBefore,
+      after === before
+        ? "the cell shows the same after a click"
+        : list(o.errors.slice(errorsBefore)),
+    );
+  }
+}
+
+/** The generated files the site carries, when it carries them. */
+function siteFileChecks(dir: string, pages: BuiltPage[], at: At) {
+  const read = (name: string) => {
+    const path = join(dir, name);
+    return existsSync(path) ? readFileSync(path, "utf8") : undefined;
+  };
+  const sitemap = read("sitemap.xml");
+  if (sitemap !== undefined) {
+    const locs = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => {
+      const loc = (m[1] ?? "").trim();
+      return URL.canParse(loc) ? new URL(loc).pathname : loc;
+    });
+    const missing = pages.map((p) => pathOf(p.slug)).filter((path) => !locs.includes(path));
+    at("sitemap.xml lists every page", missing.length === 0, `missing ${missing.join(", ")}`);
+  }
+  const robots = read("robots.txt");
+  if (robots !== undefined && sitemap !== undefined) {
+    at("robots.txt points at the sitemap", /^Sitemap:\s*\S+/m.test(robots), "no Sitemap: line");
+  }
+  const redirects = read("_redirects");
+  if (redirects !== undefined) {
+    const bad = redirects
+      .split(/\r?\n/)
+      .filter((l) => l.trim() && !l.trim().startsWith("#"))
+      .filter((l) => l.trim().split(/\s+/).length < 2);
+    at("_redirects lines name a source and a target", bad.length === 0, list(bad));
+  }
+}
