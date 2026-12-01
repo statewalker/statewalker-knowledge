@@ -15,11 +15,13 @@ export interface InitResult {
   refusal?: string;
 }
 
+// Front matter values are written as JSON strings, which YAML reads as they are: a title such as
+// `Cellb: durable objects` or `[draft] lib` would otherwise be misread.
 const page = (title: string, description: string, tags: string[], body: string) =>
   [
     "---",
-    `title: ${title}`,
-    `description: ${description}`,
+    `title: ${JSON.stringify(title)}`,
+    `description: ${JSON.stringify(description)}`,
     ...(tags.length ? [`tags: [${tags.join(", ")}]`] : []),
     "---",
     "",
