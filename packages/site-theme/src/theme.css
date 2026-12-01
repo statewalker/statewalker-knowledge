@@ -1,0 +1,149 @@
+/* The default site theme: shadcn-style tokens, light and dark. A site's override redefines them. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
+  --muted: oklch(0.97 0 0);
+  --muted-foreground: oklch(0.5 0 0);
+  --border: oklch(0.92 0 0);
+  --primary: oklch(0.45 0.2 264);
+  --primary-foreground: oklch(0.985 0 0);
+  --radius: 0.5rem;
+}
+.dark {
+  --background: oklch(0.16 0 0);
+  --foreground: oklch(0.96 0 0);
+  --muted: oklch(0.24 0 0);
+  --muted-foreground: oklch(0.7 0 0);
+  --border: oklch(0.3 0 0);
+  --primary: oklch(0.72 0.15 264);
+  --primary-foreground: oklch(0.16 0 0);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --radius-lg: var(--radius);
+}
+
+.notebook .prose-block h1 {
+  font-size: 2rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  margin: 0 0 1rem;
+}
+.notebook .prose-block h2 {
+  font-size: 1.35rem;
+  font-weight: 600;
+  margin: 2rem 0 0.75rem;
+}
+.notebook .prose-block h3 {
+  font-size: 1.1rem;
+  font-weight: 600;
+  margin: 1.5rem 0 0.5rem;
+}
+.notebook .prose-block p,
+.notebook .prose-block ul,
+.notebook .prose-block ol {
+  margin: 0.75rem 0;
+  line-height: 1.7;
+}
+.notebook .prose-block ul {
+  list-style: disc;
+  padding-left: 1.5rem;
+}
+.notebook .prose-block ol {
+  list-style: decimal;
+  padding-left: 1.5rem;
+}
+.notebook .prose-block a {
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.notebook .prose-block code {
+  font-size: 0.875em;
+  background: var(--muted);
+  padding: 0.1em 0.35em;
+  border-radius: 0.25rem;
+}
+.notebook .prose-block table {
+  border-collapse: collapse;
+  margin: 1rem 0;
+}
+.notebook .prose-block th,
+.notebook .prose-block td {
+  border: 1px solid var(--border);
+  padding: 0.35rem 0.6rem;
+}
+.notebook .cell {
+  margin: 1rem 0;
+}
+.notebook .cell:empty {
+  margin: 0;
+}
+.notebook .cell-error,
+.notebook .observablehq--error {
+  color: #b91c1c;
+  font-family: ui-monospace, monospace;
+  font-size: 0.85rem;
+}
+.notebook figure.snippet {
+  margin: 1rem 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.notebook figure.snippet figcaption {
+  font-size: 0.75rem;
+  padding: 0.3rem 0.75rem;
+  background: var(--muted);
+  color: var(--muted-foreground);
+  font-family: ui-monospace, monospace;
+}
+.notebook figure.snippet pre {
+  padding: 0.75rem;
+  overflow-x: auto;
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+.notebook form,
+.notebook .observablehq--inspect {
+  font-size: 0.9rem;
+}
+.notebook figure.snippet pre code,
+.notebook .prose-block pre code {
+  background: none;
+  padding: 0;
+  font-size: inherit;
+}
+.notebook .prose-block pre {
+  background: var(--muted);
+  padding: 0.75rem;
+  border-radius: var(--radius);
+  overflow-x: auto;
+  font-size: 0.85rem;
+}
+.notebook form input[type="text"],
+.notebook form input[type="number"],
+.notebook form select,
+.notebook form textarea {
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) - 2px);
+  padding: 0.25rem 0.5rem;
+  background: var(--background);
+  color: var(--foreground);
+}
+.notebook form input[type="range"] {
+  accent-color: var(--primary);
+}
+.notebook form input[type="radio"],
+.notebook form input[type="checkbox"] {
+  accent-color: var(--primary);
+}

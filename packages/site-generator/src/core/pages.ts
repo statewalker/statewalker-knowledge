@@ -1,0 +1,133 @@
+// Page models from notebook pages read through a FilesApi: front matter (`yaml`), prose
+// (markdown-it), and live cells (notebook-build's `parseMarkdown` + `transpileNotebook`) turned
+// into one module of notebook-kit `define()` calls per page.
+import { type CellDefinition, parseMarkdown, transpileNotebook } from "@statewalker/notebook-build";
+import type { FilesApi } from "@statewalker/webrun-files";
+import MarkdownIt from "markdown-it";
+import { parse as parseYaml } from "yaml";
+import type { NavEntry, SiteConfig } from "../config.ts";
+import { listFiles, readText } from "./fs.ts";
+
+const md = new MarkdownIt({ html: true, linkify: true });
+
+export interface PageModel {
+  slug: string;
+  title: string;
+  description?: string;
+  source: string;
+  html: string;
+  cellsModule: string;
+  cells: { id: number; mode: string; inputs: string[]; outputs: string[]; error?: string }[];
+}
+
+export interface Problem {
+  page: string;
+  message: string;
+}
+
+const escapeHtml = (s: string) =>
+  s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+function frontMatter(text: string): { data: Record<string, unknown>; content: string } {
+  const m = text.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?/);
+  if (!m) return { data: {}, content: text };
+  return {
+    data: (parseYaml(m[1] ?? "") as Record<string, unknown>) ?? {},
+    content: text.slice(m[0].length),
+  };
+}
+
+function defineCall(cell: CellDefinition): string {
+  const state = `{root: document.getElementById("cell-${cell.id}"), variables: [], expanded: []}`;
+  const output = cell.output === undefined ? "" : `"output":${JSON.stringify(cell.output)},`;
+  return (
+    `define(${state}, {"id":${cell.id},"body":${cell.body},` +
+    `"inputs":${JSON.stringify(cell.inputs)},"outputs":${JSON.stringify(cell.outputs)},` +
+    `${output}"autodisplay":${JSON.stringify(cell.autodisplay)}});`
+  );
+}
+
+export function buildPage(
+  text: string,
+  slug: string,
+  source: string,
+  problems: Problem[],
+): PageModel {
+  const fm = frontMatter(text);
+  const nb = parseMarkdown(fm.content);
+  const defs = transpileNotebook(nb, new Map());
+  const prose = new Map(nb.cells.map((c) => [c.id, c.value]));
+  const parts: string[] = [];
+  const defines: string[] = [];
+  for (const cell of defs) {
+    if (cell.mode === "md" || (!cell.body && !cell.error)) {
+      parts.push(`<div class="prose-block">${md.render(prose.get(cell.id) ?? "")}</div>`);
+    } else if (cell.error) {
+      problems.push({ page: source, message: `cell ${cell.id} (${cell.mode}): ${cell.error}` });
+      parts.push(
+        `<div id="cell-${cell.id}" class="cell cell-error">${escapeHtml(cell.error)}</div>`,
+      );
+    } else {
+      parts.push(`<div id="cell-${cell.id}" class="cell" data-mode="${cell.mode}"></div>`);
+      defines.push(defineCall(cell));
+    }
+  }
+  return {
+    slug,
+    title: (fm.data.title as string | undefined) ?? nb.title ?? slug,
+    description: fm.data.description as string | undefined,
+    source,
+    html: parts.join("\n"),
+    cellsModule: defines.length
+      ? [`import { define } from "@observablehq/notebook-kit/runtime";`, ...defines].join("\n")
+      : "",
+    cells: defs
+      .filter((c) => c.mode !== "md" && (c.body || c.error))
+      .map((c) => ({
+        id: c.id,
+        mode: c.mode,
+        inputs: c.inputs,
+        outputs: c.outputs,
+        error: c.error,
+      })),
+  };
+}
+
+/** Every `site/pages/**\/*.md`, in folder order; `index.md` is its folder's page. */
+export async function collectPages(project: FilesApi, problems: Problem[]): Promise<PageModel[]> {
+  const pages: PageModel[] = [];
+  for (const rel of await listFiles(project, "/site/pages")) {
+    if (!rel.endsWith(".md")) continue;
+    const name = rel.replace(/\.md$/, "");
+    const slug = name === "index" ? "" : name.replace(/\/index$/, "");
+    const source = `site/pages/${rel}`;
+    pages.push(buildPage(await readText(project, `/${source}`), slug, source, problems));
+  }
+  return pages;
+}
+
+export interface NavItem {
+  title: string;
+  href?: string;
+  children?: NavItem[];
+}
+
+/** The config's table of contents, then every page it doesn't list, in folder order. */
+export function buildNav(pages: PageModel[], config: SiteConfig, problems: Problem[]): NavItem[] {
+  const bySlug = new Map(pages.map((p) => [p.slug, p]));
+  const listed = new Set<string>();
+  const href = (slug: string) => `/${slug}${slug ? "/" : ""}`;
+  const toItem = (e: NavEntry): NavItem => {
+    if (e.page !== undefined) {
+      const p = bySlug.get(e.page);
+      if (!p)
+        problems.push({ page: "site.config.ts", message: `nav entry names no page: ${e.page}` });
+      listed.add(e.page);
+      return { title: e.title ?? p?.title ?? e.page, href: href(e.page) };
+    }
+    return { title: e.title ?? "", children: (e.children ?? []).map(toItem) };
+  };
+  const nav = (config.nav ?? []).map(toItem);
+  for (const p of pages) if (!listed.has(p.slug)) nav.push({ title: p.title, href: href(p.slug) });
+  return nav;
+}
