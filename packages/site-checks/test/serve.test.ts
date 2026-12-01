@@ -4,7 +4,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { serveSite } from "../src/runtime/serve.ts";
+import { headersFor, parseHeaders, serveSite } from "../src/runtime/serve.ts";
 
 function site(files: Record<string, string>): string {
   const dir = mkdtempSync(join(tmpdir(), "site-checks-serve-"));
@@ -37,5 +37,48 @@ describe("serveSite()", () => {
     } finally {
       await served.close();
     }
+  });
+});
+
+describe("headersFor(): `_headers` applied as the httpeers host applies it", () => {
+  const apply = (text: string, path: string, base: Record<string, string> = {}) =>
+    headersFor(parseHeaders(text), path, base);
+
+  it("enforces every matching rule's CSP, joined in file order", () => {
+    const text = [
+      "/*",
+      "  Content-Security-Policy: default-src 'self'",
+      "/guide/*",
+      "  content-security-policy: frame-ancestors 'none'",
+    ].join("\n");
+    expect(apply(text, "/guide/x/")).toEqual({
+      "Content-Security-Policy": "default-src 'self', frame-ancestors 'none'",
+    });
+  });
+
+  it("removes a header named with `! Name`, the server's own and earlier rules' alike", () => {
+    const text = [
+      "/*",
+      "  X-Frame-Options: DENY",
+      "/open/*",
+      "  ! x-frame-options",
+      "  ! Content-Type",
+    ].join("\n");
+    expect(apply(text, "/open/a.html", { "Content-Type": "text/html" })).toEqual({});
+    expect(apply(text, "/a.html", { "Content-Type": "text/html" })).toEqual({
+      "Content-Type": "text/html",
+      "X-Frame-Options": "DENY",
+    });
+  });
+
+  it("fills `:name` placeholders and the `*` splat into values", () => {
+    const text = [
+      "/blog/:slug/",
+      "  X-Slug: :slug",
+      "/docs/*",
+      "  Link: </assets/:splat>; rel=preload",
+    ].join("\n");
+    expect(apply(text, "/blog/hello/")).toEqual({ "X-Slug": "hello" });
+    expect(apply(text, "/docs/a/b.css")).toEqual({ Link: "</assets/a/b.css>; rel=preload" });
   });
 });

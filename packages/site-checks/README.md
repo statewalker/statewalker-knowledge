@@ -33,7 +33,9 @@ folder). They read files only and run in a few hundred milliseconds:
   mapped to descriptions). A site that declares none may use none.
 
 **Runtime checks** (`site-checks runtime <dir>`, where `<dir>` holds the built site and its
-`build.json`). A static server applies the site's `_headers`, and Chromium opens each page:
+`build.json`). A static server applies the site's `_headers` as the httpeers host does (every
+matching rule in file order, a header set twice joined with `, `, `! Name` removals, `:name` and
+`:splat` filled in), and Chromium opens each page:
 
 - it loads with no failed cell, no page or console error and nothing fetched off-origin (the
   statistics hosts are stubbed: nothing leaves the machine), with one root per live cell;
