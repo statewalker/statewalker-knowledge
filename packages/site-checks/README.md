@@ -32,6 +32,11 @@ folder). They read files only and run in a few hundred milliseconds:
 - **tags**: each page's `tags` are declared in the config's `tags` (a list of names, or names
   mapped to descriptions). A site that declares none may use none.
 
+**Rules** (`StaticRule`): a site's preset adds rules to the static checks. Its config names it,
+`preset: "@statewalker/site-preset"`; the checks import the preset from the project's dependencies
+(or take it from the `presets` a host passes) and run its rules over the pages and the config,
+reading through the project's FilesApi, sources mounted under `sources/<name>/` included.
+
 **Runtime checks** (`site-checks runtime <dir>`, where `<dir>` holds the built site and its
 `build.json`). A static server applies the site's `_headers`, and Chromium opens each page:
 

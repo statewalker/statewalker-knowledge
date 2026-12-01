@@ -131,6 +131,10 @@ catalogs:
     playwright:
       specifier: 1.63.0
       version: 1.63.0
+  typecheck:
+    typescript:
+      specifier: 6.0.3
+      version: 6.0.3
   typedoc:
     typedoc:
       specifier: 0.28.20
@@ -323,6 +327,22 @@ importers:
         specifier: 'catalog:'
         version: 5.0.3(@types/node@26.6.4)(jsdom@30.1.2)(vite@8.3.2(@types/node@26.6.4)(esbuild@0.28.2)(yaml@2.9.1))
 
+  packages/notebook-typecheck:
+    dependencies:
+      '@types/react':
+        specifier: 'catalog:'
+        version: 19.3.3
+      typescript:
+        specifier: catalog:typecheck
+        version: 6.0.3
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.4
+      vitest:
+        specifier: 'catalog:'
+        version: 5.0.3(@types/node@26.6.4)(jsdom@30.1.2)(vite@8.3.2(@types/node@26.6.4)(esbuild@0.28.2)(yaml@2.9.1))
+
   packages/site-api-reference:
     dependencies:
       markdown-it:
@@ -387,12 +407,18 @@ importers:
       '@statewalker/notebook-build':
         specifier: workspace:^
         version: link:../notebook-build
+      '@statewalker/notebook-typecheck':
+        specifier: workspace:^
+        version: link:../notebook-typecheck
       '@statewalker/site-api-reference':
         specifier: workspace:^
         version: link:../site-api-reference
       '@statewalker/site-checks':
         specifier: workspace:^
         version: link:../site-checks
+      '@statewalker/site-preset':
+        specifier: workspace:^
+        version: link:../site-preset
       '@statewalker/site-theme':
         specifier: workspace:^
         version: link:../site-theme
@@ -439,6 +465,28 @@ importers:
       playwright:
         specifier: 'catalog:'
         version: 1.63.0
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vitest:
+        specifier: 'catalog:'
+        version: 5.0.3(@types/node@26.6.4)(jsdom@30.1.2)(vite@8.3.2(@types/node@26.6.4)(esbuild@0.28.2)(yaml@2.9.1))
+
+  packages/site-preset:
+    dependencies:
+      '@statewalker/site-checks':
+        specifier: workspace:^
+        version: link:../site-checks
+    devDependencies:
+      '@statewalker/webrun-files':
+        specifier: 'catalog:'
+        version: 0.12.0
+      '@statewalker/webrun-files-mem':
+        specifier: 'catalog:'
+        version: 0.12.0
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.4
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
