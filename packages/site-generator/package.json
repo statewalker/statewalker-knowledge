@@ -17,13 +17,14 @@
     "src"
   ],
   "scripts": {
-    "test": "pnpm --filter @statewalker/notebook-build run build && vitest run",
-    "test:browser": "pnpm --filter @statewalker/notebook-build run build && vitest run --config vitest.browser.config.ts",
+    "test": "pnpm --filter @statewalker/notebook-build --filter @statewalker/site-checks run build && vitest run",
+    "test:browser": "pnpm --filter @statewalker/notebook-build --filter @statewalker/site-checks run build && vitest run --config vitest.browser.config.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@statewalker/notebook-build": "workspace:^",
     "@statewalker/site-api-reference": "workspace:^",
+    "@statewalker/site-checks": "workspace:^",
     "@statewalker/site-theme": "workspace:^",
     "@statewalker/webrun-bundler": "catalog:",
     "@statewalker/webrun-files": "catalog:",

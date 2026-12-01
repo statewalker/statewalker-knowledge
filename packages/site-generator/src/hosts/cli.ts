@@ -6,7 +6,8 @@
  *   site-generator build [project-dir] [--out dist] [--cache dir] [--preview]
  *
  * `--preview` marks the build `noindex` (meta, `X-Robots-Tag`, `Disallow: /`) and drops statistics.
- * `project-dir` (default: the current directory) holds `site/`. Exits 1 when the build reports
+ * `project-dir` (default: the current directory) holds `site/`. The static checks of
+ * `@statewalker/site-checks` run first. Exits 1 when the checks or the build report
  * problems, 2 on a usage error.
  */
 import { mkdirSync, rmSync } from "node:fs";
@@ -15,6 +16,7 @@ import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { runTypedoc } from "@statewalker/site-api-reference/typedoc";
+import { checkSource } from "@statewalker/site-checks";
 import { NodeFilesApi } from "@statewalker/webrun-files-node";
 import * as esbuild from "esbuild-wasm";
 import { generate } from "../core/generate.ts";
@@ -60,6 +62,7 @@ const { pages, problems } = await generate({
   ),
   esbuild,
   preview: values.preview as boolean,
+  check: checkSource,
   typedoc: (dir) => runTypedoc(resolve(projectArg, dir)),
 });
 for (const p of problems) console.error(`✗ ${p.page}: ${p.message}`);

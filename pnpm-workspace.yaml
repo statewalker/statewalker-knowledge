@@ -42,6 +42,10 @@ catalog:
   react-dom: ^19.3.1
 
 catalogs:
+  # Exact versions for what a published package's users run through it: site-checks drives the
+  # Chromium build its Playwright names, so `pnpm dlx` must resolve the Playwright CI installed.
+  pinned:
+    playwright: 1.63.0
   peers:
     react: "^19"
     react-dom: "^19"
