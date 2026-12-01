@@ -1,6 +1,6 @@
 // Test-only: a smart-HTTP git server for the sources tests. Native `git http-backend` serves the
 // bare repositories under a folder behind a loopback HTTP server; every request is logged (method,
-// path, body as latin1) so a test can see what a fetch asked for, and repositories named in
+// path, body as latin1, Authorization) so a test can see what a fetch asked for, and repositories named in
 // `tokens` answer 401 unless the request carries that token (HTTP Basic password).
 import { execFileSync, spawn } from "node:child_process";
 import { createServer } from "node:http";
@@ -39,6 +39,8 @@ export interface LoggedRequest {
   method: string;
   path: string;
   body: string;
+  /** The request's Authorization header, if any. */
+  authorization?: string;
 }
 
 export interface GitServer {
@@ -62,6 +64,7 @@ export async function serveGit(
       method: req.method ?? "GET",
       path: url.pathname,
       body: plain.toString("latin1"),
+      authorization: req.headers.authorization,
     });
     const repo = url.pathname.split("/")[1] ?? "";
     const token = opts.tokens?.[repo];

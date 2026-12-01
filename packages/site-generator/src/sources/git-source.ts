@@ -1,7 +1,9 @@
 // A repository as a site source: a webrun-vcs bare clone kept in a FilesApi (one folder per
 // repository, fetched incrementally on later runs) and the files of one commit read as a
-// read-only FilesApi (`commitFilesApi`). Isomorphic: webrun-vcs speaks smart HTTP over `fetch`
-// (a browser needs a CORS-enabled git host or proxy).
+// read-only FilesApi (`commitFilesApi`). Fetching (`fetchGitSource`, the only step that sees a
+// token) and reading (`readGitSource`, no network) are separate, so a host can fetch in a
+// process that never runs site code and build in one that never holds a token. Isomorphic:
+// webrun-vcs speaks smart HTTP over `fetch` (a browser needs a CORS-enabled git host or proxy).
 import { createGitFilesBackend } from "@statewalker/vcs-store-files";
 import {
   createRepositoryFacade,
@@ -41,6 +43,27 @@ export interface GitSource {
   objectsFetched: number;
 }
 
+export interface FetchedGitSource {
+  /** The commit the remote ref is at. */
+  commit: string;
+  /** The remote ref fetched (`refs/heads/main`). */
+  ref: string;
+  /** Objects received by this fetch (0 when the clone was up to date). */
+  objectsFetched: number;
+}
+
+/** A bare clone that does not hold the ref (or its commit) asked for: it was never fetched. */
+export class GitCloneMissingError extends Error {
+  readonly url: string;
+  readonly ref: string;
+  constructor(url: string, ref: string, reason: string) {
+    super(`${url}: ${reason}`);
+    this.name = "GitCloneMissingError";
+    this.url = url;
+    this.ref = ref;
+  }
+}
+
 /** Where a remote ref is kept in the bare clone. */
 const LOCAL = "refs/site-generator/";
 
@@ -51,7 +74,8 @@ function candidates(ref: string | undefined): string[] {
   return [`refs/heads/${ref}`, `refs/tags/${ref}`];
 }
 
-export async function openGitSource(o: GitSourceOptions): Promise<GitSource> {
+/** Creates or updates the bare clone in `store` with `ref`'s commit (depth 1). */
+export async function fetchGitSource(o: GitSourceOptions): Promise<FetchedGitSource> {
   const exists = await o.store.exists("/HEAD");
   const { history } = await createGitFilesBackend({ files: o.store, gitDir: ".", create: !exists });
   const repository = createRepositoryFacade({ history });
@@ -79,11 +103,48 @@ export async function openGitSource(o: GitSourceOptions): Promise<GitSource> {
       | { objectId?: string }
       | undefined;
     if (!local?.objectId) continue;
-    const tree = await commitFilesApi(history, local.objectId);
+    return { commit: local.objectId, ref: name, objectsFetched };
+  }
+  throw new Error(`${o.url}: ref ${o.ref ?? "HEAD"} not found`);
+}
+
+/**
+ * Reads `ref`'s commit from the bare clone in `store`, with no network: throws
+ * `GitCloneMissingError` when `fetchGitSource` has not fetched it there.
+ */
+export async function readGitSource(
+  o: Pick<GitSourceOptions, "url" | "ref" | "store">,
+): Promise<Omit<GitSource, "objectsFetched">> {
+  const asked = o.ref ?? "HEAD";
+  if (!(await o.store.exists("/HEAD")))
+    throw new GitCloneMissingError(o.url, asked, "no clone of this repository");
+  const { history } = await createGitFilesBackend({ files: o.store, gitDir: "." });
+  for (const name of candidates(o.ref)) {
+    const local = (await history.refs.resolve(`${LOCAL}${name}`)) as
+      | { objectId?: string }
+      | undefined;
+    if (!local?.objectId) continue;
+    let tree: Awaited<ReturnType<typeof commitFilesApi>>;
+    try {
+      tree = await commitFilesApi(history, local.objectId);
+    } catch {
+      throw new GitCloneMissingError(
+        o.url,
+        asked,
+        `the clone lacks commit ${local.objectId} of ref ${asked}`,
+      );
+    }
     // vcs-utils declares FileInfo as one shape where webrun-files has one per kind: the same
     // objects at run time.
     const files = tree as unknown as FilesApi;
-    return { files, commit: tree.commitId ?? local.objectId, ref: name, objectsFetched };
+    return { files, commit: tree.commitId ?? local.objectId, ref: name };
   }
-  throw new Error(`${o.url}: ref ${o.ref ?? "HEAD"} not found`);
+  throw new GitCloneMissingError(o.url, asked, `the clone has no ref ${asked}`);
+}
+
+/** Fetches `ref` into the bare clone, then reads its commit: `fetchGitSource` + `readGitSource`. */
+export async function openGitSource(o: GitSourceOptions): Promise<GitSource> {
+  const fetched = await fetchGitSource(o);
+  const read = await readGitSource({ url: o.url, ref: fetched.ref, store: o.store });
+  return { ...read, objectsFetched: fetched.objectsFetched };
 }

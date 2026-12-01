@@ -5,7 +5,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { MemFilesApi } from "@statewalker/webrun-files-mem";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { openGitSource } from "../src/sources/git-source.ts";
+import {
+  fetchGitSource,
+  GitCloneMissingError,
+  openGitSource,
+  readGitSource,
+} from "../src/sources/git-source.ts";
 import { type GitServer, git, serveGit } from "./git-server.ts";
 import { readText } from "./read.ts";
 
@@ -85,6 +90,24 @@ describe("openGitSource", () => {
     const s = await openGitSource({ url, store: new MemFilesApi(), token: "s3cret" });
     expect(s.commit).toBe(head);
     expect(await readText(s.files, "/secret.md")).toBe("hidden\n");
+  });
+});
+
+describe("fetchGitSource and readGitSource", () => {
+  it("reads what was fetched without the network, and refuses what was not", async () => {
+    const work = repo("split");
+    const head = commit(work, { "a.txt": "one\n" });
+    const url = `${server.baseUrl}/split.git`;
+    const store = new MemFilesApi();
+    await expect(readGitSource({ url, store })).rejects.toThrow(GitCloneMissingError);
+
+    expect((await fetchGitSource({ url, store })).commit).toBe(head);
+    const before = server.requests.length;
+    const read = await readGitSource({ url, store });
+    expect(read.commit).toBe(head);
+    expect(await readText(read.files, "/a.txt")).toBe("one\n");
+    expect(server.requests.length).toBe(before);
+    await expect(readGitSource({ url, ref: "docs", store })).rejects.toThrow(/no ref docs/);
   });
 });
 

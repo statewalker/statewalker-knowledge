@@ -4,6 +4,7 @@
  * package to the core, which itself imports nothing from Node.
  *
  *   site-generator build [project-dir] [--out dist] [--cache dir] [--preview] [--source name=dir]...
+ *   site-generator fetch <sites.json> [--site name] [--repos dir]
  *   site-generator build-all <sites.json> [--out dist] [--cache dir] [--repos dir] [--preview]
  *   site-generator build <sites.json> --site <name> [--out dist] [--cache dir] [--repos dir] [--preview]
  *   site-generator check [project-dir] [--source name=dir]...
@@ -20,15 +21,20 @@
  * to the project folder's name.
  * `build-all` builds every site of a registry (`sites.json`, a path or an https URL; see
  * `src/sources/registry.ts`) into `<out>/<name>/`, and `build <sites.json> --site <name>` one of
- * them. A git site is read from a webrun-vcs bare clone kept under `--repos` (default
- * `~/.cache/statewalker-site-generator/repos`) and fetched incrementally; a local path (relative
- * to the registry's folder) is read as it is. A site's `sources` are mounted read-only under
- * `sources/<name>/`. A private remote's token is read from the variable its `tokenEnv` names,
- * which is removed from the environment before anything is built: only the git fetcher sees it.
- * Every selected site and all its sources are opened (every network fetch done, through the
- * `fetch` taken when the CLI starts) before the first site is built: a site's own code (its
- * config, its data loaders) runs in this process and may replace the global `fetch`, so it must
- * not see a later site's requests or token.
+ * them. A local path (relative to the registry's folder) is read as it is. A git site, and a git
+ * source, is read from a webrun-vcs bare clone kept under `--repos` (default
+ * `~/.cache/statewalker-site-generator/repos`), which `fetch` creates and updates (depth 1,
+ * incrementally): `build-all` and `build --site` make no git request and never read a `tokenEnv`
+ * variable; a git entry whose clone lacks its ref is a problem telling to run `fetch` first. A
+ * site's `sources` are mounted read-only under `sources/<name>/`.
+ * `fetch` (optionally `--site name`) is the only command that reads the tokens: the variable a
+ * private remote's `tokenEnv` names, sent to that remote's git requests only. It imports no site
+ * code. Site code (config, data loaders) runs in the build's process as the same user, and on
+ * Linux a process can read the environment of any other process of its user (`/proc/<pid>/
+ * environ`, its parent's too, even after a variable is deleted), so the token must never be in a
+ * process that builds, nor in its parents: run `fetch` in a separate CI job (whose runner runs
+ * no site code) and hand the clones to the build job. A build that finds a `tokenEnv` variable
+ * set in its own environment warns.
  * Exits 1 when the checks or the build report problems, 2 on a usage error.
  */
 import { mkdirSync, rmSync } from "node:fs";
@@ -47,23 +53,22 @@ import { NodeFilesApi } from "@statewalker/webrun-files-node";
 import * as esbuild from "esbuild-wasm";
 import { generate } from "../core/generate.ts";
 import { initSite } from "../core/init.ts";
+import { GitCloneMissingError } from "../sources/git-source.ts";
 import { isGitUrl, type SiteEntry } from "../sources/registry.ts";
-import { openSite } from "../sources/site-source.ts";
+import { fetchSite, openSite } from "../sources/site-source.ts";
 import {
   type LoadedRegistry,
   loadRegistry,
   localRepositories,
   nodeSourceHost,
-  takeTokens,
+  readTokens,
+  tokenVariables,
 } from "./node-sources.ts";
 import { outDirRefusal, siteOutDirRefusal } from "./out-dir.ts";
 
-// Taken before any site's code runs: the git requests go through it, never through a global
-// `fetch` a site's loader may have replaced.
-const startupFetch = globalThis.fetch.bind(globalThis);
-
 const USAGE =
   "usage: site-generator build [project-dir] [--out dir] [--cache dir] [--preview] [--source name=dir]... | " +
+  "site-generator fetch <sites.json> [--site name] [--repos dir] | " +
   "site-generator build-all <sites.json> [--out dir] [--cache dir] [--repos dir] [--preview] | " +
   "site-generator build <sites.json> --site <name> [--out dir] [--cache dir] [--repos dir] [--preview] | " +
   "site-generator check [project-dir] [--source name=dir]... | " +
@@ -84,10 +89,10 @@ const { positionals, values } = parseArgs({
 });
 const [command, projectArg = "."] = positionals;
 if (
-  !["build", "build-all", "check", "init"].includes(command ?? "") ||
+  !["build", "build-all", "fetch", "check", "init"].includes(command ?? "") ||
   positionals.length > 2 ||
-  (command === "build-all" && positionals.length !== 2) ||
-  (values.site !== undefined && command !== "build")
+  ((command === "build-all" || command === "fetch") && positionals.length !== 2) ||
+  (values.site !== undefined && command !== "build" && command !== "fetch")
 ) {
   console.error(USAGE);
   process.exit(2);
@@ -106,6 +111,50 @@ if (command === "init") {
   for (const path of written) console.log(`  ${path}`);
   console.log(`✓ init: ${written.length} files → ${join(project, "site")}`);
   process.exit(0);
+}
+
+/** The registry and the sites selected by `--site` (all without it); exits 2 on an error. */
+async function selectedSites(): Promise<{ loaded: LoadedRegistry; sites: SiteEntry[] }> {
+  let loaded: LoadedRegistry;
+  try {
+    loaded = await loadRegistry(projectArg);
+  } catch (error) {
+    console.error(`site-generator: ${(error as Error).message}`);
+    process.exit(2);
+  }
+  let sites: SiteEntry[] = loaded.registry.sites;
+  if (values.site !== undefined) {
+    sites = sites.filter((s) => s.name === values.site);
+    if (!sites.length) {
+      console.error(`site-generator: ${projectArg} has no site named ${values.site}`);
+      process.exit(2);
+    }
+  }
+  return { loaded, sites };
+}
+const reposDir = resolve(
+  values.repos ?? join(homedir(), ".cache/statewalker-site-generator/repos"),
+);
+
+if (command === "fetch") {
+  // The only command that reads tokens; it runs no site code.
+  const { loaded, sites } = await selectedSites();
+  const host = nodeSourceHost({
+    base: loaded.base,
+    reposDir,
+    tokens: readTokens(sites, process.env),
+    log: (message) => console.log(`  ${message}`),
+  });
+  let ok = true;
+  for (const site of sites) {
+    try {
+      await fetchSite(site, host);
+    } catch (error) {
+      console.error(`✗ ${site.name}: ${(error as Error).message}`);
+      ok = false;
+    }
+  }
+  process.exit(ok ? 0 : 1);
 }
 
 // The project as the checks see it: its folder, with each source mounted under sources/<name>/.
@@ -204,28 +253,20 @@ async function buildSite(o: {
 type SiteConfigAnalytics = Parameters<typeof generate>[0]["analytics"];
 
 if (command === "build-all" || values.site !== undefined) {
-  let loaded: LoadedRegistry;
-  try {
-    loaded = await loadRegistry(projectArg);
-  } catch (error) {
-    console.error(`site-generator: ${(error as Error).message}`);
-    process.exit(2);
-  }
+  const { loaded, sites } = await selectedSites();
   const { registry, base } = loaded;
-  let sites: SiteEntry[] = registry.sites;
-  if (values.site !== undefined) {
-    sites = sites.filter((s) => s.name === values.site);
-    if (!sites.length) {
-      console.error(`site-generator: ${projectArg} has no site named ${values.site}`);
-      process.exit(2);
-    }
+  // A token in this process's environment is readable by the site code it runs, whatever is done
+  // to it here: only `fetch` should get one.
+  for (const name of tokenVariables(sites)) {
+    if (process.env[name] !== undefined)
+      console.error(
+        `site-generator: warning: ${name} is set in this build's environment, where site code can ` +
+          "read it; set it only for `site-generator fetch`, in a separate job",
+      );
   }
   // The output folders are emptied: none may hold a local repository, the registry's folder,
   // the bare clones or the current directory, and an existing one must hold an earlier build.
   const outBase = resolve(values.out as string);
-  const reposDir = resolve(
-    values.repos ?? join(homedir(), ".cache/statewalker-site-generator/repos"),
-  );
   const kept = [...new Set([...localRepositories(loaded), base, reposDir, cacheDir])];
   for (const site of sites) {
     const refusals = [
@@ -239,13 +280,8 @@ if (command === "build-all" || values.site !== undefined) {
       process.exit(2);
     }
   }
-  const host = nodeSourceHost({
-    base,
-    reposDir,
-    tokens: takeTokens(registry, process.env),
-    fetch: (request) => startupFetch(request),
-    log: (message) => console.log(`  ${message}`),
-  });
+  // No tokens, no network: git entries are read from the clones `fetch` made.
+  const host = nodeSourceHost({ base, reposDir });
   let ok = true;
   // Every site is opened before any is built: building runs the site's own code in this process.
   const opened: { site: SiteEntry; files: FilesApi; commit?: string }[] = [];
@@ -254,7 +290,12 @@ if (command === "build-all" || values.site !== undefined) {
       const { files, project } = await openSite(site, host);
       opened.push({ site, files, commit: project.commit });
     } catch (error) {
-      console.error(`✗ ${site.name}: ${(error as Error).message}`);
+      let message = (error as Error).message;
+      if (error instanceof GitCloneMissingError)
+        message +=
+          ` under ${reposDir}: run \`site-generator fetch ${projectArg}\` first (same --repos), ` +
+          "in a CI job or step of its own: its token goes to fetch only, never to a build";
+      console.error(`✗ ${site.name}: ${message}`);
       ok = false;
     }
   }

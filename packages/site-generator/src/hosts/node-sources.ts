@@ -1,14 +1,20 @@
 /**
  * The Node side of reading sites from a registry: the registry read from a path or an https
- * URL (which may name git remotes only), local repositories read from disk (with the commit their checkout is at, read through
- * webrun-vcs, no native git), bare clones kept in one folder per repository, and private remotes'
- * tokens taken out of the environment before any build runs, so only the git fetcher holds them.
+ * URL (which may name https git remotes only), local repositories read from disk (with the
+ * commit their checkout is at, read through webrun-vcs, no native git), bare clones kept in one
+ * folder per repository, and private remotes' tokens read from the environment of the `fetch`
+ * command, the only one that reads them.
  */
 import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { createGitFilesBackend } from "@statewalker/vcs-store-files";
 import { NodeFilesApi } from "@statewalker/webrun-files-node";
-import { isGitUrl, parseSiteRegistry, type SiteRegistry } from "../sources/registry.ts";
+import {
+  isGitUrl,
+  parseSiteRegistry,
+  type SiteEntry,
+  type SiteRegistry,
+} from "../sources/registry.ts";
 import type { SourceHost } from "../sources/site-source.ts";
 
 export interface LoadedRegistry {
@@ -74,20 +80,23 @@ export function localRepositories({ registry, base }: LoadedRegistry): string[] 
   return dirs;
 }
 
-/**
- * Removes every variable the registry names as a token from `env` and returns them: build-time
- * code (data loaders, the config) runs in this process and must not find them there.
- */
-export function takeTokens(registry: SiteRegistry, env: NodeJS.ProcessEnv): Map<string, string> {
-  const tokens = new Map<string, string>();
-  for (const site of registry.sites) {
+/** The variables the given sites (and their sources) name in `tokenEnv`, in registry order. */
+export function tokenVariables(sites: SiteEntry[]): string[] {
+  const names = new Set<string>();
+  for (const site of sites) {
     for (const spec of [site, ...Object.values(site.sources ?? {})]) {
-      const name = spec.tokenEnv;
-      if (name === undefined || tokens.has(name)) continue;
-      const value = env[name];
-      delete env[name];
-      if (value) tokens.set(name, value);
+      if (spec.tokenEnv !== undefined) names.add(spec.tokenEnv);
     }
+  }
+  return [...names];
+}
+
+/** The tokens the given sites name, read from `env`: for the `fetch` command only. */
+export function readTokens(sites: SiteEntry[], env: NodeJS.ProcessEnv): Map<string, string> {
+  const tokens = new Map<string, string>();
+  for (const name of tokenVariables(sites)) {
+    const value = env[name];
+    if (value) tokens.set(name, value);
   }
   return tokens;
 }
@@ -108,12 +117,11 @@ async function localCommit(dir: string): Promise<string | undefined> {
   }
 }
 
-/** Bare clones in `reposDir/<url, encoded>/`. */
+/** Bare clones in `reposDir/<url, encoded>/`; `tokens` only for the `fetch` command's host. */
 export function nodeSourceHost(opts: {
   base: string;
   reposDir: string;
-  tokens: Map<string, string>;
-  /** The `fetch` the git requests go through: one taken before any site's code ran. */
+  tokens?: Map<string, string>;
   fetch?: (request: Request) => Promise<Response>;
   log?: (message: string) => void;
 }): SourceHost {
@@ -129,7 +137,7 @@ export function nodeSourceHost(opts: {
       mkdirSync(dir, { recursive: true });
       return new NodeFilesApi({ rootDir: dir });
     },
-    token: (name) => opts.tokens.get(name),
+    token: (name) => opts.tokens?.get(name),
     fetch: opts.fetch,
     log: opts.log,
   };

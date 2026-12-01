@@ -1,8 +1,9 @@
 // Seam 4, the CLI: `site-generator build-all <sites.json URI>` and `build <uri> --site <name>` over
 // a fixture registry with a local-path entry and a git entry served by native `git http-backend`
-// (test/git-server.ts): both sites build, extra sources are mounted under `sources/<name>/`, a
-// private remote's token reaches the git fetcher only, a second run fetches incrementally, and
-// `build.json` records the repository, commit and build time.
+// (test/git-server.ts): `fetch` alone takes the private remote's token and updates the bare
+// clones, `build-all` then builds both sites from the clones without the token and without one
+// git request, extra sources are mounted under `sources/<name>/`, a second fetch is incremental,
+// and `build.json` records the repository, commit and build time.
 import { execFile } from "node:child_process";
 import {
   appendFileSync,
@@ -137,15 +138,35 @@ beforeAll(async () => {
 afterAll(() => server?.close());
 
 describe("site-generator build-all", () => {
-  it("builds a local-path site and a git site from sites.json", async () => {
+  it("refuses to build a git site whose clone `fetch` has not made", async () => {
+    const build = await run(["build-all", registry, "--out", out, "--repos", repos]);
+    expect(build.code).toBe(1);
+    expect(build.stderr).toContain("✗ git-site:");
+    expect(build.stderr).toContain("site-generator fetch");
+    expect(server.requests).toEqual([]);
+  }, 300_000);
+
+  it("fetches the git sites with their token, then builds them from the clones", async () => {
+    const fetched = await run(["fetch", registry, "--repos", repos], { SITES_TEST_TOKEN: TOKEN });
+    expect(fetched.stderr).toBe("");
+    expect(fetched.code).toBe(0);
+    expect(fetched.stdout).toContain("lib.git refs/heads/docs");
+    expect(fetched.stdout).toContain("notes.git HEAD");
+    // fetch runs no site code: it builds nothing.
+    expect(fetched.stdout).not.toMatch(/pages/);
+    expect(existsSync(join(out, "git-site"))).toBe(false);
+    expect(server.requests.some((r) => r.path.startsWith("/lib.git"))).toBe(true);
+    server.requests.length = 0;
+
     const t0 = Date.now();
-    const build = await run(["build-all", registry, "--out", out, "--repos", repos], {
-      SITES_TEST_TOKEN: TOKEN,
-    });
+    // No token in build-all's environment: it never reads one.
+    const build = await run(["build-all", registry, "--out", out, "--repos", repos]);
     expect(build.stderr).toBe("");
     expect(build.code).toBe(0);
     expect(build.stdout).toMatch(/✓ local-site:/);
     expect(build.stdout).toMatch(/✓ git-site:/);
+    // build-all reads git sites from the clones only.
+    expect(server.requests).toEqual([]);
 
     expect(existsSync(join(out, "local-site/index.html"))).toBe(true);
     const local = buildJson("local-site");
@@ -167,11 +188,23 @@ describe("site-generator build-all", () => {
       "https://stats.example.com",
     );
 
-    // The token reached the fetcher only: not the build-time code, not one output file.
     expect(JSON.parse(readFileSync(join(out, "git-site/data/env.json"), "utf8"))).toEqual({
       tokenVariable: false,
     });
     expect(allText(out)).not.toContain(TOKEN);
+  }, 300_000);
+
+  it("never sends a token from build-all, even one set in its environment", async () => {
+    server.requests.length = 0;
+    const build = await run(["build-all", registry, "--out", out, "--repos", repos], {
+      SITES_TEST_TOKEN: TOKEN,
+    });
+    expect(build.code).toBe(0);
+    expect(build.stdout).toMatch(/✓ git-site:/);
+    // It warns: site code can read its own process's environment.
+    expect(build.stderr).toContain("SITES_TEST_TOKEN is set");
+    expect(server.requests).toEqual([]);
+    expect(server.requests.filter((r) => r.authorization !== undefined)).toEqual([]);
   }, 300_000);
 
   it("rebuilds one site from its new commit, fetching incrementally", async () => {
@@ -187,26 +220,19 @@ describe("site-generator build-all", () => {
     const after = git(libWork, "rev-parse", "docs");
     server.requests.length = 0;
 
-    const build = await run(
-      ["build", registry, "--site", "git-site", "--out", out, "--repos", repos],
-      { SITES_TEST_TOKEN: TOKEN },
-    );
-    expect(build.stderr).toBe("");
-    expect(build.code).toBe(0);
-    expect(buildJson("git-site").commit).toBe(after);
-    expect(readFileSync(join(out, "git-site/concepts/index.html"), "utf8")).toContain(
-      "Revision two.",
-    );
-    expect(readFileSync(join(out, "local-site/marker"), "utf8")).toBe("untouched");
+    const fetched = await run(["fetch", registry, "--site", "git-site", "--repos", repos], {
+      SITES_TEST_TOKEN: TOKEN,
+    });
+    expect(fetched.stderr).toBe("");
+    expect(fetched.code).toBe(0);
     // The fetch told the server what the bare clone already had.
     const posts = server.requests.filter(
       (r) => r.method === "POST" && r.path.startsWith("/lib.git"),
     );
     expect(posts.some((r) => r.body.includes(`have ${before}`))).toBe(true);
-  }, 300_000);
 
-  it("refuses a missing token, an unknown site and an --out that holds a project", async () => {
-    const noToken = await run([
+    server.requests.length = 0;
+    const build = await run([
       "build",
       registry,
       "--site",
@@ -216,12 +242,27 @@ describe("site-generator build-all", () => {
       "--repos",
       repos,
     ]);
+    expect(build.stderr).toBe("");
+    expect(build.code).toBe(0);
+    expect(server.requests).toEqual([]);
+    expect(buildJson("git-site").commit).toBe(after);
+    expect(readFileSync(join(out, "git-site/concepts/index.html"), "utf8")).toContain(
+      "Revision two.",
+    );
+    expect(readFileSync(join(out, "local-site/marker"), "utf8")).toBe("untouched");
+  }, 300_000);
+
+  it("refuses a missing token, an unknown site and an --out that holds a project", async () => {
+    const noToken = await run(["fetch", registry, "--site", "git-site", "--repos", repos]);
     expect(noToken.code).toBe(1);
     expect(noToken.stderr).toContain("the token SITES_TEST_TOKEN is not set");
 
     const unknown = await run(["build", registry, "--site", "nope", "--out", out]);
     expect(unknown.code).toBe(2);
     expect(unknown.stderr).toContain("no site named nope");
+    const unknownFetch = await run(["fetch", registry, "--site", "nope", "--repos", repos]);
+    expect(unknownFetch.code).toBe(2);
+    expect(unknownFetch.stderr).toContain("no site named nope");
 
     const guard = await run([
       "build-all",
@@ -239,9 +280,7 @@ describe("site-generator build-all", () => {
     const unrelated = join(work, "unrelated");
     mkdirSync(join(unrelated, "local-site"), { recursive: true });
     writeFileSync(join(unrelated, "local-site/README.md"), "an unrelated clone");
-    const refused = await run(["build-all", registry, "--out", unrelated, "--repos", repos], {
-      SITES_TEST_TOKEN: TOKEN,
-    });
+    const refused = await run(["build-all", registry, "--out", unrelated, "--repos", repos]);
     expect(refused.code).toBe(2);
     expect(refused.stderr).toContain("no build.json");
     expect(readFileSync(join(unrelated, "local-site/README.md"), "utf8")).toBe(

@@ -1,9 +1,9 @@
 // Seam 4, the CLI: `build-all` runs each site's own code (its config, its data loaders) in the
-// generator's process, so an earlier site must not be able to see a later site's token. Here the
-// first site's loader replaces `globalThis.fetch` with a recorder that reports every request it
-// sees to the test server (`/leak/...`); the second site is a private remote. Every source is
-// opened before any site is built, through a `fetch` taken at startup, so the recorder never sees
-// the private remote's requests and the private site still builds.
+// generator's process, so no site may see a private remote's token. Here the first site's loader
+// replaces `globalThis.fetch` with a recorder that reports every request it sees to the test
+// server (`/leak/...`); the second site is a private remote. Only `fetch`, a separate process
+// running no site code, holds the token; build-all reads the private site from its clone, so the
+// recorder never sees the private remote's requests and the private site still builds.
 import { execFile } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -85,11 +85,14 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(() => server?.close());
 
-it("keeps a later site's token from an earlier site's replaced global fetch", async () => {
+it("keeps a private site's token from another site's replaced global fetch", async () => {
   const out = join(work, "out");
-  const build = await run(["build-all", registry, "--out", out, "--repos", join(work, "repos")], {
+  const repos = join(work, "repos");
+  const fetched = await run(["fetch", registry, "--repos", repos], {
     SITES_ISOLATION_TOKEN: TOKEN,
   });
+  expect(fetched.code).toBe(0);
+  const build = await run(["build-all", registry, "--out", out, "--repos", repos]);
   expect(build.stderr).toBe("");
   expect(build.code).toBe(0);
   expect(existsSync(join(out, "spy/data/spy.json"))).toBe(true);

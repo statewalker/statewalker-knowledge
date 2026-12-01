@@ -1,10 +1,13 @@
 // A registry entry opened as the project a build reads: its repository (a bare clone's commit or
 // a local folder) at its `path`, with each extra source mounted read-only under `sources/<name>/`.
-// Isomorphic: what is host-specific (local folders, where bare clones live, secrets) comes in
-// through `SourceHost`.
+// Two steps: `fetchSite` updates the bare clones of an entry's git repositories (the only step
+// that takes tokens and uses the network), `openSite` reads them with no network and no token.
+// A host runs them in separate processes: site code runs in the one that opens, so it must never
+// have held a token. Isomorphic: what is host-specific (local folders, where bare clones live,
+// secrets) comes in through `SourceHost`.
 import type { FilesApi } from "@statewalker/webrun-files";
 import { CompositeFilesApi, readOnly } from "@statewalker/webrun-files-composite";
-import { openGitSource } from "./git-source.ts";
+import { type FetchedGitSource, fetchGitSource, readGitSource } from "./git-source.ts";
 import { isGitUrl, type SiteEntry, type SourceSpec } from "./registry.ts";
 
 export interface SourceHost {
@@ -12,9 +15,9 @@ export interface SourceHost {
   local(repo: string): Promise<{ files: FilesApi; commit?: string }>;
   /** The FilesApi that keeps the bare clone of `url` between runs. */
   store(url: string): Promise<FilesApi>;
-  /** The secret a spec's `tokenEnv` names. */
+  /** The secret a spec's `tokenEnv` names (`fetchSite` only). */
   token?(name: string): string | undefined;
-  /** The `fetch` the git requests go through (not the build's). */
+  /** The `fetch` the git requests go through (`fetchSite` only). */
   fetch?: (request: Request) => Promise<Response>;
   log?(message: string): void;
 }
@@ -27,8 +30,6 @@ export interface OpenedSource {
   commit?: string;
   /** The remote ref read (git only). */
   ref?: string;
-  /** Objects this run fetched (git only). */
-  objectsFetched?: number;
 }
 
 export interface OpenedSite {
@@ -38,24 +39,50 @@ export interface OpenedSite {
   sources: Record<string, OpenedSource>;
 }
 
-export async function openSource(spec: SourceSpec, host: SourceHost): Promise<OpenedSource> {
+/**
+ * Updates the bare clone of a git spec (a local one has nothing to fetch). The spec's token, when
+ * it names one, goes to the git requests only.
+ */
+export async function fetchSource(
+  spec: SourceSpec,
+  host: SourceHost,
+): Promise<FetchedGitSource | undefined> {
+  if (!isGitUrl(spec.repo)) return undefined;
   let token: string | undefined;
   if (spec.tokenEnv !== undefined) {
     token = host.token?.(spec.tokenEnv);
     if (!token) throw new Error(`${spec.repo}: the token ${spec.tokenEnv} is not set`);
   }
+  const git = await fetchGitSource({
+    url: spec.repo,
+    ref: spec.ref,
+    store: await host.store(spec.repo),
+    token,
+    fetch: host.fetch,
+  });
+  host.log?.(
+    `${spec.repo} ${git.ref} ${git.commit.slice(0, 7)} (${git.objectsFetched} objects fetched)`,
+  );
+  return git;
+}
+
+/** Updates the bare clones of an entry's repository and of its sources. */
+export async function fetchSite(entry: SiteEntry, host: SourceHost): Promise<void> {
+  for (const spec of [entry, ...Object.values(entry.sources ?? {})]) await fetchSource(spec, host);
+}
+
+/**
+ * Opens a spec with no network and no token: a git spec from the bare clone `fetchSource` keeps
+ * (`GitCloneMissingError` when it was not fetched), a local one from its folder.
+ */
+export async function openSource(spec: SourceSpec, host: SourceHost): Promise<OpenedSource> {
   let opened: OpenedSource;
   if (isGitUrl(spec.repo)) {
-    const git = await openGitSource({
+    const git = await readGitSource({
       url: spec.repo,
       ref: spec.ref,
       store: await host.store(spec.repo),
-      token,
-      fetch: host.fetch,
     });
-    host.log?.(
-      `${spec.repo} ${git.ref} ${git.commit.slice(0, 7)} (${git.objectsFetched} objects fetched)`,
-    );
     opened = { ...git, repo: spec.repo };
   } else {
     const local = await host.local(spec.repo);
