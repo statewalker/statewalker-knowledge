@@ -10,7 +10,7 @@ site-generator build path/to/project --out dist [--preview]
 site-generator fetch sites.json [--site <name>] [--repos dir]
 site-generator build-all sites.json --out dist [--repos dir] [--preview]
 site-generator build sites.json --site <name> --out dist [--repos dir] [--preview]
-site-generator demos sites.json [--site <name>] --out demos-dist [--work dir] [--force]
+site-generator demos sites.json [--site <name>] --out demos-dist [--work dir] [--repos dir] [--force]
 site-generator init path/to/project [--title name]
 ```
 
@@ -164,7 +164,10 @@ export default defineSite({
 ```
 
 `site-generator demos <sites.json>` runs them through the Node-only
-`@statewalker/site-generator-demos`: each project is checked out under `--work`, each demo
+`@statewalker/site-generator-demos`. Like `build-all`, `demos` reads git sites from the clones
+`site-generator fetch` made, never reads a `tokenEnv` variable, sends no git request, and opens
+every site before running any site's code. Each project is then checked out from its clone (or
+local folder) under `--work`, each demo
 installed, built and tested with a clean environment (`PATH`, a home folder of the runner's own,
 `CI=true` and the declared `env`; nothing else of the runner's environment, so no token and no
 publishing key), and its outputs published to `<out>/<domain>/` only when its test passes. A

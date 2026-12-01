@@ -2,14 +2,17 @@
 // whose test passes and one whose test is made to fail. Passing demos are published (one folder
 // per origin), a failing one keeps its last good output and is marked failing in the status file,
 // a run with no change in a demo's paths skips it, `--force` runs it anyway, the processes get a
-// clean environment, and `build-all --demos` lists only the passing demos on the site's index.
+// clean environment, and `build-all --demos` lists only the passing demos on the site's index
+// (each link marked `data-demo` for the theme's `demo-launch` event). A git site's demos run from
+// the bare clone `site-generator fetch` made: `demos` reads no token and sends no git request.
 import { execFile } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { type GitServer, git, serveGit } from "./git-server.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const cli = join(here, "../src/hosts/cli.ts");
@@ -199,5 +202,106 @@ describe("site-generator demos", () => {
     expect(index).toContain("https://greeter.demo.example.com/");
     expect(index).toContain("Says hello.");
     expect(index).not.toContain("flaky.demo.example.com");
+    // The theme's statistics report a `demo-launch` event for links marked with the demo's name.
+    expect(index).toMatch(
+      /<a href="https:\/\/greeter\.demo\.example\.com\/"[^>]* data-demo="greeter"/,
+    );
+  }, 300_000);
+});
+
+describe("site-generator demos from a git clone", () => {
+  let server: GitServer;
+  let gitRegistry: string;
+  let repos: string;
+  let gitOut: string;
+  let gitWork: string;
+  const runGitDemos = (env: Record<string, string> = {}) =>
+    run(["demos", gitRegistry, "--out", gitOut, "--work", gitWork, "--repos", repos], env);
+
+  beforeAll(async () => {
+    const base = mkdtempSync(join(tmpdir(), "site-generator-demos-git-"));
+    const served = join(base, "served");
+    mkdirSync(served);
+    server = await serveGit(served, { tokens: { "app.git": TOKEN } });
+    git(served, "init", "-q", "--bare", "--initial-branch=main", "app.git");
+    const checkout = join(base, "app-work");
+    git(base, "clone", "-q", join(served, "app.git"), checkout);
+    expect((await run(["init", checkout, "--title", "App"])).code).toBe(0);
+    const configPath = join(checkout, "site/site.config.ts");
+    writeFileSync(
+      configPath,
+      readFileSync(configPath, "utf8").replace(
+        "defineSite({\n",
+        `defineSite({
+  demos: [
+    {
+      name: "hello",
+      title: "Hello",
+      domain: "hello.demo.example.com",
+      dir: "demos/hello",
+      build: "mkdir -p dist && cp index.html dist/ && env > dist/build-env.txt",
+      outputs: "dist",
+      test: "grep -q hello dist/index.html",
+    },
+  ],
+`,
+      ),
+    );
+    mkdirSync(join(checkout, "demos/hello"), { recursive: true });
+    writeFileSync(join(checkout, "demos/hello/index.html"), "<p>hello from git</p>\n");
+    git(checkout, "add", "-A");
+    git(checkout, "commit", "-q", "-m", "app with a demo");
+    git(checkout, "push", "-q", "origin", "HEAD:refs/heads/main");
+    mkdirSync(join(base, "sites"));
+    gitRegistry = join(base, "sites/sites.json");
+    writeFileSync(
+      gitRegistry,
+      JSON.stringify({
+        sites: [
+          {
+            name: "app",
+            repo: `${server.baseUrl}/app.git`,
+            tokenEnv: "SITES_TEST_TOKEN",
+            demos: ["hello.demo.example.com"],
+            sources: { root: ROOT_SOURCE },
+          },
+        ],
+      }),
+    );
+    repos = join(base, "repos");
+    gitOut = join(base, "out");
+    gitWork = join(base, "demo-work");
+  }, 120_000);
+  afterAll(() => server?.close());
+
+  it("refuses a git site whose clone `fetch` has not made, without a git request", async () => {
+    const result = await runGitDemos(secrets);
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain("✗ app:");
+    expect(result.stderr).toContain("site-generator fetch");
+    expect(server.requests).toEqual([]);
+    expect(existsSync(join(gitOut, "hello.demo.example.com"))).toBe(false);
+  }, 300_000);
+
+  it("runs the demos from the clone, reading no token and sending no request", async () => {
+    const fetched = await run(["fetch", gitRegistry, "--repos", repos], {
+      SITES_TEST_TOKEN: TOKEN,
+    });
+    expect(fetched.stderr).toBe("");
+    expect(fetched.code).toBe(0);
+    server.requests.length = 0;
+
+    // The token set where it should not be: demos warns, and still never uses it.
+    const result = await runGitDemos(secrets);
+    expect(result.code).toBe(0);
+    expect(result.stderr).toContain("SITES_TEST_TOKEN is set");
+    expect(result.stdout).toMatch(/✓ app\/hello: published/);
+    expect(server.requests).toEqual([]);
+    expect(readFileSync(join(gitOut, "hello.demo.example.com/index.html"), "utf8")).toBe(
+      "<p>hello from git</p>\n",
+    );
+    const env = readFileSync(join(gitOut, "hello.demo.example.com/build-env.txt"), "utf8");
+    expect(env).not.toContain(TOKEN);
+    expect(env).not.toContain(PUBLISH_KEY);
   }, 300_000);
 });
