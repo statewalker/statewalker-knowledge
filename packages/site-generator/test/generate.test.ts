@@ -70,16 +70,17 @@ describe("generate() over an in-memory project", () => {
     expect(css).not.toContain(".bg-red-500");
   });
 
-  it("writes build.json listing the page and its cell", async () => {
+  it("writes build.json listing the pages and their cells", async () => {
     const build = JSON.parse(await read(out, "/build.json"));
-    expect(build.pages).toHaveLength(1);
-    expect(build.pages[0]).toMatchObject({
+    expect(build.pages).toHaveLength(2);
+    const home = build.pages.find((p: { slug: string }) => p.slug === "");
+    expect(home).toMatchObject({
       slug: "",
       title: "Home",
       source: "site/pages/index.md",
     });
-    expect(build.pages[0].cells).toHaveLength(1);
-    expect(build.pages[0].cells[0].mode).toBe("js");
+    expect(home.cells).toHaveLength(1);
+    expect(home.cells[0].mode).toBe("js");
   });
 });
 

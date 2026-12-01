@@ -4,6 +4,7 @@ import type { Mount, PackageStore } from "@statewalker/webrun-bundler";
 import type { FilesApi } from "@statewalker/webrun-files";
 import { CompositeFilesApi } from "@statewalker/webrun-files-composite";
 import { npmRegistrySource } from "@statewalker/webrun-modules";
+import { cspSafe } from "./csp-safe.ts";
 import { copyTree, tryReadText, writeText } from "./fs.ts";
 
 type Manifest = NonNullable<Mount["manifest"]>;
@@ -65,6 +66,7 @@ export function pinnedPackages(opts: PackageStoreOptions): PackageStore & {
         }
         const seen = byVersion.get(m.prefix);
         if (seen) return seen; // two ranges, one version: one copy
+        m = await cspSafe(m);
         byVersion.set(m.prefix, m);
         return m;
       })();
