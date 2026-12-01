@@ -49,6 +49,12 @@ export interface GenerateOptions {
   repo?: string;
   commit?: string;
   log?: (msg: string) => void;
+  /**
+   * Static checks run on the project once its config is loaded, before anything is built; the
+   * problems they report stop the build. The Node host passes `@statewalker/site-checks`'
+   * `checkSource`.
+   */
+  check?: (input: { files: FilesApi; config: SiteConfig }) => Promise<Problem[]> | Problem[];
   /** Runs TypeDoc for the config's `api` packages (a Node host passes `runTypedoc`). */
   typedoc?: TypedocRunner;
 }
@@ -111,6 +117,11 @@ export async function generate(o: GenerateOptions): Promise<GenerateResult> {
       await bundler.bundle("/project/site/site.config.ts", { platform: "neutral" }),
     )
   ).default;
+  if (o.check) {
+    problems.push(...(await o.check({ files: o.source, config })));
+    lap("checks");
+    if (problems.length) return { pages: [], problems, timings, packages: stats };
+  }
   ws.aliases["@site"] = "/project/site";
   ws.aliases["@statewalker/site-theme"] = "/theme/src";
   // Workspace packages: cells and site components import the project's source, not npm.
