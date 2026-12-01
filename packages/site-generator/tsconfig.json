@@ -15,5 +15,6 @@
     "types": ["node"],
     "noEmit": true
   },
-  "include": ["./src", "./test", "./test-browser", "./*.config.ts"]
+  "include": ["./src", "./test", "./test-browser", "./*.config.ts"],
+  "exclude": ["./test/fixtures"]
 }
