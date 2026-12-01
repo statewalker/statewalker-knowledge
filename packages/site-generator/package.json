@@ -23,19 +23,19 @@
   "dependencies": {
     "@statewalker/notebook-build": "workspace:^",
     "@statewalker/site-theme": "workspace:^",
-    "@statewalker/webrun-bundler": "^0.2.0",
+    "@statewalker/webrun-bundler": "catalog:",
     "@statewalker/webrun-files": "catalog:",
-    "@statewalker/webrun-files-composite": "^0.12.0",
+    "@statewalker/webrun-files-composite": "catalog:",
     "@statewalker/webrun-files-mem": "catalog:",
     "@statewalker/webrun-files-node": "catalog:",
     "@statewalker/webrun-modules": "catalog:",
-    "esbuild-wasm": "^0.28.2",
+    "esbuild-wasm": "catalog:",
     "markdown-it": "catalog:",
-    "tailwindcss": "4.3.5",
-    "yaml": "^2.9.1"
+    "tailwindcss": "catalog:",
+    "yaml": "catalog:"
   },
   "devDependencies": {
-    "@types/markdown-it": "^14.2.0",
+    "@types/markdown-it": "catalog:",
     "@types/node": "catalog:",
     "esbuild": "catalog:",
     "playwright": "catalog:",
