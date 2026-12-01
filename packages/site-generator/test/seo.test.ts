@@ -176,6 +176,56 @@ describe("the fixture build", () => {
   });
 });
 
+describe("a CSP extension of a directive the defaults lack", () => {
+  it("starts from the directive's CSP fallback, so the extension only adds sources", async () => {
+    const files = {
+      ...FIXTURE,
+      "site/site.config.ts": String(FIXTURE["site/site.config.ts"]).replace(
+        `csp: { "frame-src": ["https://demo.example.com"] },`,
+        `csp: { "script-src-elem": ["https://cdn.example"], "style-src-attr": ["'unsafe-hashes'"] },`,
+      ),
+    };
+    const { out, result } = await build(files);
+    expect(result.problems).toEqual([]);
+    const csp = (await read(out, "/_headers")).match(/^ {2}Content-Security-Policy: (.*)$/m)?.[1];
+    const directives = new Map(
+      (csp ?? "").split(/;\s*/).map((d) => {
+        const [name, ...values] = d.trim().split(/\s+/);
+        return [name, values] as const;
+      }),
+    );
+    const scriptSrc = directives.get("script-src") ?? [];
+    expect(scriptSrc.some((s) => s.startsWith("'sha256-"))).toBe(true);
+    expect(directives.get("script-src-elem")).toEqual([...scriptSrc, "https://cdn.example"]);
+    expect(directives.get("style-src-attr")).toEqual([
+      "'self'",
+      "'unsafe-inline'",
+      "'unsafe-hashes'",
+    ]);
+  }, 300_000);
+});
+
+describe("a statistics script that is no absolute http(s) URL", () => {
+  for (const src of ["/stats/script.js", "not a url", "ftp://stats.example.com/script.js"]) {
+    it(`is reported as a problem, not thrown: ${src}`, async () => {
+      const files = {
+        ...FIXTURE,
+        "site/site.config.ts": String(FIXTURE["site/site.config.ts"]).replace(
+          `src: "https://stats.example.com/script.js"`,
+          `src: ${JSON.stringify(src)}`,
+        ),
+      };
+      const { result } = await build(files);
+      expect(result.problems).toEqual([
+        {
+          page: "site.config.ts",
+          message: `analytics.src must be an absolute http(s) URL: ${src}`,
+        },
+      ]);
+    }, 300_000);
+  }
+});
+
 describe("a preview build", () => {
   let out: FilesApi;
   beforeAll(async () => {
