@@ -43,14 +43,17 @@ by the host.
    `article:tag` per tag and JSON-LD (`TechArticle` in its `WebSite`); no keywords meta. The
    config's `ogImage` (relative to `site/`) is copied to `/social-card.<ext>`: the site's one
    social card.
-9. `_redirects` holds `redirects` (`from to 301`). `_headers` sets the security headers and a
-   strict CSP: `default-src 'self'`, inline scripts only by the hash of the ones the theme
-   renders, the statistics host (`analytics.src`) for scripts and events, plus the config's `csp`
-   extension per directive (`csp: { "frame-src": ["https://demo.example.com"] }`). `robots.txt`
-   names `sitemap.xml`, which lists every page and tag page (both need the config's `url`).
-   Live cells run under that CSP: the pinned htl and d3-dsv are patched as they load
-   (`src/core/csp-safe.ts`), so no inline handler is parsed and no row is built with `eval`.
-10. `build.json` records the pages and their cells.
+9. The config's `api` packages (npm name -> package folder) get API reference pages from TypeDoc
+   JSON (`@statewalker/site-api-reference`), the README first, under one "API reference" nav group.
+   The core cannot run TypeDoc: the host passes `typedoc` (the CLI passes `runTypedoc`).
+10. `_redirects` holds `redirects` (`from to 301`). `_headers` sets the security headers and a
+    strict CSP: `default-src 'self'`, inline scripts only by the hash of the ones the theme
+    renders, the statistics host (`analytics.src`) for scripts and events, plus the config's `csp`
+    extension per directive (`csp: { "frame-src": ["https://demo.example.com"] }`). `robots.txt`
+    names `sitemap.xml`, which lists every page and tag page (both need the config's `url`).
+    Live cells run under that CSP: the pinned htl and d3-dsv are patched as they load
+    (`src/core/csp-safe.ts`), so no inline handler is parsed and no row is built with `eval`.
+11. `build.json` records the pages and their cells.
 
 Missing snippet files or regions, cell syntax errors, nav entries naming no page, missing
 `packages` or `repoFiles` entries, failing loaders and undeclared tags are returned as `problems`.

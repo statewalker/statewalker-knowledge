@@ -4,6 +4,7 @@ import type { Esbuild } from "@statewalker/webrun-bundler";
 import type { FilesApi } from "@statewalker/webrun-files";
 import { CompositeFilesApi } from "@statewalker/webrun-files-composite";
 import type { SiteConfig } from "../config.ts";
+import { collectApiPages, type TypedocRunner } from "./api.ts";
 import { createBundler, createWorkspace } from "./bundler.ts";
 import {
   importCode,
@@ -48,6 +49,8 @@ export interface GenerateOptions {
   repo?: string;
   commit?: string;
   log?: (msg: string) => void;
+  /** Runs TypeDoc for the config's `api` packages (a Node host passes `runTypedoc`). */
+  typedoc?: TypedocRunner;
 }
 
 export interface GenerateResult {
@@ -111,6 +114,9 @@ export async function generate(o: GenerateOptions): Promise<GenerateResult> {
   // 2. Page models and navigation.
   const pages = await collectPages(o.source, config, problems);
   const nav = buildNav(pages, config, problems);
+  const api = await collectApiPages(config, o.typedoc, problems);
+  pages.push(...api.pages);
+  nav.push(...api.nav);
   checkTags(pages, config, problems);
   const ogImage = config.ogImage ? `/site/${config.ogImage}` : undefined;
   if (ogImage && !(await o.source.exists(ogImage))) {
