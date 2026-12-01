@@ -31,9 +31,12 @@ catalogs:
       specifier: ^0.1.1
       version: 0.1.8
     '@statewalker/webrun-bundler':
-      specifier: ^0.2.0
-      version: 0.2.0
+      specifier: ^0.3.0
+      version: 0.3.0
     '@statewalker/webrun-files':
+      specifier: ^0.12.0
+      version: 0.12.0
+    '@statewalker/webrun-files-browser':
       specifier: ^0.12.0
       version: 0.12.0
     '@statewalker/webrun-files-composite':
@@ -57,6 +60,9 @@ catalogs:
     '@statewalker/webrun-site-host':
       specifier: ^0.6.0
       version: 0.6.0
+    '@statewalker/webrun-tailwind':
+      specifier: ^0.4.0
+      version: 0.4.0
     '@types/jsdom':
       specifier: ^30.0.0
       version: 30.0.0
@@ -99,9 +105,6 @@ catalogs:
     sucrase:
       specifier: ^3.35.1
       version: 3.35.1
-    tailwindcss:
-      specifier: 4.3.5
-      version: 4.3.5
     tsdown:
       specifier: ^0.23.0
       version: 0.23.0
@@ -131,6 +134,10 @@ catalogs:
     playwright:
       specifier: 1.63.0
       version: 1.63.0
+  typecheck:
+    typescript:
+      specifier: 6.0.3
+      version: 6.0.3
   typedoc:
     typedoc:
       specifier: 0.28.20
@@ -323,6 +330,22 @@ importers:
         specifier: 'catalog:'
         version: 5.0.3(@types/node@26.6.4)(jsdom@30.1.2)(vite@8.3.2(@types/node@26.6.4)(esbuild@0.28.2)(yaml@2.9.1))
 
+  packages/notebook-typecheck:
+    dependencies:
+      '@types/react':
+        specifier: 'catalog:'
+        version: 19.3.3
+      typescript:
+        specifier: catalog:typecheck
+        version: 6.0.3
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.4
+      vitest:
+        specifier: 'catalog:'
+        version: 5.0.3(@types/node@26.6.4)(jsdom@30.1.2)(vite@8.3.2(@types/node@26.6.4)(esbuild@0.28.2)(yaml@2.9.1))
+
   packages/site-api-reference:
     dependencies:
       markdown-it:
@@ -387,19 +410,28 @@ importers:
       '@statewalker/notebook-build':
         specifier: workspace:^
         version: link:../notebook-build
+      '@statewalker/notebook-typecheck':
+        specifier: workspace:^
+        version: link:../notebook-typecheck
       '@statewalker/site-api-reference':
         specifier: workspace:^
         version: link:../site-api-reference
       '@statewalker/site-checks':
         specifier: workspace:^
         version: link:../site-checks
+      '@statewalker/site-preset':
+        specifier: workspace:^
+        version: link:../site-preset
       '@statewalker/site-theme':
         specifier: workspace:^
         version: link:../site-theme
       '@statewalker/webrun-bundler':
         specifier: 'catalog:'
-        version: 0.2.0(esbuild-wasm@0.28.2)
+        version: 0.3.0(esbuild-wasm@0.28.2)
       '@statewalker/webrun-files':
+        specifier: 'catalog:'
+        version: 0.12.0
+      '@statewalker/webrun-files-browser':
         specifier: 'catalog:'
         version: 0.12.0
       '@statewalker/webrun-files-composite':
@@ -414,15 +446,15 @@ importers:
       '@statewalker/webrun-modules':
         specifier: 'catalog:'
         version: 0.4.0
+      '@statewalker/webrun-tailwind':
+        specifier: 'catalog:'
+        version: 0.4.0
       esbuild-wasm:
         specifier: 'catalog:'
         version: 0.28.2
       markdown-it:
         specifier: 'catalog:'
         version: 15.0.2
-      tailwindcss:
-        specifier: 'catalog:'
-        version: 4.3.5
       yaml:
         specifier: 'catalog:'
         version: 2.9.1
@@ -439,6 +471,28 @@ importers:
       playwright:
         specifier: 'catalog:'
         version: 1.63.0
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vitest:
+        specifier: 'catalog:'
+        version: 5.0.3(@types/node@26.6.4)(jsdom@30.1.2)(vite@8.3.2(@types/node@26.6.4)(esbuild@0.28.2)(yaml@2.9.1))
+
+  packages/site-preset:
+    dependencies:
+      '@statewalker/site-checks':
+        specifier: workspace:^
+        version: link:../site-checks
+    devDependencies:
+      '@statewalker/webrun-files':
+        specifier: 'catalog:'
+        version: 0.12.0
+      '@statewalker/webrun-files-mem':
+        specifier: 'catalog:'
+        version: 0.12.0
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.4
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
@@ -1077,10 +1131,13 @@ packages:
   '@statewalker/webrun-builder@0.5.0':
     resolution: {integrity: sha512-980UYXm+KDHX9jROnKKxBdcOZgusyjO5aF2iYQY4TEKFW6HriLa6DQfEhRFgLSWY7bnpV/fBpP8PBWzQ8lXCbQ==}
 
-  '@statewalker/webrun-bundler@0.2.0':
-    resolution: {integrity: sha512-uSZRik5cqA8YC94psLJChrXdslPR25NWi63ynsJb9jjOCajH4ga04rcmNsLCf1mzJgCHaOlzrn3QTR2TF1h3yQ==}
+  '@statewalker/webrun-bundler@0.3.0':
+    resolution: {integrity: sha512-z9cECgbUhtQ+KF3TB3qfSE5wgYJUih2iovt9MmA5hN/TPhWxzlDmMOIAFuCIvYRkKipbE8Te9BWFBRwU1bqNiQ==}
     peerDependencies:
       esbuild-wasm: ^0.28.0
+
+  '@statewalker/webrun-files-browser@0.12.0':
+    resolution: {integrity: sha512-HZhkQAHM3qGE77VlKvRdFxA5xHx4Do+4gOTF7Jm0omi6OHDNyUYpDKEmSKXweWFtMtmpqHtuP2r9qjW6w1PAbg==}
 
   '@statewalker/webrun-files-composite@0.12.0':
     resolution: {integrity: sha512-scqOp+4wilxgJvVGB+e5aAMATmSkMS6U38nIf9qavTwWW4+wPlWvhlw7HjwAoZf6fyZzFdeBjxiK05pdeDvLVQ==}
@@ -1121,6 +1178,9 @@ packages:
 
   '@statewalker/webrun-streams@0.6.2':
     resolution: {integrity: sha512-MF3gqrjPi5wdgvgtWHd4IuTgjPr0vEU23Mugf4pL+nw3ufYFT58HgT8o86bPAyuvtM8KcDavyCE24iBhjqiMjg==}
+
+  '@statewalker/webrun-tailwind@0.4.0':
+    resolution: {integrity: sha512-Rh4i3992wwDcUdnhJZTUSxOAQh4Am0zPD4eSk3ks2jzNEmN4CBm8elpBDDkhX/E3w7cf5UBXLwFYMzSjc5Tjfg==}
 
   '@sveltejs/acorn-typescript@1.0.13':
     resolution: {integrity: sha512-wgKggnhZVL9Bfx1OaKKTrYY9BFRk6C8UAkQNUcIv1+llzYrIqy+RZm5HPKzn0NpEBvTVhTqB4kQyllZywsRBRQ==}
@@ -2139,8 +2199,8 @@ packages:
     resolution: {integrity: sha512-iK5/YhZxq5GO5z8wb0bY1317uDF3Zjpha0QFFLA8/trAoiLbQD0HUbMesEaxyzUgDxi2QlcbM8IvqOlEjgoXBA==}
     engines: {node: '>=12.17'}
 
-  tailwindcss@4.3.5:
-    resolution: {integrity: sha512-FcQk9BuffmEHJP2G0XmB2SplU1aLTI7j07Kunk+U74Ny+XiWOtzXz9aujFZ/avntw1e2cOv/3PkgzflQ7gX2vQ==}
+  tailwindcss@4.3.3:
+    resolution: {integrity: sha512-gOhV3P7ufE62QDGg1zVaTgCR+EtPv92k2nIhVcVKcLmxT1sUBsQGhnZj175j+MqRt4zLF7ic+sCYjfhxMxj7YQ==}
 
   thenify-all@1.6.0:
     resolution: {integrity: sha512-RNxQH/qI8/t3thXJDwcstUO4zeqo64+Uy/+sNVRBx4Xn2OX+OZ9oP+iJnNFqplFra2ZUVeKCSa2oVWi3T4uVmA==}
@@ -3007,12 +3067,16 @@ snapshots:
     dependencies:
       '@statewalker/webrun-files': 0.12.0
 
-  '@statewalker/webrun-bundler@0.2.0(esbuild-wasm@0.28.2)':
+  '@statewalker/webrun-bundler@0.3.0(esbuild-wasm@0.28.2)':
     dependencies:
       '@statewalker/webrun-files': 0.12.0
       '@statewalker/webrun-modules': 0.4.0
       esbuild-wasm: 0.28.2
       resolve.exports: 2.0.3
+
+  '@statewalker/webrun-files-browser@0.12.0':
+    dependencies:
+      '@statewalker/webrun-files': 0.12.0
 
   '@statewalker/webrun-files-composite@0.12.0':
     dependencies:
@@ -3072,6 +3136,12 @@ snapshots:
       '@statewalker/webrun-site-builder': 0.3.0(@statewalker/webrun-files@0.12.0)
 
   '@statewalker/webrun-streams@0.6.2': {}
+
+  '@statewalker/webrun-tailwind@0.4.0':
+    dependencies:
+      '@statewalker/webrun-files': 0.12.0
+      '@statewalker/webrun-modules': 0.4.0
+      tailwindcss: 4.3.3
 
   '@sveltejs/acorn-typescript@1.0.13(acorn@8.18.0)':
     dependencies:
@@ -3940,7 +4010,7 @@ snapshots:
       array-back: 6.2.3
       wordwrapjs: 5.1.1
 
-  tailwindcss@4.3.5: {}
+  tailwindcss@4.3.3: {}
 
   thenify-all@1.6.0:
     dependencies:

@@ -154,6 +154,12 @@ describe("live cells", () => {
     await page.context().close();
   });
 
+  it("the standard library's React, ReactDOM and JSX load with their named exports", async () => {
+    const { page } = await open("guide/live-cells");
+    expect(await text(page, "stdlib-react")).toMatch(/^React 19\.\S+: function, function$/);
+    await page.context().close();
+  });
+
   it("a ts cell imports the workspace package; the snippet is cut from its source", async () => {
     const { page } = await open("guide/getting-started");
     expect(await page.locator("main").textContent()).toContain("Hello, site generator!");

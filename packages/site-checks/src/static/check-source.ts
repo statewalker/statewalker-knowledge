@@ -35,6 +35,49 @@ export interface SiteConfigLike {
   repoFiles?: Record<string, string>;
   /** The tag vocabulary: names, or name -> description. */
   tags?: string[] | Record<string, unknown>;
+  /** Packages given an API reference: npm name -> package folder. */
+  api?: Record<string, string>;
+  /** The preset whose rules the site follows, by package name (`@statewalker/site-preset`). */
+  preset?: unknown;
+}
+
+/** One page of the site as the rules see it. */
+export interface StaticPage {
+  /** Project-relative path: `site/pages/guide/data.md`. */
+  path: string;
+  /** The page's URL slug: `guide/data`, `""` for the home page. */
+  slug: string;
+  /** The front matter (`{}` when there is none or it does not parse). */
+  data: Record<string, unknown>;
+  /** The Markdown after the front matter. */
+  content: string;
+  /** The whole file. */
+  text: string;
+}
+
+export interface StaticRuleContext {
+  /** The project, with any sources mounted under `/sources/<name>/`. */
+  files: FilesApi;
+  config: SiteConfigLike;
+  pages: StaticPage[];
+  /** A project-relative file's text, or `undefined` when it does not exist. */
+  read(path: string): Promise<string | undefined>;
+}
+
+/**
+ * A check a preset (or a site) adds to the built-in ones. It reads files only, through the
+ * context's FilesApi, so it runs wherever the static checks run.
+ */
+export interface StaticRule {
+  name: string;
+  check(ctx: StaticRuleContext): Promise<Problem[]> | Problem[];
+}
+
+/** A named set of rules, plus the token stylesheet it makes the default (a module specifier). */
+export interface SitePreset {
+  name: string;
+  rules: StaticRule[];
+  tokens?: string;
 }
 
 export interface CheckSourceOptions {
@@ -42,6 +85,8 @@ export interface CheckSourceOptions {
   files: FilesApi;
   /** The imported `site/site.config.ts`; without it only the pages are checked. */
   config?: SiteConfigLike;
+  /** Rules run after the built-in checks, when there is a config (a preset's rules). */
+  rules?: StaticRule[];
 }
 
 const CONFIG = "site/site.config.ts";
@@ -49,7 +94,11 @@ const CONFIG = "site/site.config.ts";
 const isText = (v: unknown): v is string => typeof v === "string" && v.trim() !== "";
 
 /** Runs every static check and returns the problems found, in a stable order. */
-export async function checkSource({ files, config }: CheckSourceOptions): Promise<Problem[]> {
+export async function checkSource({
+  files,
+  config,
+  rules = [],
+}: CheckSourceOptions): Promise<Problem[]> {
   const problems: Problem[] = [];
   const exists = async (rel: string) => {
     const path = normalize(rel);
@@ -61,12 +110,18 @@ export async function checkSource({ files, config }: CheckSourceOptions): Promis
 
   const vocabulary = config ? tagVocabulary(config.tags) : undefined;
   const slugs = new Set<string>();
+  const pages: StaticPage[] = [];
   for (const rel of await listFiles(files, "/site/pages")) {
     if (!rel.endsWith(".md")) continue;
     const name = rel.replace(/\.md$/, "");
-    slugs.add(name === "index" ? "" : name.replace(/\/index$/, ""));
+    const slug = name === "index" ? "" : name.replace(/\/index$/, "");
+    slugs.add(slug);
     const page = `site/pages/${rel}`;
-    await checkPage(page, await readText(files, `/${page}`), {
+    const text = await readText(files, `/${page}`);
+    const { yaml, content } = splitFrontMatter(text);
+    const data = (yaml !== undefined && parseFrontMatter(yaml).data) || {};
+    pages.push({ path: page, slug, data, content, text });
+    await checkPage(page, text, {
       problems,
       exists,
       read: (p) => readText(files, `/${p}`),
@@ -102,6 +157,18 @@ export async function checkSource({ files, config }: CheckSourceOptions): Promis
     visit(config.nav ?? []);
     if (config.tags !== undefined && !vocabulary)
       at("tags must be a list of names or a map of name to description");
+    const read = async (rel: string) => {
+      const path = normalize(rel);
+      if (path === undefined || !(await files.exists(`/${path}`))) return undefined;
+      return readText(files, `/${path}`);
+    };
+    for (const rule of rules) {
+      try {
+        problems.push(...(await rule.check({ files, config, pages, read })));
+      } catch (e) {
+        at(`rule ${rule.name} failed: ${(e as Error).message}`);
+      }
+    }
   }
   return problems;
 }

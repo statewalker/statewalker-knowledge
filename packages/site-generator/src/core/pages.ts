@@ -147,6 +147,103 @@ function defineCall(cell: CellDefinition): string {
   );
 }
 
+/**
+ * Cells import their modules with `import()`. The site bundles the pages together with shared
+ * chunks, and in a chunked bundle `import()` of a CommonJS module (React, many npm packages)
+ * gives only `default`, so `import("react/jsx-runtime").jsx` would be undefined. Each import is
+ * therefore marked while the cells are transpiled and becomes a static `import * as` of the page's
+ * module, which keeps CommonJS named exports (as a one-file bundle did).
+ */
+const IMPORT_MARK = "site-generator-import:";
+
+/** Resolves every specifier to its marked form (notebook-build takes `pins.get(s) ?? s`). */
+class MarkImports extends Map<string, string> {
+  override get(specifier: string): string {
+    return IMPORT_MARK + specifier;
+  }
+}
+
+/** `{ with: { type: "json" } }`: the attributes argument a static import can carry. */
+const ATTRIBUTES =
+  /^\{\s*(?:with|"with"|'with')\s*:\s*(\{\s*(?:(?:[A-Za-z_$][\w$]*|"[^"\\]*"|'[^'\\]*')\s*:\s*(?:"[^"\\]*"|'[^'\\]*')\s*(?:,\s*|(?=\})))*\})\s*,?\s*\}$/;
+
+/** The end (exclusive) of the balanced `{…}` starting at `from`, strings skipped; -1 if none. */
+function braceEnd(text: string, from: number): number {
+  let depth = 0;
+  for (let i = from; i < text.length; i++) {
+    const c = text[i];
+    if (c === '"' || c === "'" || c === "`") {
+      for (i++; i < text.length && text[i] !== c; i++) if (text[i] === "\\") i++;
+    } else if (c === "{") depth++;
+    else if (c === "}" && --depth === 0) return i + 1;
+  }
+  return -1;
+}
+
+/**
+ * The cells' module: their marked `import("…"[, { with: {…} }])` calls made static imports of the
+ * module, and `import.meta.resolve("…")` (a marked string) given back its specifier. A marked
+ * import in any other form (attributes from a variable…) is a problem of `page`: no marker may
+ * reach the bundler, which would take it for a package name.
+ */
+export function cellsModuleOf(defines: string[], page: string, problems: Problem[]): string {
+  if (!defines.length) return "";
+  const imports = new Map<string, { spec: string; attributes: string; name: string }>();
+  const call = new RegExp(`import\\(\\s*"${IMPORT_MARK}((?:[^"\\\\]|\\\\.)*)"\\s*`, "g");
+  let failed = false;
+  const body = defines.map((d) => {
+    let result = "";
+    let last = 0;
+    for (const m of d.matchAll(call)) {
+      if (m.index < last) continue;
+      const spec = JSON.parse(`"${m[1]}"`) as string;
+      let at = m.index + m[0].length;
+      let attributes = "";
+      if (d[at] === ")") {
+        at++;
+      } else {
+        const open = d[at] === "," ? d.slice(at + 1).search(/\S/) + at + 1 : -1;
+        const close = d[open] === "{" ? braceEnd(d, open) : -1;
+        const found = close < 0 ? null : ATTRIBUTES.exec(d.slice(open, close));
+        const rest = close < 0 ? null : /^\s*(?:,\s*)?\)/.exec(d.slice(close));
+        if (!found || !rest) {
+          problems.push({
+            page,
+            message: `import(${JSON.stringify(spec)}, …): only literal import attributes ({ with: { … } }) can be bundled`,
+          });
+          failed = true;
+          continue;
+        }
+        attributes = found[1] ?? "";
+        at = close + rest[0].length;
+      }
+      const key = `${spec}\0${attributes}`;
+      let entry = imports.get(key);
+      if (!entry) {
+        entry = { spec, attributes, name: `__import${imports.size}` };
+        imports.set(key, entry);
+      }
+      result += `${d.slice(last, m.index)}Promise.resolve(${entry.name})`;
+      last = at;
+    }
+    // What is left marked is `import.meta.resolve("…")`, transpiled to the marked string.
+    return (result + d.slice(last)).replaceAll(`"${IMPORT_MARK}`, '"');
+  });
+  if (!failed && body.some((b) => b.includes(IMPORT_MARK))) {
+    problems.push({ page, message: "a cell imports a module in a form that cannot be bundled" });
+    failed = true;
+  }
+  if (failed) return "";
+  return [
+    `import { define } from "@observablehq/notebook-kit/runtime";`,
+    ...[...imports.values()].map(
+      ({ spec, attributes, name }) =>
+        `import * as ${name} from ${JSON.stringify(spec)}${attributes ? ` with ${attributes}` : ""};`,
+    ),
+    ...body,
+  ].join("\n");
+}
+
 export async function buildPage(
   text: string,
   slug: string,
@@ -157,7 +254,7 @@ export async function buildPage(
   const fm = frontMatter(text);
   const expanded = await expandSnippets(fm.content, project, source, problems);
   const nb = parseMarkdown(expanded.text);
-  const defs = transpileNotebook(nb, new Map());
+  const defs = transpileNotebook(nb, new MarkImports());
   const prose = new Map(nb.cells.map((c) => [c.id, c.value]));
   const parts: string[] = [];
   const defines: string[] = [];
@@ -182,9 +279,7 @@ export async function buildPage(
     tags: frontMatterTags(fm.data.tags, source, problems),
     source,
     html: parts.join("\n"),
-    cellsModule: defines.length
-      ? [`import { define } from "@observablehq/notebook-kit/runtime";`, ...defines].join("\n")
-      : "",
+    cellsModule: cellsModuleOf(defines, source, problems),
     cells: defs
       .filter((c) => c.mode !== "md" && (c.body || c.error))
       .map((c) => ({

@@ -1,0 +1,35 @@
+{
+  "name": "@statewalker/site-preset",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "statewalker's site rules for @statewalker/site-checks: required sections, descriptions and tags, glossary lint against the root glossary, and the default tokens.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/statewalker/statewalker-knowledge.git",
+    "directory": "packages/site-preset"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./tokens.css": "./src/tokens.css",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src"
+  ],
+  "scripts": {
+    "test": "pnpm --filter @statewalker/notebook-build --filter @statewalker/site-checks run build && vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@statewalker/site-checks": "workspace:^"
+  },
+  "devDependencies": {
+    "@statewalker/webrun-files": "catalog:",
+    "@statewalker/webrun-files-mem": "catalog:",
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

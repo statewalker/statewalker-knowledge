@@ -1,12 +1,16 @@
-// The core runs in a browser tab: it bundles for `platform: "browser"` with no Node built-in.
+// The core and its browser host run in a tab: they bundle for `platform: "browser"` with no Node
+// built-in.
 import { fileURLToPath } from "node:url";
 import * as esbuild from "esbuild";
 import { expect, it } from "vitest";
 
-it("bundles the core for the browser without a node:* import", async () => {
+it("bundles the core and the browser host for the browser without a node:* import", async () => {
   const nodeImports: string[] = [];
   const result = await esbuild.build({
-    entryPoints: [fileURLToPath(new URL("../src/index.ts", import.meta.url))],
+    entryPoints: ["../src/index.ts", "../src/hosts/browser.ts"].map((p) =>
+      fileURLToPath(new URL(p, import.meta.url)),
+    ),
+    outdir: "out",
     bundle: true,
     format: "esm",
     platform: "browser",

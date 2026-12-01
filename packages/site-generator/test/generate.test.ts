@@ -1,27 +1,10 @@
 // Seam 1: generate() over in-memory FilesApi projects; assertions on the files it writes.
-import { mkdirSync } from "node:fs";
-import { createRequire } from "node:module";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
-import type { FilesApi } from "@statewalker/webrun-files";
 import { MemFilesApi } from "@statewalker/webrun-files-mem";
-import { NodeFilesApi } from "@statewalker/webrun-files-node";
-import * as esbuild from "esbuild-wasm";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type GenerateResult, generate } from "../src/index.ts";
-import { fixtureFiles } from "./fixture.ts";
-
-const here = dirname(fileURLToPath(import.meta.url));
-const require = createRequire(import.meta.url);
-const themeDir = dirname(require.resolve("@statewalker/site-theme/package.json"));
-const cacheDir = join(here, "../node_modules/.cache/site-generator-packages");
-mkdirSync(cacheDir, { recursive: true });
-
-const read = async (files: FilesApi, path: string) => {
-  const parts: Uint8Array[] = [];
-  for await (const c of files.read(path)) parts.push(c);
-  return new TextDecoder().decode(Buffer.concat(parts));
-};
+import { FIXTURE, fixtureFiles } from "./fixture.ts";
+import { readText as read } from "./read.ts";
+import { seamEnv } from "./seam-env.ts";
 
 describe("generate() over an in-memory project", () => {
   const out = new MemFilesApi();
@@ -31,9 +14,9 @@ describe("generate() over an in-memory project", () => {
     result = await generate({
       source: await fixtureFiles(),
       out,
-      theme: new NodeFilesApi({ rootDir: themeDir }),
-      cache: new NodeFilesApi({ rootDir: cacheDir }),
-      esbuild,
+      theme: seamEnv.theme,
+      cache: seamEnv.cache,
+      esbuild: seamEnv.esbuild,
     });
   }, 300_000);
 
@@ -91,9 +74,9 @@ describe("generate() with static checks", () => {
     const result = await generate({
       source: await fixtureFiles(),
       out,
-      theme: new NodeFilesApi({ rootDir: themeDir }),
-      cache: new NodeFilesApi({ rootDir: cacheDir }),
-      esbuild,
+      theme: seamEnv.theme,
+      cache: seamEnv.cache,
+      esbuild: seamEnv.esbuild,
       check: async ({ files, config }) => {
         seen.push(config.title, String(await files.exists("/site/pages/index.md")));
         return [{ page: "site/pages/index.md", message: "missing snippet" }];
@@ -103,5 +86,39 @@ describe("generate() with static checks", () => {
     expect(result.problems).toEqual([{ page: "site/pages/index.md", message: "missing snippet" }]);
     expect(await out.exists("/index.html")).toBe(false);
     expect(await out.exists("/build.json")).toBe(false);
+  }, 300_000);
+});
+
+describe("generate() with pages whose slugs differ only by '/' and '-'", () => {
+  const cellPage = (title: string, text: string) =>
+    [`---`, `title: ${title}`, `---`, ``, "```js", `html\`<p>${text}</p>\``, "```", ``].join("\n");
+
+  it("gives each page its own script with its own cell code", async () => {
+    const out = new MemFilesApi();
+    const result = await generate({
+      source: await fixtureFiles({
+        ...FIXTURE,
+        "site/pages/a/b.md": cellPage("Slash", "Nested page cell"),
+        "site/pages/a-b.md": cellPage("Dash", "Dashed page cell"),
+      }),
+      out,
+      theme: seamEnv.theme,
+      cache: seamEnv.cache,
+      esbuild: seamEnv.esbuild,
+    });
+    expect(result.problems).toEqual([]);
+    const scriptOf = async (path: string) => {
+      const html = await read(out, path);
+      const src = html.match(/<script type="module" src="(\/_assets\/[^"]+\.js)"/)?.[1];
+      expect(src).toBeDefined();
+      return { src: src!, code: await read(out, src!) };
+    };
+    const nested = await scriptOf("/a/b/index.html");
+    const dashed = await scriptOf("/a-b/index.html");
+    expect(nested.src).not.toBe(dashed.src);
+    expect(nested.code).toContain("Nested page cell");
+    expect(nested.code).not.toContain("Dashed page cell");
+    expect(dashed.code).toContain("Dashed page cell");
+    expect(dashed.code).not.toContain("Nested page cell");
   }, 300_000);
 });

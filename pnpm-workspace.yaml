@@ -11,6 +11,7 @@ catalog:
   "@statewalker/webrun-http-events": "^0.2.1"
   "@statewalker/webrun-files": "^0.12.0"
   "@statewalker/webrun-files-mem": "^0.12.0"
+  "@statewalker/webrun-files-browser": "^0.12.0"
   "@statewalker/webrun-files-node": "^0.12.0"
   "@statewalker/webrun-http-browser": "^0.17.0"
   "@statewalker/webrun-modules": "^0.4.0"
@@ -29,10 +30,10 @@ catalog:
   magic-string: ^1.4.5
   "@jridgewell/remapping": ^2.3.5
   "@jridgewell/trace-mapping": ^0.3.31
-  "@statewalker/webrun-bundler": "^0.2.0"
+  "@statewalker/webrun-bundler": "^0.3.0"
+  "@statewalker/webrun-tailwind": "^0.4.0"
   "@statewalker/webrun-files-composite": "^0.12.0"
   esbuild-wasm: ^0.28.2
-  tailwindcss: 4.3.5
   yaml: ^2.9.1
   "@types/markdown-it": ^14.2.0
   "@types/react": ^19.3.3
@@ -57,4 +58,9 @@ catalogs:
   # 6.0 and the projects use 7 (statewalker-root subjects/sites/research/api-reference-generation.md).
   typedoc:
     typedoc: 0.28.20
+    typescript: 6.0.3
+  # Live cells are type-checked through TypeScript's compiler API with virtual files, which
+  # TypeScript 7 does not ship as a stable API yet (statewalker-root
+  # subjects/sites/research/notebook-cell-validation.md): pinned to the last JavaScript TypeScript.
+  typecheck:
     typescript: 6.0.3

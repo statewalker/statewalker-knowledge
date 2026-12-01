@@ -1,46 +1,54 @@
 // Seam 1 over the prototype's demo project: live cells with workspace packages and site
 // components, data files and loaders, snippets, repository files, navigation and redirects, and
 // the problems a broken `site/` folder reports.
-import { mkdirSync } from "node:fs";
-import { createRequire } from "node:module";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import type { FilesApi } from "@statewalker/webrun-files";
 import { MemFilesApi } from "@statewalker/webrun-files-mem";
-import { NodeFilesApi } from "@statewalker/webrun-files-node";
-import * as esbuild from "esbuild-wasm";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type GenerateResult, generate } from "../src/index.ts";
 import { demoFiles } from "./demo-fixture.ts";
-import { fixtureFiles } from "./fixture.ts";
+import { FIXTURE, fixtureFiles } from "./fixture.ts";
+import { readText as read } from "./read.ts";
+import { seamEnv } from "./seam-env.ts";
 
-const here = dirname(fileURLToPath(import.meta.url));
-const require = createRequire(import.meta.url);
-const themeDir = dirname(require.resolve("@statewalker/site-theme/package.json"));
-const cacheDir = join(here, "../node_modules/.cache/site-generator-packages");
-mkdirSync(cacheDir, { recursive: true });
+/** A string literal of @observablehq/runtime, which every page with cells runs. */
+const RUNTIME_MARKER = "circular definition";
 
-const read = async (files: FilesApi, path: string) => {
-  const parts: Uint8Array[] = [];
-  for await (const c of files.read(path)) parts.push(c);
-  return new TextDecoder().decode(Buffer.concat(parts));
-};
-
-async function build(files: Record<string, string>, out: FilesApi = new MemFilesApi()) {
+async function build(
+  files: Record<string, string | Uint8Array>,
+  out: FilesApi = new MemFilesApi(),
+) {
   return generate({
     source: await fixtureFiles(files),
     out,
-    theme: new NodeFilesApi({ rootDir: themeDir }),
-    cache: new NodeFilesApi({ rootDir: cacheDir }),
-    esbuild,
+    theme: seamEnv.theme,
+    cache: seamEnv.cache,
+    esbuild: seamEnv.esbuild,
   });
 }
 
-/** The page's cell module, as linked from its HTML. */
+/** The page's cell module, as linked from its HTML, with the shared chunks it imports. */
 async function cellModule(out: FilesApi, html: string): Promise<string> {
   const src = html.match(/<script type="module" src="(\/_assets\/[^"]+\.js)"/)?.[1];
   expect(src).toBeDefined();
-  return read(out, src!);
+  const seen = new Set<string>();
+  const load = async (path: string): Promise<string> => {
+    if (seen.has(path)) return "";
+    seen.add(path);
+    const code = await read(out, path);
+    const chunks = [...code.matchAll(/["']\.\/(chunk-[\w-]+\.js)["']/g)].map((m) => m[1]);
+    return [code, ...(await Promise.all(chunks.map((c) => load(`/_assets/${c}`))))].join("\n");
+  };
+  return load(src!);
+}
+
+/** The JavaScript files the build wrote, by name, with their sizes in bytes. */
+async function scripts(out: FilesApi): Promise<Map<string, number>> {
+  const sizes = new Map<string, number>();
+  for await (const e of out.list("/_assets")) {
+    if (!e.name.endsWith(".js")) continue;
+    sizes.set(e.name, new TextEncoder().encode(await read(out, `/_assets/${e.name}`)).length);
+  }
+  return sizes;
 }
 
 describe("the demo project", () => {
@@ -123,6 +131,55 @@ describe("the demo project", () => {
     expect(css).toContain(".gap-3"); // used only by site/components/Counter.tsx
     expect(css).toContain("oklch(0.55 0.17 160)"); // site/theme/overrides.css
   });
+
+  it("puts the code the page modules share in chunks, written once for the whole site", async () => {
+    const sizes = await scripts(out);
+    const chunks = [...sizes.keys()].filter((n) => /^chunk-[\w-]+\.js$/.test(n));
+    console.log(
+      `demo JavaScript: ${sizes.size} files, ${[...sizes.values()].reduce((a, b) => a + b, 0)} bytes`,
+      Object.fromEntries(sizes),
+    );
+    expect(chunks.length).toBeGreaterThan(0);
+    // Every page with cells runs notebook-kit's runtime: its code is in one file, not in each page's.
+    const pages = [
+      "/index.html",
+      "/guide/getting-started/index.html",
+      "/guide/live-cells/index.html",
+      "/guide/data/index.html",
+    ];
+    const entries = new Set<string>();
+    for (const page of pages) {
+      const src = (await read(out, page)).match(/<script type="module" src="\/_assets\/([^"]+)"/);
+      expect(src, page).not.toBeNull();
+      entries.add(src![1]);
+    }
+    expect(entries.size).toBe(pages.length);
+    const runtime: string[] = [];
+    for (const name of sizes.keys()) {
+      if ((await read(out, `/_assets/${name}`)).includes(RUNTIME_MARKER)) runtime.push(name);
+    }
+    expect(runtime).toHaveLength(1);
+    expect(chunks).toContain(runtime[0]);
+    // What a visitor of every page downloads is well below the pages' self-contained bundles.
+    const total = [...sizes.values()].reduce((a, b) => a + b, 0);
+    let closures = 0;
+    for (const page of pages) {
+      closures += new TextEncoder().encode(await cellModule(out, await read(out, page))).length;
+    }
+    expect(total * 2).toBeLessThan(closures);
+  });
+
+  it("keeps a class only this site's component uses out of another site's CSS", async () => {
+    const css = async (files: FilesApi) => {
+      const html = await read(files, "/index.html");
+      const href = html.match(/<link rel="stylesheet" href="(\/_assets\/site-[0-9a-f]+\.css)"/);
+      return read(files, href![1]);
+    };
+    const other = new MemFilesApi();
+    expect((await build(FIXTURE, other)).problems).toEqual([]);
+    expect(await css(out)).toContain(".gap-3"); // site/components/Counter.tsx
+    expect(await css(other)).not.toContain(".gap-3");
+  }, 300_000);
 
   it("writes the config's redirects to _redirects", async () => {
     expect(await read(out, "/_redirects")).toBe(
@@ -228,5 +285,48 @@ describe("a broken site/ folder reports problems", () => {
     expect(await messages({ "site/data/build-stats.json.ts": loader })).toEqual([
       "site/data/build-stats.json.ts: data loader failed: no data today",
     ]);
+  }, 300_000);
+});
+
+describe("imports in cells", () => {
+  const MARK = "site-generator-import:";
+  const withCell = (code: string) => ({
+    ...FIXTURE,
+    "site/pages/imports.md": [`---`, `title: Imports`, `---`, ``, "```js", code, "```", ``].join(
+      "\n",
+    ),
+  });
+
+  it("bundle an import with attributes", async () => {
+    const out = new MemFilesApi();
+    const result = await build(
+      withCell(`import pkg from "react/package.json" with {type: "json"};\ndisplay(pkg.name);`),
+      out,
+    );
+    expect(result.problems).toEqual([]);
+    const code = await cellModule(out, await read(out, "/imports/index.html"));
+    expect(code).toContain("React is a JavaScript library");
+    expect(code).not.toContain(MARK);
+  }, 300_000);
+
+  it("give import.meta.resolve the specifier as written", async () => {
+    const out = new MemFilesApi();
+    const result = await build(
+      withCell(`const where = import.meta.resolve("some-module-name");\ndisplay(where);`),
+      out,
+    );
+    expect(result.problems).toEqual([]);
+    const code = await cellModule(out, await read(out, "/imports/index.html"));
+    expect(code).toContain('"some-module-name"');
+    expect(code).not.toContain(MARK);
+  }, 300_000);
+
+  it("report an import form they cannot bundle, naming the page", async () => {
+    const result = await build(
+      withCell(`const options = {with: {}};\nconst m = await import("htl", options);\ndisplay(m);`),
+    );
+    expect(result.problems).toHaveLength(1);
+    expect(result.problems[0]).toMatchObject({ page: "site/pages/imports.md" });
+    expect(result.problems[0]!.message).toContain('import("htl", …)');
   }, 300_000);
 });

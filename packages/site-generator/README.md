@@ -33,10 +33,16 @@ by the host.
 3. `site/data/` files are copied to `/data/`; a loader `name.ext.ts` runs at build time with
    `{ files, fetch }` (`files` is `site/`) and its result is written as `/data/name.ext`.
 4. The theme's `Layout` is bundled once and rendered per page with `react-dom/server`.
-5. Each page with live cells gets one module of notebook-kit `define()` calls, bundled by
-   webrun-bundler with pinned packages (`PINS`).
-6. Tailwind compiles only the classes the theme, the site's components and the pages use, over
-   the theme's tokens and the site's `themeOverride`.
+5. Each page with live cells gets one module of notebook-kit `define()` calls (the cells'
+   imports made static imports of it). webrun-bundler bundles these modules and the tag filter in
+   one run with pinned packages (`PINS`): what two or more import (the notebook runtime, React,
+   Plot…) goes to shared `chunk-<hash>.js` files beside them in `/_assets/`, so it is shipped once
+   for the site, and what notebook-kit loads on first use stays in chunks of its own. The demo
+   fixture's JavaScript went from 4.77 MB (four self-contained page bundles) to 1.19 MB in all,
+   of which a page loads 54 to 281 KB before any lazy chunk.
+6. webrun-tailwind (used-classes mode, its own copy of Tailwind's stylesheets) compiles only the
+   classes the theme, the site's components and the pages use, over notebook-kit's styles, the
+   theme's tokens and the site's `themeOverride`.
 7. Front-matter `tags` must come from the config's `tags` vocabulary (an undeclared tag is a
    problem). Each tag gets a page at `/tags/<tag>/`, and `/tags/` lists them with a filter.
 8. Every page's head carries the description, canonical URL, Open Graph and Twitter tags, one
@@ -61,16 +67,42 @@ Missing snippet files or regions, cell syntax errors, nav entries naming no page
 A preview build (`preview: true`, `--preview`) is marked `noindex` three ways: a robots meta on
 every page, `X-Robots-Tag: noindex` in `_headers` and `Disallow: /` in `robots.txt`.
 
-The browser host follows in a later ticket of the spec
-statewalker-root#490.
+## In a browser tab
+
+`@statewalker/site-generator/browser` builds a site in a tab, for previews:
+
+```ts
+import { generateInBrowser, opfsFolder } from "@statewalker/site-generator/browser";
+
+const { out, problems } = await generateInBrowser({
+  wasmURL: "/esbuild.wasm", // esbuild-wasm's esbuild.wasm, served by the page
+  source, // the project, as a FilesApi
+  theme, // the theme package's files
+  cache: await opfsFolder("site-generator-packages"), // kept between visits; default: memory
+});
+```
+
+esbuild-wasm is initialized once per page. Packages come from registry.npmjs.org through the tab's
+`fetch` (the registry sends CORS headers). A tab cannot clone a repository from disk or run
+TypeDoc: the page hands over the project as a FilesApi (files a host fetched, or a commit read
+through a CORS proxy) and, for API reference pages, a `typedoc` runner of its own. `out` defaults
+to an in-memory FilesApi; `opfsFolder(path)` gives a folder of the origin private file system.
 
 ## Tests
 
 - `pnpm test`: `generate()` over an in-memory project (Seam 1), and a browser bundle of the core
-  that must not import `node:*`. The first run fetches packages from the npm registry into
+  and the browser host that must not import `node:*`. The suite reads its host through
+  `test/seam-env.ts` and imports nothing from Node, so it can run in a tab too. The first run fetches packages from the npm registry into
   `node_modules/.cache/site-generator-packages`.
   `test/fixtures/demo-repo` is the prototype's demo project, built whole and in broken variants.
 - `pnpm test:browser`: builds the fixtures with the CLI, serves them with their `_headers`
   applied and opens them in Chromium (Playwright): cells run, inputs drive them, data renders,
   nothing is fetched off-origin, no console error or CSP violation, dark mode and phone width
   work. `SITE_SCREENSHOT=page.png` and `SITE_SCREENSHOTS=<path prefix>` keep screenshots.
+  It also runs the Seam 1 suite inside Chromium (`test-browser/runner/`: the suite bundled with
+  `vitest` mapped to a small collector and `seam-env.ts` to a tab's host) and checks it runs the
+  tests the same collector finds when Node loads the files, all passing; and it builds the demo
+  project with the browser host into OPFS and compares it with a Node build byte for byte, apart
+  from build metadata (`build.json`'s time and package counts, the demo loader's time and
+  runtime). Chromium in the test container does not see the session's proxy, so the tab's
+  registry requests are answered from Node.
