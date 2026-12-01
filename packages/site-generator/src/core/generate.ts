@@ -46,8 +46,15 @@ export interface GenerateOptions {
   fetch?: typeof fetch;
   /** A preview build: marked `noindex` (meta, `X-Robots-Tag`, `Disallow: /`), no statistics. */
   preview?: boolean;
+  /** The repository built from, as `build.json` records it. */
   repo?: string;
+  /** The commit built from, as `build.json` records it. */
   commit?: string;
+  /**
+   * Statistics for this build, in place of the config's `analytics` (the central build's
+   * registry gives each site its website id).
+   */
+  analytics?: SiteConfig["analytics"];
   log?: (msg: string) => void;
   /**
    * Static checks run on the project once its config is loaded, before anything is built; the
@@ -169,6 +176,7 @@ export async function generate(o: GenerateOptions): Promise<GenerateResult> {
       problems.push({ page: "site.config.ts", message: `package ${name}: ${entry} not found` });
     ws.aliases[name] = `/project/${entry}`;
   }
+  if (o.analytics) config.analytics = o.analytics;
   // The statistics script: its origin goes into the CSP, so it must be an absolute http(s) URL.
   if (config.analytics && !isHttpUrl(config.analytics.src)) {
     problems.push({

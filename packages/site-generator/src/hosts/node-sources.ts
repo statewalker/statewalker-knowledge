@@ -1,0 +1,97 @@
+/**
+ * The Node side of reading sites from a registry: the registry read from a path or an http(s)
+ * URL, local repositories read from disk (with the commit their checkout is at, read through
+ * webrun-vcs, no native git), bare clones kept in one folder per repository, and private remotes'
+ * tokens taken out of the environment before any build runs, so only the git fetcher holds them.
+ */
+import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { createGitFilesBackend } from "@statewalker/vcs-store-files";
+import { NodeFilesApi } from "@statewalker/webrun-files-node";
+import { isGitUrl, parseSiteRegistry, type SiteRegistry } from "../sources/registry.ts";
+import type { SourceHost } from "../sources/site-source.ts";
+
+export interface LoadedRegistry {
+  registry: SiteRegistry;
+  /** The folder local paths are relative to: the registry file's, or the current directory. */
+  base: string;
+}
+
+export async function loadRegistry(uri: string): Promise<LoadedRegistry> {
+  if (isGitUrl(uri)) {
+    const response = await fetch(uri);
+    if (!response.ok) throw new Error(`${uri}: HTTP ${response.status}`);
+    return { registry: parseSiteRegistry(await response.text()), base: process.cwd() };
+  }
+  const path = resolve(uri.startsWith("file://") ? new URL(uri).pathname : uri);
+  return { registry: parseSiteRegistry(readFileSync(path, "utf8")), base: dirname(path) };
+}
+
+/** The local repositories a registry names, resolved: the folders an `--out` must not hold. */
+export function localRepositories({ registry, base }: LoadedRegistry): string[] {
+  const dirs: string[] = [];
+  for (const site of registry.sites) {
+    for (const spec of [site, ...Object.values(site.sources ?? {})]) {
+      if (!isGitUrl(spec.repo)) dirs.push(resolve(base, spec.repo));
+    }
+  }
+  return dirs;
+}
+
+/**
+ * Removes every variable the registry names as a token from `env` and returns them: build-time
+ * code (data loaders, the config) runs in this process and must not find them there.
+ */
+export function takeTokens(registry: SiteRegistry, env: NodeJS.ProcessEnv): Map<string, string> {
+  const tokens = new Map<string, string>();
+  for (const site of registry.sites) {
+    for (const spec of [site, ...Object.values(site.sources ?? {})]) {
+      const name = spec.tokenEnv;
+      if (name === undefined || tokens.has(name)) continue;
+      const value = env[name];
+      delete env[name];
+      if (value) tokens.set(name, value);
+    }
+  }
+  return tokens;
+}
+
+/** The commit a local checkout's HEAD is at, or undefined when it is no git checkout. */
+async function localCommit(dir: string): Promise<string | undefined> {
+  const gitDir = join(dir, ".git");
+  if (!existsSync(gitDir) || !statSync(gitDir).isDirectory()) return undefined;
+  try {
+    const { history } = await createGitFilesBackend({
+      files: new NodeFilesApi({ rootDir: gitDir }),
+      gitDir: ".",
+    });
+    const head = (await history.refs.resolve("HEAD")) as { objectId?: string } | undefined;
+    return head?.objectId;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Bare clones in `reposDir/<url, encoded>/`. */
+export function nodeSourceHost(opts: {
+  base: string;
+  reposDir: string;
+  tokens: Map<string, string>;
+  log?: (message: string) => void;
+}): SourceHost {
+  return {
+    async local(repo) {
+      const dir = resolve(opts.base, repo);
+      if (!existsSync(dir) || !statSync(dir).isDirectory())
+        throw new Error(`${repo}: no such folder (${dir})`);
+      return { files: new NodeFilesApi({ rootDir: dir }), commit: await localCommit(dir) };
+    },
+    async store(url) {
+      const dir = join(opts.reposDir, encodeURIComponent(url));
+      mkdirSync(dir, { recursive: true });
+      return new NodeFilesApi({ rootDir: dir });
+    },
+    token: (name) => opts.tokens.get(name),
+    log: opts.log,
+  };
+}

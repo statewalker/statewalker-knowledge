@@ -7,6 +7,8 @@ Private until the kit's first release.
 
 ```sh
 site-generator build path/to/project --out dist [--preview]
+site-generator build-all sites.json --out dist [--repos dir] [--preview]
+site-generator build sites.json --site <name> --out dist [--repos dir] [--preview]
 site-generator init path/to/project [--title name]
 ```
 
@@ -66,13 +68,59 @@ by the host.
     names `sitemap.xml`, which lists every page and tag page (both need the config's `url`).
     Live cells run under that CSP: the pinned htl and d3-dsv are patched as they load
     (`src/core/csp-safe.ts`), so no inline handler is parsed and no row is built with `eval`.
-11. `build.json` records the pages and their cells.
+11. `build.json` records the repository and commit built from, the build time, the pages and
+    their cells.
 
 Missing snippet files or regions, cell syntax errors, nav entries naming no page, missing
 `packages` or `repoFiles` entries, failing loaders and undeclared tags are returned as `problems`.
 
 A preview build (`preview: true`, `--preview`) is marked `noindex` three ways: a robots meta on
 every page, `X-Robots-Tag: noindex` in `_headers` and `Disallow: /` in `robots.txt`.
+
+## Sites from a registry
+
+`build-all <uri>` builds every site of a registry into `<out>/<name>/`, `build <uri> --site <name>`
+one of them. The registry (`sites.json`) is plain JSON read from a path or an `http(s)://` URL:
+
+```json
+{
+  "defaults": { "statistics": { "src": "https://stats.statewalker.com/script.js" } },
+  "sites": [
+    {
+      "name": "httpeers",
+      "repo": "https://github.com/statewalker/httpeers.git",
+      "ref": "main",
+      "path": ".",
+      "domain": "httpeers.com",
+      "demos": ["demo.httpeers.com"],
+      "sources": { "root": "https://github.com/statewalker/statewalker-root.git" },
+      "statistics": "<umami website id>",
+      "tokenEnv": "SITES_HTTPEERS_TOKEN"
+    }
+  ]
+}
+```
+
+- `repo` is a git URL (smart HTTP) or a local path, relative to the registry's folder. A git
+  repository is kept as a webrun-vcs bare clone under `--repos` (default
+  `~/.cache/statewalker-site-generator/repos`), fetched incrementally (depth 1) on every run and
+  read through `commitFilesApi`, with no checkout and no native git. A local path is read as it
+  is; `build.json` gets its checkout's commit when it is one.
+- `ref` (git only) is a branch, a tag or a full ref; by default the remote's HEAD. `path` is the
+  folder of the repository that holds `site/`.
+- `sources` mounts more repositories (a URL or path, or `{ repo, ref, path, tokenEnv }`)
+  read-only under `sources/<name>/`: snippets, the preset (the root glossary under
+  `sources/root/`) and the checks read them there.
+- `tokenEnv` names the environment variable holding a private remote's token. The CLI takes every
+  such variable out of its environment before anything is built and hands the tokens to the git
+  fetcher only (HTTP Basic, `x-access-token`), so the config, loaders and page code never see them.
+  A URL carrying credentials is refused.
+- `statistics` with `defaults.statistics.src` sets the build's `analytics` (Umami).
+- API reference pages need TypeDoc on disk: a git site's `api` packages are reported as problems
+  until the generator runs TypeDoc over a commit.
+
+The core does the same over any FilesApi (`openSite(entry, host)`, `openGitSource`,
+`parseSiteRegistry`); the CLI supplies the Node host (`src/hosts/node-sources.ts`).
 
 ## In a browser tab
 
@@ -102,6 +150,10 @@ to an in-memory FilesApi; `opfsFolder(path)` gives a folder of the origin privat
   `test/seam-env.ts` and imports nothing from Node, so it can run in a tab too. The first run fetches packages from the npm registry into
   `node_modules/.cache/site-generator-packages`.
   `test/fixtures/demo-repo` is the prototype's demo project, built whole and in broken variants.
+- `pnpm test` also covers sources and the registry CLI: `openGitSource` and `build-all`/`build
+  --site` against native `git http-backend` behind a loopback server (`test/git-server.ts`;
+  needs `git` on `PATH`), and one live clone of a public GitHub repository
+  (`SITE_GENERATOR_OFFLINE=1` skips it).
 - `pnpm test:browser`: builds the fixtures with the CLI, serves them with their `_headers`
   applied and opens them in Chromium (Playwright): cells run, inputs drive them, data renders,
   nothing is fetched off-origin, no console error or CSP violation, dark mode and phone width

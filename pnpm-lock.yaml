@@ -30,6 +30,18 @@ catalogs:
     '@statewalker/db-duckdb-browser':
       specifier: ^0.1.1
       version: 0.1.8
+    '@statewalker/vcs-core':
+      specifier: ^0.15.1
+      version: 0.15.1
+    '@statewalker/vcs-store-files':
+      specifier: ^0.15.1
+      version: 0.15.1
+    '@statewalker/vcs-transport':
+      specifier: ^0.17.0
+      version: 0.17.0
+    '@statewalker/vcs-workspace':
+      specifier: ^0.17.0
+      version: 0.17.0
     '@statewalker/webrun-bundler':
       specifier: ^0.3.0
       version: 0.3.0
@@ -117,6 +129,19 @@ catalogs:
     yaml:
       specifier: ^2.9.1
       version: 2.9.1
+  peers:
+    '@statewalker/webrun-builder':
+      specifier: ^0.5.0
+      version: 0.5.0
+    '@statewalker/webrun-files':
+      specifier: ^0.12.0
+      version: 0.12.0
+    '@statewalker/webrun-modules':
+      specifier: ^0.4.0
+      version: 0.4.0
+    '@statewalker/webrun-site-builder':
+      specifier: ^0.3.0
+      version: 0.3.0
   pinned:
     playwright:
       specifier: 1.63.0
@@ -151,7 +176,7 @@ importers:
         version: 7.0.2
       vitest:
         specifier: 'catalog:'
-        version: 5.0.3(@types/node@26.6.4)(jsdom@30.1.2)(vite@8.3.2(@types/node@26.6.4)(esbuild@0.28.2)(yaml@2.9.1))
+        version: 5.0.3(@types/node@26.6.4)(jsdom@30.1.2(@noble/hashes@2.4.0))(vite@8.3.2(@types/node@26.6.4)(esbuild@0.28.2)(yaml@2.9.1))
 
   apps/demo:
     dependencies:
@@ -172,7 +197,7 @@ importers:
         version: 0.4.0
       jsdom:
         specifier: 'catalog:'
-        version: 30.1.2
+        version: 30.1.2(@noble/hashes@2.4.0)
 
   packages/notebook-build:
     dependencies:
@@ -227,7 +252,7 @@ importers:
         version: 0.28.2
       jsdom:
         specifier: 'catalog:'
-        version: 30.1.2
+        version: 30.1.2(@noble/hashes@2.4.0)
       playwright:
         specifier: 'catalog:'
         version: 1.63.0
@@ -239,7 +264,7 @@ importers:
         version: 7.0.2
       vitest:
         specifier: 'catalog:'
-        version: 5.0.3(@types/node@26.6.4)(jsdom@30.1.2)(vite@8.3.2(@types/node@26.6.4)(esbuild@0.28.2)(yaml@2.9.1))
+        version: 5.0.3(@types/node@26.6.4)(jsdom@30.1.2(@noble/hashes@2.4.0))(vite@8.3.2(@types/node@26.6.4)(esbuild@0.28.2)(yaml@2.9.1))
 
   packages/notebook-db:
     devDependencies:
@@ -278,7 +303,7 @@ importers:
         version: 7.0.2
       vitest:
         specifier: 'catalog:'
-        version: 5.0.3(@types/node@26.6.4)(jsdom@30.1.2)(vite@8.3.2(@types/node@26.6.4)(esbuild@0.28.2)(yaml@2.9.1))
+        version: 5.0.3(@types/node@26.6.4)(jsdom@30.1.2(@noble/hashes@2.4.0))(vite@8.3.2(@types/node@26.6.4)(esbuild@0.28.2)(yaml@2.9.1))
 
   packages/notebook-site:
     dependencies:
@@ -315,7 +340,7 @@ importers:
         version: 7.0.2
       vitest:
         specifier: 'catalog:'
-        version: 5.0.3(@types/node@26.6.4)(jsdom@30.1.2)(vite@8.3.2(@types/node@26.6.4)(esbuild@0.28.2)(yaml@2.9.1))
+        version: 5.0.3(@types/node@26.6.4)(jsdom@30.1.2(@noble/hashes@2.4.0))(vite@8.3.2(@types/node@26.6.4)(esbuild@0.28.2)(yaml@2.9.1))
 
   packages/notebook-typecheck:
     dependencies:
@@ -331,7 +356,7 @@ importers:
         version: 26.6.4
       vitest:
         specifier: 'catalog:'
-        version: 5.0.3(@types/node@26.6.4)(jsdom@30.1.2)(vite@8.3.2(@types/node@26.6.4)(esbuild@0.28.2)(yaml@2.9.1))
+        version: 5.0.3(@types/node@26.6.4)(jsdom@30.1.2(@noble/hashes@2.4.0))(vite@8.3.2(@types/node@26.6.4)(esbuild@0.28.2)(yaml@2.9.1))
 
   packages/site-api-reference:
     dependencies:
@@ -353,7 +378,7 @@ importers:
         version: 26.6.4
       vitest:
         specifier: 'catalog:'
-        version: 5.0.3(@types/node@26.6.4)(jsdom@30.1.2)(vite@8.3.2(@types/node@26.6.4)(esbuild@0.28.2)(yaml@2.9.1))
+        version: 5.0.3(@types/node@26.6.4)(jsdom@30.1.2(@noble/hashes@2.4.0))(vite@8.3.2(@types/node@26.6.4)(esbuild@0.28.2)(yaml@2.9.1))
 
   packages/site-checks:
     dependencies:
@@ -390,7 +415,7 @@ importers:
         version: 7.0.2
       vitest:
         specifier: 'catalog:'
-        version: 5.0.3(@types/node@26.6.4)(jsdom@30.1.2)(vite@8.3.2(@types/node@26.6.4)(esbuild@0.28.2)(yaml@2.9.1))
+        version: 5.0.3(@types/node@26.6.4)(jsdom@30.1.2(@noble/hashes@2.4.0))(vite@8.3.2(@types/node@26.6.4)(esbuild@0.28.2)(yaml@2.9.1))
 
   packages/site-generator:
     dependencies:
@@ -412,6 +437,18 @@ importers:
       '@statewalker/site-theme':
         specifier: workspace:^
         version: link:../site-theme
+      '@statewalker/vcs-core':
+        specifier: 'catalog:'
+        version: 0.15.1
+      '@statewalker/vcs-store-files':
+        specifier: 'catalog:'
+        version: 0.15.1
+      '@statewalker/vcs-transport':
+        specifier: 'catalog:'
+        version: 0.17.0
+      '@statewalker/vcs-workspace':
+        specifier: 'catalog:'
+        version: 0.17.0
       '@statewalker/webrun-bundler':
         specifier: 'catalog:'
         version: 0.3.0(esbuild-wasm@0.28.2)
@@ -463,7 +500,7 @@ importers:
         version: 7.0.2
       vitest:
         specifier: 'catalog:'
-        version: 5.0.3(@types/node@26.6.4)(jsdom@30.1.2)(vite@8.3.2(@types/node@26.6.4)(esbuild@0.28.2)(yaml@2.9.1))
+        version: 5.0.3(@types/node@26.6.4)(jsdom@30.1.2(@noble/hashes@2.4.0))(vite@8.3.2(@types/node@26.6.4)(esbuild@0.28.2)(yaml@2.9.1))
 
   packages/site-preset:
     dependencies:
@@ -485,7 +522,7 @@ importers:
         version: 7.0.2
       vitest:
         specifier: 'catalog:'
-        version: 5.0.3(@types/node@26.6.4)(jsdom@30.1.2)(vite@8.3.2(@types/node@26.6.4)(esbuild@0.28.2)(yaml@2.9.1))
+        version: 5.0.3(@types/node@26.6.4)(jsdom@30.1.2(@noble/hashes@2.4.0))(vite@8.3.2(@types/node@26.6.4)(esbuild@0.28.2)(yaml@2.9.1))
 
   packages/site-theme:
     devDependencies:
@@ -509,7 +546,7 @@ importers:
         version: 7.0.2
       vitest:
         specifier: 'catalog:'
-        version: 5.0.3(@types/node@26.6.4)(jsdom@30.1.2)(vite@8.3.2(@types/node@26.6.4)(esbuild@0.28.2)(yaml@2.9.1))
+        version: 5.0.3(@types/node@26.6.4)(jsdom@30.1.2(@noble/hashes@2.4.0))(vite@8.3.2(@types/node@26.6.4)(esbuild@0.28.2)(yaml@2.9.1))
 
 packages:
 
@@ -952,6 +989,10 @@ packages:
     resolution: {integrity: sha512-6QEf6yqFbETdwGITKq57aYoPfX/3K8XFNwsAlx0C1M7o8cb79sv1M3w+tWuWvIcSbNqrLF7OD7YpZMVVz335hQ==}
     engines: {node: '>=20.0.0'}
 
+  '@noble/hashes@2.4.0':
+    resolution: {integrity: sha512-X5XaVWZIBCT7HHZGm5I7ZQXDwLG+bGXuSrMQAW+7Zvl87h1kmc1ZB1VSRJcpUfoUrGQp4Fkoxm5kZ+Ms+aW+eA==}
+    engines: {node: '>= 20.19.0'}
+
   '@observablehq/inspector@5.0.1':
     resolution: {integrity: sha512-euwWxwDa6KccU4G3D2JBD7GI/2McJh/z7HHEzJKbj2TDa7zhI37eTbTxiwE9rgTWBagvVBel+hAmnJRYBYOv2Q==}
 
@@ -1115,6 +1156,24 @@ packages:
   '@statewalker/db-duckdb-browser@0.1.8':
     resolution: {integrity: sha512-byBLQUWh0F2IGg5dlCLJXLcmateruCGHhFoK5P2+SBZjNBgqX7BZpsUeBk2ZByO2Vnh2ZMYmEgLot0M6AvtJeA==}
 
+  '@statewalker/vcs-core@0.15.1':
+    resolution: {integrity: sha512-djFv34E9ACBO3dYrElsasbZu99OLHsmmvp/cgeEmynhQ6PyRYiD7/T6S5Co8VsZz/DEdmZGLMWqP1Uc2q7b51Q==}
+
+  '@statewalker/vcs-store-files@0.15.1':
+    resolution: {integrity: sha512-Tsx04riFG1N/XvzNfX/ErsLTdwepf7HWY5j3bSCrTfo/P4qWjUY8Is6PtSE/pe1yEfnuc6nitrw6Tylv5wJeYw==}
+
+  '@statewalker/vcs-transport@0.17.0':
+    resolution: {integrity: sha512-LijOIldTcJf+cwfSYLqL9uhfvWO/FfnJ39JaioNVLrZ66tNJqRF+51CsXfXJoX0DUvAphDerYobg9mOZVvHtYA==}
+
+  '@statewalker/vcs-utils@0.12.2':
+    resolution: {integrity: sha512-q5ra/cQNrwO6KHA37OilSkMNidvJAO97v8cIk4uodxqFRoitqUBv9+J58HNLfGda4bQ3emfRvJN+hyAVuQKUpA==}
+
+  '@statewalker/vcs-working-tree@0.15.1':
+    resolution: {integrity: sha512-GFCtxrMUr7YLdWNHn854O46b+C/78JRWXUdh4tU1zJrGO4rz41qRCjxGAVwbRgGPxupbcvn5bdMrLW2HxSLCPg==}
+
+  '@statewalker/vcs-workspace@0.17.0':
+    resolution: {integrity: sha512-uv8EVzqrpy3bL1yko4vOgMZLSDZ+U0cEOgi1rgSr9d4JhW6R7lgHCRtd9gr3f0Xp9Mp+iGMGpW+4PCSCHZxeBw==}
+
   '@statewalker/webrun-builder@0.5.0':
     resolution: {integrity: sha512-980UYXm+KDHX9jROnKKxBdcOZgusyjO5aF2iYQY4TEKFW6HriLa6DQfEhRFgLSWY7bnpV/fBpP8PBWzQ8lXCbQ==}
 
@@ -1122,6 +1181,9 @@ packages:
     resolution: {integrity: sha512-z9cECgbUhtQ+KF3TB3qfSE5wgYJUih2iovt9MmA5hN/TPhWxzlDmMOIAFuCIvYRkKipbE8Te9BWFBRwU1bqNiQ==}
     peerDependencies:
       esbuild-wasm: ^0.28.0
+
+  '@statewalker/webrun-content-store@0.3.0':
+    resolution: {integrity: sha512-rcepRgn25atLduPkvmW8YtGsEWlt8/3/Trc+LtFexi4XS1CbtAIbvVmVW9aVqSLQLHwjPg2CwASWzfKwM3PkIA==}
 
   '@statewalker/webrun-files-browser@0.12.0':
     resolution: {integrity: sha512-HZhkQAHM3qGE77VlKvRdFxA5xHx4Do+4gOTF7Jm0omi6OHDNyUYpDKEmSKXweWFtMtmpqHtuP2r9qjW6w1PAbg==}
@@ -1135,6 +1197,9 @@ packages:
   '@statewalker/webrun-files-node@0.12.0':
     resolution: {integrity: sha512-csbL7FFDwvizDTLEEYEBQmCzRinlX5MI32RJjmxuzCzz5i49qkVkc/znbYwZ4Zm13R+baQ9yqbR2RsnhCjq9EA==}
 
+  '@statewalker/webrun-files-sync@0.3.0':
+    resolution: {integrity: sha512-qDz9cMw0KRitgzNoVgFsAEzZujqRF/NXUbHGEwQfgY/87Gt7gu65BHI3yHAeZsbz30QfTMH1THgmr66Kcwf57g==}
+
   '@statewalker/webrun-files@0.12.0':
     resolution: {integrity: sha512-8Ygw0JjouDAJ2nNXx8plZkZQ/Pesfdmdtrsyi97sArvjAmzyZ4xZ2e3eyqXEt4MUlc6oG4Q7bVnOvzzQpVWMaA==}
 
@@ -1146,6 +1211,9 @@ packages:
 
   '@statewalker/webrun-http-streams@0.8.2':
     resolution: {integrity: sha512-bCEmDUSmXJmduNsn6eLj0Yv7HmfBNpNR3DUqA2Zndtd4Ct+WYVWlcxtblTQXH/eBRDoekRj8xyR1sJo5O3SRYw==}
+
+  '@statewalker/webrun-merge@0.3.0':
+    resolution: {integrity: sha512-a7n4SV0gBxbyALlDBpWab/ZXSqTuThJJ96CWHzYEzQYMkuUSqKezEzYDHoCyzfxDIjZILgluXxQIMy0Cqa02cg==}
 
   '@statewalker/webrun-modules@0.4.0':
     resolution: {integrity: sha512-F0h6bHGQwxXiXBayjeWzMddf+5C9VGHfW8sRZCKGLeZB4Q71Dv2Jg+GOzz9zmwCDrNoEVZFk3G4UlskHFpqY8Q==}
@@ -1162,6 +1230,9 @@ packages:
     resolution: {integrity: sha512-tSIg2HaWZ7VCJWCwt1q6rzwEoF9ICyBK3YaeUc6M8keqnL6RSqwgPflIqofzE36P/6FEYosB+aTc0vlF0iA4YA==}
     peerDependencies:
       '@statewalker/webrun-files': ^0.12.0
+
+  '@statewalker/webrun-storage@0.3.0':
+    resolution: {integrity: sha512-wesw3JZy4CAe3iaZESPAPPlfqhQOZ4gN2OGeD0jG9gU+6a+LU+mg0xN3HmDaM0ZBKUWDrVP+1BPEJnASgGvJHQ==}
 
   '@statewalker/webrun-streams@0.6.2':
     resolution: {integrity: sha512-MF3gqrjPi5wdgvgtWHd4IuTgjPr0vEU23Mugf4pL+nw3ufYFT58HgT8o86bPAyuvtM8KcDavyCE24iBhjqiMjg==}
@@ -2021,6 +2092,9 @@ packages:
   package-manager-detector@1.8.0:
     resolution: {integrity: sha512-yQA4H19AmPEoMUeavPMDIe1higySl/gH/yaQrkT/s07Qp+7pp2hYz30N3z2l5BkjVkF9Ow6o0wjJamm2y7Sn0A==}
 
+  pako@3.0.3:
+    resolution: {integrity: sha512-tmrebBBYI5FOw8QICGwJNqE8fotC8R+gwcxOvoFNv+GKehOI6Lc6YBolNcQNnC4v96l1wt7rh102ifD4kVeZAQ==}
+
   parse5@7.3.0:
     resolution: {integrity: sha512-IInvU7fabl34qmi9gY8XOVxhYyMyuH2xUNpb2q8/Y+7552KlejkRvqvD19nMoUW/uQGGbqNpA6Tufu5FL5BZgw==}
 
@@ -2815,7 +2889,9 @@ snapshots:
   '@esbuild/win32-x64@0.28.2':
     optional: true
 
-  '@exodus/bytes@1.16.0': {}
+  '@exodus/bytes@1.16.0(@noble/hashes@2.4.0)':
+    optionalDependencies:
+      '@noble/hashes': 2.4.0
 
   '@fontsource-variable/inter@5.3.0': {}
 
@@ -2905,6 +2981,8 @@ snapshots:
       jju: 1.4.0
       tinyglobby: 0.2.17
       yaml: 2.9.1
+
+  '@noble/hashes@2.4.0': {}
 
   '@observablehq/inspector@5.0.1':
     dependencies:
@@ -3050,6 +3128,47 @@ snapshots:
       '@duckdb/duckdb-wasm': 1.33.1-dev65.0
       '@statewalker/db-api': 0.1.7
 
+  '@statewalker/vcs-core@0.15.1':
+    dependencies:
+      '@statewalker/vcs-utils': 0.12.2
+      '@statewalker/webrun-storage': 0.3.0
+
+  '@statewalker/vcs-store-files@0.15.1':
+    dependencies:
+      '@statewalker/vcs-core': 0.15.1
+      '@statewalker/vcs-utils': 0.12.2
+      '@statewalker/vcs-working-tree': 0.15.1
+
+  '@statewalker/vcs-transport@0.17.0':
+    dependencies:
+      '@statewalker/vcs-core': 0.15.1
+      '@statewalker/vcs-utils': 0.12.2
+      '@statewalker/webrun-http-streams': 0.8.2
+      '@statewalker/webrun-rpc': 0.15.2
+      '@statewalker/webrun-streams': 0.6.2
+
+  '@statewalker/vcs-utils@0.12.2':
+    dependencies:
+      '@noble/hashes': 2.4.0
+      '@statewalker/webrun-files': 0.12.0
+      '@statewalker/webrun-files-mem': 0.12.0
+      pako: 3.0.3
+
+  '@statewalker/vcs-working-tree@0.15.1':
+    dependencies:
+      '@statewalker/vcs-core': 0.15.1
+      '@statewalker/vcs-utils': 0.12.2
+
+  '@statewalker/vcs-workspace@0.17.0':
+    dependencies:
+      '@statewalker/vcs-core': 0.15.1
+      '@statewalker/vcs-transport': 0.17.0
+      '@statewalker/vcs-utils': 0.12.2
+      '@statewalker/vcs-working-tree': 0.15.1
+      '@statewalker/webrun-content-store': 0.3.0
+      '@statewalker/webrun-files': 0.12.0
+      '@statewalker/webrun-files-sync': 0.3.0
+
   '@statewalker/webrun-builder@0.5.0':
     dependencies:
       '@statewalker/webrun-files': 0.12.0
@@ -3060,6 +3179,11 @@ snapshots:
       '@statewalker/webrun-modules': 0.4.0
       esbuild-wasm: 0.28.2
       resolve.exports: 2.0.3
+
+  '@statewalker/webrun-content-store@0.3.0':
+    dependencies:
+      '@statewalker/webrun-files': 0.12.0
+      '@statewalker/webrun-storage': 0.3.0
 
   '@statewalker/webrun-files-browser@0.12.0':
     dependencies:
@@ -3077,6 +3201,11 @@ snapshots:
     dependencies:
       '@statewalker/webrun-files': 0.12.0
 
+  '@statewalker/webrun-files-sync@0.3.0':
+    dependencies:
+      '@statewalker/webrun-files': 0.12.0
+      '@statewalker/webrun-merge': 0.3.0
+
   '@statewalker/webrun-files@0.12.0': {}
 
   '@statewalker/webrun-http-browser@0.17.2':
@@ -3091,6 +3220,10 @@ snapshots:
   '@statewalker/webrun-http-streams@0.8.2':
     dependencies:
       '@statewalker/webrun-streams': 0.6.2
+
+  '@statewalker/webrun-merge@0.3.0':
+    dependencies:
+      '@statewalker/webrun-files': 0.12.0
 
   '@statewalker/webrun-modules@0.4.0':
     dependencies:
@@ -3121,6 +3254,10 @@ snapshots:
       '@statewalker/webrun-files-mem': 0.12.0
       '@statewalker/webrun-http-browser': 0.17.2
       '@statewalker/webrun-site-builder': 0.3.0(@statewalker/webrun-files@0.12.0)
+
+  '@statewalker/webrun-storage@0.3.0':
+    dependencies:
+      '@statewalker/webrun-files': 0.12.0
 
   '@statewalker/webrun-streams@0.6.2': {}
 
@@ -3451,10 +3588,10 @@ snapshots:
       whatwg-mimetype: 4.0.0
       whatwg-url: 14.2.0
 
-  data-urls@8.0.0:
+  data-urls@8.0.0(@noble/hashes@2.4.0):
     dependencies:
       whatwg-mimetype: 5.0.0
-      whatwg-url: 17.2.0
+      whatwg-url: 17.2.0(@noble/hashes@2.4.0)
     transitivePeerDependencies:
       - '@noble/hashes'
 
@@ -3602,9 +3739,9 @@ snapshots:
     dependencies:
       whatwg-encoding: 3.1.1
 
-  html-encoding-sniffer@7.0.0:
+  html-encoding-sniffer@7.0.0(@noble/hashes@2.4.0):
     dependencies:
-      '@exodus/bytes': 1.16.0
+      '@exodus/bytes': 1.16.0(@noble/hashes@2.4.0)
     transitivePeerDependencies:
       - '@noble/hashes'
 
@@ -3667,17 +3804,17 @@ snapshots:
       - supports-color
       - utf-8-validate
 
-  jsdom@30.1.2:
+  jsdom@30.1.2(@noble/hashes@2.4.0):
     dependencies:
       '@asamuzakjp/css-color': 7.1.3
       '@asamuzakjp/dom-selector': 9.2.4
       '@bramus/specificity': 2.4.2
       '@csstools/css-syntax-patches-for-csstree': 1.1.15(css-tree@3.2.1)
-      '@exodus/bytes': 1.16.0
+      '@exodus/bytes': 1.16.0(@noble/hashes@2.4.0)
       css-tree: 3.2.1
-      data-urls: 8.0.0
+      data-urls: 8.0.0(@noble/hashes@2.4.0)
       decimal.js: 10.6.0
-      html-encoding-sniffer: 7.0.0
+      html-encoding-sniffer: 7.0.0(@noble/hashes@2.4.0)
       is-potential-custom-element-name: 1.0.1
       lru-cache: 11.5.3
       parse5: 8.0.1
@@ -3687,7 +3824,7 @@ snapshots:
       w3c-xmlserializer: 6.0.0
       webidl-conversions: 8.0.1
       whatwg-mimetype: 5.0.0
-      whatwg-url: 17.2.0
+      whatwg-url: 17.2.0(@noble/hashes@2.4.0)
       xml-name-validator: 5.0.0
     transitivePeerDependencies:
       - '@noble/hashes'
@@ -3835,6 +3972,8 @@ snapshots:
   obug@3.0.0: {}
 
   package-manager-detector@1.8.0: {}
+
+  pako@3.0.3: {}
 
   parse5@7.3.0:
     dependencies:
@@ -4147,7 +4286,7 @@ snapshots:
       fsevents: 2.3.3
       yaml: 2.9.1
 
-  vitest@5.0.3(@types/node@26.6.4)(jsdom@30.1.2)(vite@8.3.2(@types/node@26.6.4)(esbuild@0.28.2)(yaml@2.9.1)):
+  vitest@5.0.3(@types/node@26.6.4)(jsdom@30.1.2(@noble/hashes@2.4.0))(vite@8.3.2(@types/node@26.6.4)(esbuild@0.28.2)(yaml@2.9.1)):
     dependencies:
       '@types/chai': 5.2.3
       '@vitest/mocker': 5.0.3(vite@8.3.2(@types/node@26.6.4)(esbuild@0.28.2)(yaml@2.9.1))
@@ -4165,7 +4304,7 @@ snapshots:
       why-is-node-running: 3.2.1
     optionalDependencies:
       '@types/node': 26.6.4
-      jsdom: 30.1.2
+      jsdom: 30.1.2(@noble/hashes@2.4.0)
     transitivePeerDependencies:
       - msw
 
@@ -4194,9 +4333,9 @@ snapshots:
       tr46: 5.1.1
       webidl-conversions: 7.0.0
 
-  whatwg-url@17.2.0:
+  whatwg-url@17.2.0(@noble/hashes@2.4.0):
     dependencies:
-      '@exodus/bytes': 1.16.0
+      '@exodus/bytes': 1.16.0(@noble/hashes@2.4.0)
       tr46: 7.0.0
       webidl-conversions: 8.0.1
     transitivePeerDependencies:
