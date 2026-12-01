@@ -3,8 +3,9 @@
  * Node host of the site generator: wires NodeFilesApi instances, esbuild-wasm and the theme
  * package to the core, which itself imports nothing from Node.
  *
- *   site-generator build [project-dir] [--out dist] [--cache dir]
+ *   site-generator build [project-dir] [--out dist] [--cache dir] [--preview]
  *
+ * `--preview` marks the build `noindex` (meta, `X-Robots-Tag`, `Disallow: /`) and drops statistics.
  * `project-dir` (default: the current directory) holds `site/`. Exits 1 when the build reports
  * problems, 2 on a usage error.
  */
@@ -17,7 +18,7 @@ import { NodeFilesApi } from "@statewalker/webrun-files-node";
 import * as esbuild from "esbuild-wasm";
 import { generate } from "../core/generate.ts";
 
-const USAGE = "usage: site-generator build [project-dir] [--out dir] [--cache dir]";
+const USAGE = "usage: site-generator build [project-dir] [--out dir] [--cache dir] [--preview]";
 const require = createRequire(import.meta.url);
 
 const { positionals, values } = parseArgs({
@@ -25,6 +26,7 @@ const { positionals, values } = parseArgs({
   options: {
     out: { type: "string", default: "dist" },
     cache: { type: "string" },
+    preview: { type: "boolean", default: false },
   },
 });
 const [command, projectArg = "."] = positionals;
@@ -50,6 +52,7 @@ const { pages, problems } = await generate({
     resolve(values.cache ?? join(homedir(), ".cache/statewalker-site-generator/packages")),
   ),
   esbuild,
+  preview: values.preview as boolean,
 });
 for (const p of problems) console.error(`✗ ${p.page}: ${p.message}`);
 const cells = pages.reduce((n, p) => n + p.cells.length, 0);

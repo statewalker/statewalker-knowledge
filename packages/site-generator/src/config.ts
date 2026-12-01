@@ -29,6 +29,15 @@ export interface SiteConfig {
   redirects?: Record<string, string>;
   /** Extra response headers, emitted as `_headers` for every path. */
   headers?: Record<string, string>;
+  /** The tag vocabulary: a page's front-matter `tags` must come from it. */
+  tags?: string[];
+  /** The site's social card (Open Graph and Twitter image), relative to `site/`. */
+  ogImage?: string;
+  /**
+   * CSP extension: sources added to the strict default, per directive
+   * (`{ "frame-src": ["https://demo.example.com"] }`).
+   */
+  csp?: Record<string, string[]>;
   /** Visitor statistics script (omitted from preview builds). */
   analytics?: { provider: "umami"; src: string; websiteId: string };
 }
