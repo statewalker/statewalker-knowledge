@@ -1,7 +1,7 @@
 // A static server for a built site that applies its `_headers` file (the Netlify/Cloudflare format
 // the httpeers host reads): a path pattern line, then indented `Name: value` lines.
 import { existsSync, readFileSync, statSync } from "node:fs";
-import { createServer } from "node:http";
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { extname, join, normalize, resolve, sep } from "node:path";
 
 const TYPES: Record<string, string> = {
@@ -75,9 +75,27 @@ export async function serveSite(dir: string): Promise<ServedSite> {
   const headersFile = join(root, "_headers");
   const rules = existsSync(headersFile) ? parseHeaders(readFileSync(headersFile, "utf8")) : [];
   const server = createServer((req, res) => {
-    const urlPath = decodeURIComponent(new URL(req.url ?? "/", "http://x").pathname);
+    // Nothing may escape the listener: an error there would end the process running the checks.
+    try {
+      respond(req, res);
+    } catch {
+      if (!res.headersSent) res.writeHead(500, { "Content-Type": "text/plain" });
+      res.end();
+    }
+  });
+  function respond(req: IncomingMessage, res: ServerResponse): void {
+    let urlPath: string;
+    try {
+      urlPath = decodeURIComponent(new URL(req.url ?? "/", "http://x").pathname);
+    } catch {
+      res.writeHead(400, { "Content-Type": "text/plain" }).end("bad request");
+      return;
+    }
     let path = normalize(join(root, urlPath));
-    if (path !== root && !path.startsWith(root + sep)) return res.writeHead(403).end();
+    if (path !== root && !path.startsWith(root + sep)) {
+      res.writeHead(403).end();
+      return;
+    }
     if (existsSync(path) && statSync(path).isDirectory()) path = join(path, "index.html");
     if (!existsSync(path) || !statSync(path).isFile()) {
       const notFound = join(root, "404.html");
@@ -86,16 +104,18 @@ export async function serveSite(dir: string): Promise<ServedSite> {
           "Content-Type": "text/html; charset=utf-8",
           ...headersFor(rules, urlPath),
         });
-        return res.end(readFileSync(notFound));
+        res.end(readFileSync(notFound));
+        return;
       }
-      return res.writeHead(404, { "Content-Type": "text/plain" }).end("not found");
+      res.writeHead(404, { "Content-Type": "text/plain" }).end("not found");
+      return;
     }
     res.writeHead(200, {
       "Content-Type": TYPES[extname(path)] ?? "application/octet-stream",
       ...headersFor(rules, urlPath),
     });
     res.end(readFileSync(path));
-  });
+  }
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
   const { port } = server.address() as { port: number };
   return {
