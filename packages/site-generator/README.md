@@ -139,8 +139,12 @@ one site's), `build-all <uri>` then builds every site into `<out>/<name>/`, `bui
 - An existing `<out>/<name>/` is emptied only when it holds a `build.json` from an earlier build.
 - `statistics` with `defaults.statistics.src` sets the build's `analytics` (Umami);
   `defaults.privacy` is the privacy page every site's footer links.
-- API reference pages need TypeDoc on disk: a git site's `api` packages are reported as problems
-  until the generator runs TypeDoc over a commit.
+- API reference pages need TypeDoc on disk: for a git site the CLI writes the commit's files (no
+  `node_modules`, no `.git`) into a temporary folder, runs TypeDoc there and removes the folder
+  (`src/hosts/checkout-typedoc.ts`); nothing is written into the clone. No dependency is
+  installed, so a package importing types the commit alone cannot resolve (another package's, a
+  workspace sibling's through `node_modules`) is a problem naming it, as a local build without
+  installs reports it.
 
 The core does the same over any FilesApi (`fetchSite(entry, host)` then `openSite(entry, host)`,
 `fetchGitSource`, `readGitSource`, `openGitSource`,

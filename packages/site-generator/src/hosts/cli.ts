@@ -71,11 +71,13 @@ import type { FilesApi } from "@statewalker/webrun-files";
 import { CompositeFilesApi } from "@statewalker/webrun-files-composite";
 import { NodeFilesApi } from "@statewalker/webrun-files-node";
 import * as esbuild from "esbuild-wasm";
+import type { TypedocRunner } from "../core/api.ts";
 import { generate, loadSiteConfig } from "../core/generate.ts";
 import { initSite } from "../core/init.ts";
 import { GitCloneMissingError } from "../sources/git-source.ts";
 import { isGitUrl, type SiteEntry } from "../sources/registry.ts";
 import { fetchSite, type OpenedSite, openSite, type SourceHost } from "../sources/site-source.ts";
+import { checkoutTypedoc } from "./checkout-typedoc.ts";
 import {
   type LoadedRegistry,
   loadRegistry,
@@ -243,8 +245,10 @@ async function buildSite(o: {
   label: string;
   source: FilesApi;
   outDir: string;
-  /** The project on disk, for TypeDoc; a git source has none. */
+  /** The project on disk, for TypeDoc; a git source has none and passes `typedoc`. */
   projectDir?: string;
+  /** TypeDoc over a project with no folder on disk (`checkoutTypedoc`). */
+  typedoc?: TypedocRunner;
   repo?: string;
   commit?: string;
   analytics?: SiteConfigAnalytics;
@@ -274,7 +278,7 @@ async function buildSite(o: {
         return [{ page: "site/site.config.ts", message: `preset not found: ${config.preset}` }];
       return checkSource({ files, config, rules: preset?.rules });
     },
-    typedoc: projectDir === undefined ? undefined : (dir) => runTypedoc(resolve(projectDir, dir)),
+    typedoc: projectDir === undefined ? o.typedoc : (dir) => runTypedoc(resolve(projectDir, dir)),
   });
   for (const p of problems) console.error(`✗ ${o.label}${p.page}: ${p.message}`);
   const cells = pages.reduce((n, p) => n + p.cells.length, 0);
@@ -429,6 +433,14 @@ if (command === "build-all" || command === "demos" || values.site !== undefined)
     const commit = openedSite.project.commit;
     const outDir = join(outBase, site.name);
     rmSync(outDir, { recursive: true, force: true });
+    // A git site has no folder on disk: TypeDoc runs over its commit written to a temporary one.
+    const checkout = isGitUrl(site.repo)
+      ? checkoutTypedoc({
+          repository: openedSite.project.repository,
+          path: openedSite.project.path,
+          run: (dir) => runTypedoc(dir),
+        })
+      : undefined;
     try {
       const statistics = registry.defaults.statistics;
       ok =
@@ -436,7 +448,8 @@ if (command === "build-all" || command === "demos" || values.site !== undefined)
           label: `${site.name}: `,
           source: files,
           outDir,
-          projectDir: isGitUrl(site.repo) ? undefined : resolve(base, site.repo, site.path ?? "."),
+          projectDir: checkout ? undefined : resolve(base, site.repo, site.path ?? "."),
+          typedoc: checkout?.typedoc,
           repo: site.repo,
           commit,
           demos: siteDemos(site.name),
@@ -449,6 +462,8 @@ if (command === "build-all" || command === "demos" || values.site !== undefined)
     } catch (error) {
       console.error(`✗ ${site.name}: ${(error as Error).message}`);
       ok = false;
+    } finally {
+      checkout?.dispose();
     }
   }
   process.exit(ok ? 0 : 1);
