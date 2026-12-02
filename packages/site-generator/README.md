@@ -41,6 +41,18 @@ by the host.
    Cells and `site/components/` import `packages` (workspace source), `@site/...`, the theme and
    React; notebook-kit's esm.sh imports map to bundled Inputs, Plot, htl, d3-dsv and React, and any
    other esm.sh URL is a stub that throws only when used, so a page fetches nothing off-origin.
+   Cells also import npm packages, bundled into the site, by a bare name (`import * as Plot from
+   "@observablehq/plot"`) or in Observable's notation `npm:<name>[@<range>][/<subpath>]`
+   (`npm:@observablehq/plot`, `npm:d3-dsv@3`, `npm:@observablehq/plot/dot`), default and named
+   imports alike. The version: a name in `PINS` (React, the notebook runtime, Inputs, Plot, htl,
+   d3-dsv) always gets its pin, one copy for the site; any other name gets the `npm:` range when
+   there is one, else the range its importer's `package.json` declares (a package's own
+   dependencies), else the latest. An `npm:` range a pin does not satisfy (`npm:react@17`; a
+   dist-tag such as `@latest` satisfies none) keeps the pin and is a problem of the page:
+   `import "npm:react@17": react is pinned to 19.3.1 for the whole site`. An import that cannot be
+   resolved is a problem of the page that has the cell, naming the specifier
+   (`cannot resolve import "npm:x": registry 404 for x`); one failing inside a package names the
+   importing file under the page `build`.
 3. `site/data/` files are copied to `/data/`; a loader `name.ext.ts` runs at build time with
    `{ files, fetch }` (`files` is `site/`) and its result is written as `/data/name.ext`.
 4. The theme's `Layout` is bundled once and rendered per page with `react-dom/server`.
@@ -73,8 +85,9 @@ by the host.
 11. `build.json` records the repository and commit built from, the build time, the pages and
     their cells.
 
-Missing snippet files or regions, cell syntax errors, nav entries naming no page, missing
-`packages` or `repoFiles` entries, failing loaders and undeclared tags are returned as `problems`.
+Missing snippet files or regions, cell syntax errors, cell imports that cannot be resolved or
+that ask a pinned package at another range, nav entries naming no page, missing `packages` or
+`repoFiles` entries, failing loaders and undeclared tags are returned as `problems`.
 
 A preview build (`preview: true`, `--preview`) is marked `noindex` three ways: a robots meta on
 every page, `X-Robots-Tag: noindex` in `_headers` and `Disallow: /` in `robots.txt`.
@@ -218,6 +231,8 @@ to an in-memory FilesApi; `opfsFolder(path)` gives a folder of the origin privat
   `test/seam-env.ts` and imports nothing from Node, so it can run in a tab too. The first run fetches packages from the npm registry into
   `node_modules/.cache/site-generator-packages`.
   `test/fixtures/demo-repo` is the prototype's demo project, built whole and in broken variants.
+  `test/fake-registry.ts` serves small fixture packages through a `fetch` stub (cells' `npm:`
+  imports and their ranges, `test/npm-imports.test.ts`).
 - `pnpm test` also covers sources and the registry CLI: `openGitSource` and `fetch`, `build-all`/`build
   --site` against native `git http-backend` behind a loopback server (`test/git-server.ts`;
   needs `git` on `PATH`), and one live clone of a public GitHub repository

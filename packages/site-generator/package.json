@@ -43,11 +43,13 @@
     "@statewalker/webrun-tailwind": "catalog:",
     "esbuild-wasm": "catalog:",
     "markdown-it": "catalog:",
+    "semver": "catalog:",
     "yaml": "catalog:"
   },
   "devDependencies": {
     "@types/markdown-it": "catalog:",
     "@types/node": "catalog:",
+    "@types/semver": "catalog:",
     "esbuild": "catalog:",
     "playwright": "catalog:",
     "typescript": "catalog:",

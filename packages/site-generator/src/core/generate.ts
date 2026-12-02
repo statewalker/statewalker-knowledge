@@ -26,7 +26,7 @@ import {
   tagHref,
   tagIndex,
 } from "./outputs.ts";
-import { pinnedPackages } from "./packages.ts";
+import { type PinConflict, pinnedPackages } from "./packages.ts";
 import { buildNav, checkTags, collectPages, type PageModel, type Problem } from "./pages.ts";
 import { PINS } from "./pins.ts";
 import { buildCss } from "./styles.ts";
@@ -334,7 +334,16 @@ export async function generate(o: GenerateOptions): Promise<GenerateResult> {
   entries.theme = await bundler.entry("theme.js", `import "@statewalker/site-theme/client/site";`);
   names.set("theme", "theme");
   const urls = new Map<string, string>(); // entry key -> URL
-  const bundled = await bundler.bundleEntries(entries, { minify: true });
+  let bundled: Awaited<ReturnType<typeof bundler.bundleEntries>> = [];
+  try {
+    bundled = await bundler.bundleEntries(entries, { minify: true });
+  } catch (e) {
+    const found = bundleProblems(e, pages);
+    if (!found) throw e;
+    problems.push(...found);
+  }
+  problems.push(...pinProblems(store.conflicts, pages));
+  if (problems.length) return { pages, problems, timings, packages: stats };
   const assets = new Map<string, string>(); // asset name -> code
   for (const f of bundled) if (f.entry === undefined) assets.set(f.name, f.code);
   for (const f of bundled) {
@@ -525,6 +534,41 @@ export async function generate(o: GenerateOptions): Promise<GenerateResult> {
     )}\n`,
   );
   return { pages, problems, timings, packages: stats };
+}
+
+/** The page whose cells module the bundler names `path` (`/entries/page-<i>.js`), if any. */
+function pageOfEntry(path: string | undefined, pages: PageModel[]): string | undefined {
+  const i = path?.match(/(?:^|[/~])entries\/page-(\d+)\.js$/)?.[1];
+  return i === undefined ? undefined : pages[Number(i)]?.source;
+}
+
+/**
+ * esbuild's failure as problems: an import that cannot be resolved names the page whose cell
+ * imports it (else the importing file) and the specifier. `undefined` for any other error.
+ */
+function bundleProblems(error: unknown, pages: PageModel[]): Problem[] | undefined {
+  const errors = (error as { errors?: { text: string; location?: { file: string } | null }[] })
+    ?.errors;
+  if (!Array.isArray(errors) || !errors.length) return undefined;
+  return errors.map(({ text, location }) => {
+    const file = location?.file.replace(/^[\w-]+:/, "");
+    const plain = text.replace(/^\[plugin: [^\]]*\] /, "");
+    const m = plain.match(
+      /^Could not resolve "((?:[^"\\]|\\.)*)"(?: \(imported by [^)]*\))?(?:: (.*))?$/s,
+    );
+    const message = m ? `cannot resolve import "${m[1]}"${m[2] ? `: ${m[2]}` : ""}` : plain;
+    const page = pageOfEntry(file, pages);
+    if (page) return { page, message };
+    return { page: "build", message: file ? `${message} (in ${file})` : message };
+  });
+}
+
+/** Imports asking a pinned package at a range its pin does not satisfy: the pin was kept. */
+function pinProblems(conflicts: PinConflict[], pages: PageModel[]): Problem[] {
+  return conflicts.map((c) => ({
+    page: pageOfEntry(c.importer, pages) ?? c.importer,
+    message: `import "npm:${c.name}@${c.range}": ${c.name} is pinned to ${c.pinned} for the whole site`,
+  }));
 }
 
 /** A data file named `name.ext.ts` (or `.js`) is a loader whose result becomes `name.ext`. */
