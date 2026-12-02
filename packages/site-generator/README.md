@@ -205,7 +205,10 @@ publishing key), and its outputs published to `<out>/<domain>/` only when its te
 failing demo keeps its last passing folder. `<out>/_status/<site>.json` records every verdict. A
 demo whose declaration and paths did not change since its last run is skipped; `--force` runs
 it anyway (the weekly and on-demand runs). `build-all --demos <out>` gives each site a `demos/`
-page listing only its passing demos.
+page listing only its passing demos. A site whose `site.config.ts` cannot be bundled (an import
+that does not resolve) is reported as `build` reports it, `✗ <site>: site/site.config.ts: cannot
+resolve import "<spec>"`; its status file is left as it was, the other sites' demos still run, and
+the run exits 1.
 
 ## In a browser tab
 
@@ -241,7 +244,8 @@ to an in-memory FilesApi; `opfsFolder(path)` gives a folder of the origin privat
   --site` against native `git http-backend` behind a loopback server (`test/git-server.ts`;
   needs `git` on `PATH`), and one live clone of a public GitHub repository
   (`SITE_GENERATOR_OFFLINE=1` skips it), and `demos` over a fixture with a passing and a
-  failing demo (`test/cli-demos.test.ts`).
+  failing demo (`test/cli-demos.test.ts`) and next to a site whose config does not bundle
+  (`test/cli-demos-config.test.ts`).
 - `pnpm test:browser`: builds the fixtures with the CLI, serves them with their `_headers`
   applied and opens them in Chromium (Playwright): cells run, inputs drive them, data renders,
   nothing is fetched off-origin, no console error or CSP violation, dark mode and phone width
