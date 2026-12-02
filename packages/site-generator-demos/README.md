@@ -4,7 +4,7 @@ The demos runner of the site generator, for Node only: demo toolchains (installs
 stay out of the isomorphic core. Private until the kit's first release.
 
 ```ts
-import { passingDemos, runDemos } from "@statewalker/site-generator-demos";
+import { listedDemos, runDemos } from "@statewalker/site-generator-demos";
 
 const { results, status } = await runDemos({
   site: "httpeers",
@@ -15,7 +15,7 @@ const { results, status } = await runDemos({
   outDir: "demos-dist",
   workDir: "/var/cache/demos",
 });
-const listed = passingDemos(status); // what the site's demos index shows
+const listed = listedDemos(status); // what the site's demos index shows
 ```
 
 For each demo the project is copied to disk (without `node_modules/` and `.git/`), then its

@@ -47,7 +47,7 @@
  * verdict; a demo whose paths did not change since its last run is skipped unless `--force` (the
  * weekly and on-demand runs). A demo's domain must be listed in its site's `demos` in
  * `sites.json`. `build-all --demos <out>` reads those status files: each site's `demos/` page
- * lists only its passing demos. `demos` exits 1 when a demo fails.
+ * lists its demos with a published build (a failing one marked). `demos` exits 1 when a demo fails.
  * Exits 1 when the checks or the build report problems, 2 on a usage error.
  */
 import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
@@ -61,8 +61,8 @@ import { checkSource, type SitePreset } from "@statewalker/site-checks";
 import { checkProject } from "@statewalker/site-checks/node";
 import {
   type ListedDemo,
+  listedDemos,
   parseDemoStatus,
-  passingDemos,
   runDemos,
   statusPath,
 } from "@statewalker/site-generator-demos";
@@ -292,11 +292,11 @@ async function buildSite(o: {
 
 type SiteConfigAnalytics = Parameters<typeof generate>[0]["analytics"];
 
-/** The passing demos of a site, from the status file under `--demos` (none without one). */
+/** The listed demos of a site, from the status file under `--demos` (none without one). */
 function siteDemos(site: string): ListedDemo[] | undefined {
   if (values.demos === undefined) return undefined;
   const file = join(resolve(values.demos), statusPath(site));
-  return passingDemos(parseDemoStatus(existsSync(file) ? readFileSync(file, "utf8") : undefined));
+  return listedDemos(parseDemoStatus(existsSync(file) ? readFileSync(file, "utf8") : undefined));
 }
 
 /** A registry entry and what `openSite` read of it. */
