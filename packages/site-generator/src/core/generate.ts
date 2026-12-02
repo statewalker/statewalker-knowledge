@@ -143,8 +143,22 @@ function isHttpUrl(value: unknown): boolean {
 const SITE_GENERATOR_MODULE = "export const defineSite = (config) => config;\n";
 
 /**
+ * The config could not be bundled: its problems, as `generate()` reports them
+ * (`site/site.config.ts: cannot resolve import "<spec>"`), one per line in the message.
+ */
+export class SiteConfigError extends Error {
+  readonly problems: Problem[];
+  constructor(problems: Problem[]) {
+    super(problems.map((p) => `${p.page}: ${p.message}`).join("\n"));
+    this.name = "SiteConfigError";
+    this.problems = problems;
+  }
+}
+
+/**
  * Loads a project's `site/site.config.ts` alone (bundled and imported as the build does), for
- * hosts that need the config without a build: the demos runner reads its `demos`.
+ * hosts that need the config without a build: the demos runner reads its `demos`. Throws
+ * `SiteConfigError` when esbuild cannot bundle it (an import it cannot resolve).
  */
 export async function loadSiteConfig(o: {
   source: FilesApi;
@@ -169,11 +183,15 @@ export async function loadSiteConfig(o: {
   });
   const bundler = createBundler(o.esbuild, ws, store);
   await bundler.entry("site-generator.js", SITE_GENERATOR_MODULE);
-  return (
-    await importCode<{ default: SiteConfig }>(
-      await bundler.bundle("/project/site/site.config.ts", { platform: "neutral" }),
-    )
-  ).default;
+  let code: string;
+  try {
+    code = await bundler.bundle("/project/site/site.config.ts", { platform: "neutral" });
+  } catch (e) {
+    const found = bundleProblems(e, projectFile);
+    if (!found) throw e;
+    throw new SiteConfigError(found);
+  }
+  return (await importCode<{ default: SiteConfig }>(code)).default;
 }
 
 const escapeHtml = (s: string) =>

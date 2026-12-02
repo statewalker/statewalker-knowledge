@@ -72,7 +72,7 @@ import { CompositeFilesApi } from "@statewalker/webrun-files-composite";
 import { NodeFilesApi } from "@statewalker/webrun-files-node";
 import * as esbuild from "esbuild-wasm";
 import type { TypedocRunner } from "../core/api.ts";
-import { generate, loadSiteConfig } from "../core/generate.ts";
+import { generate, loadSiteConfig, SiteConfigError } from "../core/generate.ts";
 import { initSite } from "../core/init.ts";
 import { GitCloneMissingError } from "../sources/git-source.ts";
 import { isGitUrl, type SiteEntry } from "../sources/registry.ts";
@@ -369,7 +369,12 @@ async function runSiteDemos(
       }
       if (!results.length) console.log(`- ${site.name}: no demos`);
     } catch (error) {
-      console.error(`✗ ${site.name}: ${(error as Error).message}`);
+      // A config esbuild cannot bundle: one line per problem, as `build` reports them.
+      const lines =
+        error instanceof SiteConfigError
+          ? error.problems.map((p) => `${p.page}: ${p.message}`)
+          : [(error as Error).message];
+      for (const line of lines) console.error(`✗ ${site.name}: ${line}`);
       ok = false;
     }
   }

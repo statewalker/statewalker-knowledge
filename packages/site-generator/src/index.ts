@@ -7,6 +7,7 @@ export {
   type ListedDemo,
   loadSiteConfig,
   type PresetPage,
+  SiteConfigError,
 } from "./core/generate.ts";
 export { type InitOptions, type InitResult, initSite } from "./core/init.ts";
 export type { PageModel, Problem } from "./core/pages.ts";
