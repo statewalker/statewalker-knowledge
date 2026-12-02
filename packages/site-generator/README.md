@@ -205,7 +205,8 @@ publishing key), and its outputs published to `<out>/<domain>/` only when its te
 failing demo keeps its last passing folder. `<out>/_status/<site>.json` records every verdict. A
 demo whose declaration and paths did not change since its last run is skipped; `--force` runs
 it anyway (the weekly and on-demand runs). `build-all --demos <out>` gives each site a `demos/`
-page listing only its passing demos. A site whose `site.config.ts` cannot be bundled (an import
+page listing every demo with a published build; a failing one stays listed, marked as showing
+its last passing version, since that is what its domain still serves. A site whose `site.config.ts` cannot be bundled (an import
 that does not resolve) is reported as `build` reports it, `✗ <site>: site/site.config.ts: cannot
 resolve import "<spec>"`; its status file is left as it was, the other sites' demos still run, and
 the run exits 1.

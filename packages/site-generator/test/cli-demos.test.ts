@@ -2,7 +2,8 @@
 // whose test passes and one whose test is made to fail. Passing demos are published (one folder
 // per origin), a failing one keeps its last good output and is marked failing in the status file,
 // a run with no change in a demo's paths skips it, `--force` runs it anyway, the processes get a
-// clean environment, and `build-all --demos` lists only the passing demos on the site's index
+// clean environment, and `build-all --demos` lists every demo with a published build on the site's
+// index, a failing one marked as showing its last passing version (statewalker/statewalker-sites#38)
 // (each link marked `data-demo` for the theme's `demo-launch` event). A git site's demos run from
 // the bare clone `site-generator fetch` made: `demos` reads no token and sends no git request.
 import { execFile } from "node:child_process";
@@ -193,7 +194,7 @@ describe("site-generator demos", () => {
     expect(existsSync(join(otherOut, "greeter.demo.example.com/index.html"))).toBe(true);
   }, 300_000);
 
-  it("lists only the passing demos on the site's demos index", async () => {
+  it("lists each demo with a published build, marking a failing one", async () => {
     const siteOut = join(work, "site-out");
     const build = await run(["build-all", registry, "--out", siteOut, "--demos", out], secrets);
     expect(build.stderr).toBe("");
@@ -201,7 +202,13 @@ describe("site-generator demos", () => {
     const index = readFileSync(join(siteOut, "lib/demos/index.html"), "utf8");
     expect(index).toContain("https://greeter.demo.example.com/");
     expect(index).toContain("Says hello.");
-    expect(index).not.toContain("flaky.demo.example.com");
+    // flaky failed its latest run but its last passing build (v1) is still published: listed,
+    // marked as showing that version.
+    expect(index).toMatch(
+      /<li class="demo-failing"><a href="https:\/\/flaky\.demo\.example\.com\/"[^>]* data-demo="flaky"/,
+    );
+    expect(index).toContain("its latest version fails its tests; this is the last passing one");
+    expect(index).not.toMatch(/<li class="demo-failing"><a href="https:\/\/greeter/);
     // The theme's statistics report a `demo-launch` event for links marked with the demo's name.
     expect(index).toMatch(
       /<a href="https:\/\/greeter\.demo\.example\.com\/"[^>]* data-demo="greeter"/,

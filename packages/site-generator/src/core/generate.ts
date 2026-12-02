@@ -74,7 +74,7 @@ export interface GenerateOptions {
   presets?: Record<string, BuildPreset>;
   /**
    * The demos the site's `demos/` page lists: the passing ones of the demos runner's status file
-   * (`@statewalker/site-generator-demos`' `passingDemos`). The page is written when this is given
+   * (`@statewalker/site-generator-demos`' `listedDemos`). The page is written when this is given
    * or the config declares demos; without it, it lists none.
    */
   demos?: ListedDemo[];
@@ -82,6 +82,8 @@ export interface GenerateOptions {
 
 /** A demo as the site's demos index lists it. */
 export interface ListedDemo {
+  /** Its latest run failed: the domain still serves its last passing build. */
+  failing?: boolean;
   name: string;
   title: string;
   description?: string;
@@ -197,14 +199,17 @@ export async function loadSiteConfig(o: {
 const escapeHtml = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-/** The demos index's HTML: one link per listed demo. */
+/** The demos index's HTML: one link per listed demo, a failing one marked. */
 function demosHtml(title: string, demos: ListedDemo[]): string {
   if (!demos.length)
     return `<h1>Demos</h1>\n<p>No demo of ${escapeHtml(title)} is available right now.</p>\n`;
   const items = demos.map(
     (d) =>
-      `<li><a href="${escapeHtml(d.url)}" data-demo="${escapeHtml(d.name)}">${escapeHtml(d.title)}</a>` +
+      `<li${d.failing ? ' class="demo-failing"' : ""}><a href="${escapeHtml(d.url)}" data-demo="${escapeHtml(d.name)}">${escapeHtml(d.title)}</a>` +
       (d.description ? ` — ${escapeHtml(d.description)}` : "") +
+      (d.failing
+        ? " <small>(its latest version fails its tests; this is the last passing one)</small>"
+        : "") +
       "</li>",
   );
   return `<h1>Demos</h1>\n<ul class="demos">\n${items.join("\n")}\n</ul>\n`;

@@ -10,7 +10,7 @@ export {
   type DemoStatusEntry,
   type DemoStatusFile,
   type ListedDemo,
+  listedDemos,
   parseDemoStatus,
-  passingDemos,
   statusPath,
 } from "./status.ts";
