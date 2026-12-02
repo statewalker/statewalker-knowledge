@@ -122,3 +122,40 @@ describe("generate() with pages whose slugs differ only by '/' and '-'", () => {
     expect(dashed.code).not.toContain("Nested page cell");
   }, 300_000);
 });
+
+describe("generate() with a theme whose Layout imports a missing file", () => {
+  it("reports the render entry's unresolvable import as a problem naming the theme file", async () => {
+    // The theme as installed, but its Layout imports a file that does not exist.
+    const theme = new Proxy(seamEnv.theme, {
+      get(target, key, receiver) {
+        if (key !== "read") return Reflect.get(target, key, receiver);
+        return (path: string, options?: unknown) => {
+          if (path.replace(/^\/*/, "/") !== "/src/Layout.tsx")
+            return target.read(path, options as never);
+          return (async function* () {
+            let text = "";
+            const dec = new TextDecoder();
+            for await (const chunk of target.read(path))
+              text += dec.decode(chunk, { stream: true });
+            yield new TextEncoder().encode(`import "./absent-layout-part.ts";\n${text}`);
+          })();
+        };
+      },
+    });
+    const out = new MemFilesApi();
+    const result = await generate({
+      source: await fixtureFiles(),
+      out,
+      theme,
+      cache: seamEnv.cache,
+      esbuild: seamEnv.esbuild,
+    });
+    expect(result.problems).toEqual([
+      {
+        page: "build",
+        message: 'cannot resolve import "./absent-layout-part.ts" (in ~/theme/src/Layout.tsx)',
+      },
+    ]);
+    expect(await out.exists("/index.html")).toBe(false);
+  }, 300_000);
+});
