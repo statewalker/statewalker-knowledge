@@ -44,7 +44,7 @@ catalogs:
       version: 0.17.0
     '@statewalker/webrun-bundler':
       specifier: ^0.4.0
-      version: 0.4.0
+      version: 0.4.1
     '@statewalker/webrun-files':
       specifier: ^0.12.0
       version: 0.12.0
@@ -68,13 +68,13 @@ catalogs:
       version: 0.2.1
     '@statewalker/webrun-modules':
       specifier: ^0.5.0
-      version: 0.5.0
+      version: 0.5.1
     '@statewalker/webrun-site-host':
       specifier: ^0.6.0
       version: 0.6.0
     '@statewalker/webrun-tailwind':
       specifier: ^0.5.0
-      version: 0.5.0
+      version: 0.5.1
     '@types/jsdom':
       specifier: ^30.0.0
       version: 30.0.0
@@ -187,7 +187,7 @@ importers:
         version: 0.12.0
       '@statewalker/webrun-modules':
         specifier: 'catalog:'
-        version: 0.5.0
+        version: 0.5.1
       jsdom:
         specifier: 'catalog:'
         version: 30.1.2(@noble/hashes@2.4.0)
@@ -281,7 +281,7 @@ importers:
         version: 0.12.0
       '@statewalker/webrun-modules':
         specifier: 'catalog:'
-        version: 0.5.0
+        version: 0.5.1
       esbuild:
         specifier: 'catalog:'
         version: 0.28.2
@@ -447,7 +447,7 @@ importers:
         version: 0.17.0
       '@statewalker/webrun-bundler':
         specifier: 'catalog:'
-        version: 0.4.0(esbuild-wasm@0.28.2)
+        version: 0.4.1(esbuild-wasm@0.28.2)
       '@statewalker/webrun-files':
         specifier: 'catalog:'
         version: 0.12.0
@@ -465,10 +465,10 @@ importers:
         version: 0.12.0
       '@statewalker/webrun-modules':
         specifier: 'catalog:'
-        version: 0.5.0
+        version: 0.5.1
       '@statewalker/webrun-tailwind':
         specifier: 'catalog:'
-        version: 0.5.0
+        version: 0.5.1
       esbuild-wasm:
         specifier: 'catalog:'
         version: 0.28.2
@@ -1192,8 +1192,8 @@ packages:
   '@statewalker/webrun-builder@0.5.0':
     resolution: {integrity: sha512-980UYXm+KDHX9jROnKKxBdcOZgusyjO5aF2iYQY4TEKFW6HriLa6DQfEhRFgLSWY7bnpV/fBpP8PBWzQ8lXCbQ==}
 
-  '@statewalker/webrun-bundler@0.4.0':
-    resolution: {integrity: sha512-XS03vy6opjdPyX4ASJ2h5ZOrtcCEXfj7jcrDOSIndJI7Q1kzE9mCaTvqs4rg5DClhLV4pMLv3ynfVyJqZZDrDw==}
+  '@statewalker/webrun-bundler@0.4.1':
+    resolution: {integrity: sha512-KTEg3pLrKZqfb0cX7sM70AVuizJMgCCEYHXUTAmmByvrA17HeIHU/CRZTmtxqxS9ET6NOmn5cF+mKp/JmaVxjw==}
     peerDependencies:
       esbuild-wasm: ^0.28.0
 
@@ -1233,6 +1233,9 @@ packages:
   '@statewalker/webrun-modules@0.5.0':
     resolution: {integrity: sha512-ea80fl6VmUIAw7S3c2PzUEoxIh+cfgj0vrAA8g0DzRnLO/HcJvbnR0Dvx73JLN4kMpugEMszNcynLggBlr8G3A==}
 
+  '@statewalker/webrun-modules@0.5.1':
+    resolution: {integrity: sha512-GjgtNCXA9WKQPamxujPbTNSVwdiJWXUp1HgyOkwHFeDgW4NOk3DZ1GJJtg3HEOKkLeTA64VOQC+sL1Vpk79Grg==}
+
   '@statewalker/webrun-rpc@0.15.2':
     resolution: {integrity: sha512-BfgZKmF5bdGpulZ1BSizM3R52m7Zq2iQR3/Iehc2wk37nqyGoeUmu76gbRaF9fBniADDnjqGSKekVISgKy/d4A==}
 
@@ -1252,8 +1255,8 @@ packages:
   '@statewalker/webrun-streams@0.6.2':
     resolution: {integrity: sha512-MF3gqrjPi5wdgvgtWHd4IuTgjPr0vEU23Mugf4pL+nw3ufYFT58HgT8o86bPAyuvtM8KcDavyCE24iBhjqiMjg==}
 
-  '@statewalker/webrun-tailwind@0.5.0':
-    resolution: {integrity: sha512-e19ylsS94nT52qInZT5XhcipSd7Nv+FchWk7pLKGSUSEzjZiqufMjYTN5XoRzH7BHxdP+QHfoBXls2WMbx0kfw==}
+  '@statewalker/webrun-tailwind@0.5.1':
+    resolution: {integrity: sha512-xoO/Pl22XEg40jSTxs+H1NlM0IXOOLY17hmNwfZ5onrIHcrUgbu0DTr0gaAPDHpXK5LoHMTqNzLtTlpJ8hDtlg==}
 
   '@sveltejs/acorn-typescript@1.0.13':
     resolution: {integrity: sha512-wgKggnhZVL9Bfx1OaKKTrYY9BFRk6C8UAkQNUcIv1+llzYrIqy+RZm5HPKzn0NpEBvTVhTqB4kQyllZywsRBRQ==}
@@ -3191,10 +3194,10 @@ snapshots:
     dependencies:
       '@statewalker/webrun-files': 0.12.0
 
-  '@statewalker/webrun-bundler@0.4.0(esbuild-wasm@0.28.2)':
+  '@statewalker/webrun-bundler@0.4.1(esbuild-wasm@0.28.2)':
     dependencies:
       '@statewalker/webrun-files': 0.12.0
-      '@statewalker/webrun-modules': 0.5.0
+      '@statewalker/webrun-modules': 0.5.1
       esbuild-wasm: 0.28.2
       resolve.exports: 2.0.3
       semver: 7.8.5
@@ -3259,6 +3262,21 @@ snapshots:
       semver: 7.8.5
       sucrase: 3.35.1
 
+  '@statewalker/webrun-modules@0.5.1':
+    dependencies:
+      '@jspm/core': 2.1.0
+      '@statewalker/webrun-files': 0.12.0
+      '@statewalker/webrun-files-mem': 0.12.0
+      acorn: 8.18.0
+      acorn-globals: 7.0.1
+      cjs-module-lexer: 2.2.1
+      fflate: 0.8.3
+      lightningcss-wasm: 1.33.0
+      npm-package-arg: 14.0.0
+      resolve.exports: 2.0.3
+      semver: 7.8.5
+      sucrase: 3.35.1
+
   '@statewalker/webrun-rpc@0.15.2':
     dependencies:
       '@statewalker/webrun-streams': 0.6.2
@@ -3280,10 +3298,10 @@ snapshots:
 
   '@statewalker/webrun-streams@0.6.2': {}
 
-  '@statewalker/webrun-tailwind@0.5.0':
+  '@statewalker/webrun-tailwind@0.5.1':
     dependencies:
       '@statewalker/webrun-files': 0.12.0
-      '@statewalker/webrun-modules': 0.5.0
+      '@statewalker/webrun-modules': 0.5.1
       tailwindcss: 4.3.3
 
   '@sveltejs/acorn-typescript@1.0.13(acorn@8.18.0)':
