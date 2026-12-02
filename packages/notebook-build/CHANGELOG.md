@@ -1,5 +1,12 @@
 # @statewalker/notebook-build
 
+## 0.6.0
+
+### Minor Changes
+
+- 1717246: Peer dependency `@statewalker/webrun-modules` moves to ^0.5.0, which resolves
+  `npm:<name>[@<range>][/<subpath>]` specifiers itself.
+
 ## 0.5.0
 
 ### Minor Changes
