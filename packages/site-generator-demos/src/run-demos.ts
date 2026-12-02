@@ -195,6 +195,8 @@ export async function runDemos(o: RunDemosOptions): Promise<RunDemosResult> {
     };
 
     if (!o.allowedDomains.includes(demo.domain)) {
+      // The site no longer claims this domain: its last build there is not the site's to list.
+      entry.published = undefined;
       fail(`${demo.domain} is not one of the site's demo domains in sites.json`);
       continue;
     }
