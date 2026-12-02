@@ -2,8 +2,13 @@
 // package is packed as it would be published, run through `pnpm dlx` from a temporary project,
 // and the project's package.json is left as it was. Needs the npm registry (the package's
 // dependencies are installed into pnpm's dlx cache).
+//
+// The workspace packages site-checks depends on (notebook-build) are packed too, and the packed
+// manifest points at their tarballs: the test runs the code of this commit, not what npm has. A
+// version pull request bumps notebook-build before it is published, so `^<new version>` would
+// not be on npm yet.
 import { execFile } from "node:child_process";
-import { cpSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -15,10 +20,39 @@ const run = promisify(execFile);
 const pkgDir = join(dirname(fileURLToPath(import.meta.url)), "..");
 let tarball: string;
 
+/** Packs the package in `dir` into a new folder of `root`; returns the tarball's path. */
+async function pack(dir: string, root: string): Promise<string> {
+  const dest = mkdtempSync(join(root, "pack-"));
+  await run("pnpm", ["pack", "--pack-destination", dest], { cwd: dir });
+  return join(dest, readdirSync(dest).find((f) => f.endsWith(".tgz")) as string);
+}
+
 beforeAll(async () => {
-  const dest = mkdtempSync(join(tmpdir(), "site-checks-pack-"));
-  await run("pnpm", ["pack", "--pack-destination", dest], { cwd: pkgDir });
-  tarball = join(dest, readdirSync(dest).find((f) => f.endsWith(".tgz"))!);
+  const root = mkdtempSync(join(tmpdir(), "site-checks-pack-"));
+  const own = await pack(pkgDir, root);
+  // The packed manifest names its workspace dependencies by version; point them at tarballs of
+  // this commit's packages instead.
+  const workspaceDeps = Object.entries(
+    (
+      JSON.parse(readFileSync(join(pkgDir, "package.json"), "utf8")) as {
+        dependencies?: Record<string, string>;
+      }
+    ).dependencies ?? {},
+  ).filter(([, range]) => range.startsWith("workspace:"));
+  const local: Record<string, string> = {};
+  for (const [name] of workspaceDeps)
+    local[name] = `file:${await pack(join(pkgDir, "..", name.split("/")[1] as string), root)}`;
+  const unpacked = join(root, "site-checks");
+  mkdirSync(unpacked);
+  await run("tar", ["-xzf", own, "-C", unpacked]);
+  const manifestPath = join(unpacked, "package", "package.json");
+  const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as {
+    dependencies?: Record<string, string>;
+  };
+  manifest.dependencies = { ...manifest.dependencies, ...local };
+  writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
+  tarball = join(root, "site-checks-local.tgz");
+  await run("tar", ["-czf", tarball, "-C", unpacked, "package"]);
 }, 300_000);
 
 function project(): string {
