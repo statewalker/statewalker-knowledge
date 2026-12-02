@@ -135,19 +135,6 @@ catalogs:
     yaml:
       specifier: ^2.9.1
       version: 2.9.1
-  peers:
-    '@statewalker/webrun-builder':
-      specifier: ^0.5.0
-      version: 0.5.0
-    '@statewalker/webrun-files':
-      specifier: ^0.12.0
-      version: 0.12.0
-    '@statewalker/webrun-modules':
-      specifier: ^0.5.0
-      version: 0.5.0
-    '@statewalker/webrun-site-builder':
-      specifier: ^0.3.0
-      version: 0.3.0
   pinned:
     playwright:
       specifier: 1.63.0
