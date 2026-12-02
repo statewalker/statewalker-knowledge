@@ -216,11 +216,15 @@ export async function generate(o: GenerateOptions): Promise<GenerateResult> {
 
   // 1. The config: TypeScript, bundled and imported from source text like any module.
   const problems: Problem[] = [];
-  const config = (
-    await importCode<{ default: SiteConfig }>(
-      await bundler.bundle("/project/site/site.config.ts", { platform: "neutral" }),
-    )
-  ).default;
+  let configCode: string;
+  try {
+    configCode = await bundler.bundle("/project/site/site.config.ts", { platform: "neutral" });
+  } catch (e) {
+    const found = bundleProblems(e, projectFile);
+    if (!found) throw e;
+    return { pages: [], problems: found, timings, packages: stats };
+  }
+  const config = (await importCode<{ default: SiteConfig }>(configCode)).default;
   if (o.check) {
     problems.push(...(await o.check({ files: o.source, config })));
     lap("checks");
@@ -307,11 +311,19 @@ export async function generate(o: GenerateOptions): Promise<GenerateResult> {
     ].join("\n"),
   );
   type Tagged = { title: string; href: string; description?: string };
+  let renderCode: string;
+  try {
+    renderCode = await bundler.bundle(renderEntry);
+  } catch (e) {
+    const found = bundleProblems(e, projectFile);
+    if (!found) throw e;
+    return { pages, problems: [...problems, ...found], timings, packages: stats };
+  }
   const { render, renderTagIndex, renderTagPage } = await importCode<{
     render: (props: unknown) => string;
     renderTagIndex: (props: unknown, tags: { tag: string; pages: Tagged[] }[]) => string;
     renderTagPage: (props: unknown, tag: string, pages: Tagged[]) => string;
-  }>(await bundler.bundle(renderEntry));
+  }>(renderCode);
   lap("theme");
 
   // 4. The pages' scripts (a cell module per page with live cells, the tag filter), bundled in
@@ -338,7 +350,7 @@ export async function generate(o: GenerateOptions): Promise<GenerateResult> {
   try {
     bundled = await bundler.bundleEntries(entries, { minify: true });
   } catch (e) {
-    const found = bundleProblems(e, pages);
+    const found = bundleProblems(e, (file) => pageOfEntry(file, pages));
     if (!found) throw e;
     problems.push(...found);
   }
@@ -542,11 +554,21 @@ function pageOfEntry(path: string | undefined, pages: PageModel[]): string | und
   return i === undefined ? undefined : pages[Number(i)]?.source;
 }
 
+/** The project file (`site/site.config.ts`) the bundler names `path` (`~/project/…`), if any. */
+function projectFile(path: string | undefined): string | undefined {
+  return path?.match(/^~?\/project\/(.+)$/)?.[1];
+}
+
 /**
- * esbuild's failure as problems: an import that cannot be resolved names the page whose cell
- * imports it (else the importing file) and the specifier. `undefined` for any other error.
+ * esbuild's failure as problems: an import that cannot be resolved names the specifier, under the
+ * page `pageOf` gives the importing file (a page whose cell imports it, a project file), else
+ * under `build` with the importing file. Other errors keep esbuild's text. `undefined` when the
+ * error is not esbuild's.
  */
-function bundleProblems(error: unknown, pages: PageModel[]): Problem[] | undefined {
+function bundleProblems(
+  error: unknown,
+  pageOf: (file: string | undefined) => string | undefined,
+): Problem[] | undefined {
   const errors = (error as { errors?: { text: string; location?: { file: string } | null }[] })
     ?.errors;
   if (!Array.isArray(errors) || !errors.length) return undefined;
@@ -557,7 +579,7 @@ function bundleProblems(error: unknown, pages: PageModel[]): Problem[] | undefin
       /^Could not resolve "((?:[^"\\]|\\.)*)"(?: \(imported by [^)]*\))?(?:: (.*))?$/s,
     );
     const message = m ? `cannot resolve import "${m[1]}"${m[2] ? `: ${m[2]}` : ""}` : plain;
-    const page = pageOfEntry(file, pages);
+    const page = pageOf(file);
     if (page) return { page, message };
     return { page: "build", message: file ? `${message} (in ${file})` : message };
   });
@@ -586,10 +608,22 @@ async function writeData(
       await writeBytes(o.out, `/data/${rel}`, await readBytes(o.source, `/site/data/${rel}`));
       continue;
     }
+    let code: string;
+    try {
+      code = await bundler.bundle(`/project/site/data/${rel}`, { platform: "neutral" });
+    } catch (e) {
+      const found = bundleProblems(e, projectFile);
+      problems.push(
+        ...(found ?? [
+          { page: `site/data/${rel}`, message: `data loader failed: ${(e as Error).message}` },
+        ]),
+      );
+      continue;
+    }
     try {
       const mod = await importCode<{
         default: (ctx: { files: FilesApi; fetch: typeof fetch }) => unknown;
-      }>(await bundler.bundle(`/project/site/data/${rel}`, { platform: "neutral" }));
+      }>(code);
       const value = await mod.default({ files, fetch: o.fetch ?? fetch });
       await writeText(
         o.out,

@@ -33,7 +33,11 @@ by the host.
 ## What a build does
 
 1. `site/site.config.ts`, written with `defineSite`, is bundled and imported from source text;
-   `@statewalker/site-generator` resolves to a generated module.
+   `@statewalker/site-generator` resolves to a generated module. An import it makes that cannot
+   be resolved is a problem of the file the import is in, naming the specifier
+   (`site/site.config.ts: cannot resolve import "./settings.ts"`), and the build stops there; the
+   same holds for data loaders (step 3) and for the theme's render entry (step 4), whose
+   unresolvable imports go under `build`, naming the theme file.
 2. Every `site/pages/**/*.md` becomes a page model (`notebook-build` parses and transpiles its
    cells), then each `repoFiles` entry (README, GLOSSARY, CHANGELOG…) under its slug. A fence
    ```` ```ts src="packages/x/src/index.ts#greet" ```` shows the lines between `#region greet` and
@@ -85,8 +89,8 @@ by the host.
 11. `build.json` records the repository and commit built from, the build time, the pages and
     their cells.
 
-Missing snippet files or regions, cell syntax errors, cell imports that cannot be resolved or
-that ask a pinned package at another range, nav entries naming no page, missing `packages` or
+Missing snippet files or regions, cell syntax errors, imports that cannot be resolved (in cells,
+the config, data loaders or the theme), cell imports that ask a pinned package at another range, nav entries naming no page, missing `packages` or
 `repoFiles` entries, failing loaders and undeclared tags are returned as `problems`.
 
 A preview build (`preview: true`, `--preview`) is marked `noindex` three ways: a robots meta on

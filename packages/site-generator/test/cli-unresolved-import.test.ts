@@ -60,3 +60,62 @@ it("reports an unresolvable cell import as a problem of its page and exits 1", a
   expect(result.stdout).toMatch(/^✗ build: \d+ pages, \d+ live cells, 1 problems, /m);
   expect(existsSync(join(work, "out/plot/index.html"))).toBe(false);
 }, 300_000);
+
+/** Runs `site-generator build` over the fixture with `files` added or replaced. */
+async function buildWith(files: Record<string, string>) {
+  const work = mkdtempSync(join(tmpdir(), "site-generator-unresolved-"));
+  for (const [path, text] of Object.entries({ ...FIXTURE, ...files })) {
+    mkdirSync(dirname(join(work, "project", path)), { recursive: true });
+    writeFileSync(join(work, "project", path), text);
+  }
+  const result = await promisify(execFile)(
+    process.execPath,
+    [
+      "--experimental-strip-types",
+      "--no-warnings",
+      cli,
+      "build",
+      join(work, "project"),
+      "--out",
+      join(work, "out"),
+    ],
+    { cwd: here },
+  ).then(
+    (r) => ({ code: 0, stdout: r.stdout, stderr: r.stderr }),
+    (e: { code: number; stdout: string; stderr: string }) => e,
+  );
+  return { ...result, out: join(work, "out") };
+}
+
+it("reports an unresolvable import of site.config.ts as a problem of the config and exits 1", async () => {
+  const result = await buildWith({
+    "site/site.config.ts": `import "./absent-settings.ts";\n${FIXTURE["site/site.config.ts"]}`,
+  });
+  expect(result.code).toBe(1);
+  expect(result.stderr).toMatch(
+    /^✗ site\/site\.config\.ts: cannot resolve import "\.\/absent-settings\.ts"$/m,
+  );
+  expect(result.stderr).not.toMatch(/^\s+at /m);
+  expect(result.stderr).not.toContain("Build failed");
+  expect(result.stdout).toMatch(/^✗ build: \d+ pages, \d+ live cells, 1 problems, /m);
+  expect(existsSync(join(result.out, "index.html"))).toBe(false);
+}, 300_000);
+
+it("reports an unresolvable import of a data loader as a problem of the loader and exits 1", async () => {
+  const result = await buildWith({
+    "site/data/numbers.json.ts": [
+      `import { numbers } from "./absent-numbers.ts";`,
+      `export default () => numbers;`,
+      ``,
+    ].join("\n"),
+  });
+  expect(result.code).toBe(1);
+  expect(result.stderr).toMatch(
+    /^✗ site\/data\/numbers\.json\.ts: cannot resolve import "\.\/absent-numbers\.ts"$/m,
+  );
+  expect(result.stderr).not.toMatch(/^\s+at /m);
+  expect(result.stderr).not.toContain("Build failed");
+  expect(result.stdout).toMatch(/^✗ build: \d+ pages, \d+ live cells, 1 problems, /m);
+  expect(existsSync(join(result.out, "index.html"))).toBe(false);
+  expect(existsSync(join(result.out, "data/numbers.json"))).toBe(false);
+}, 300_000);
