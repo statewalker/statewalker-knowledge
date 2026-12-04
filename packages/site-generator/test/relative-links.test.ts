@@ -152,3 +152,42 @@ describe("relative links that cannot be resolved", () => {
     );
   });
 });
+
+describe("relative links to folders", () => {
+  it("a folder with a page's index.md links to that page; a folder without one is broken", async () => {
+    const out = new MemFilesApi();
+    const { problems } = await build(
+      {
+        ...FIXTURE,
+        "site/site.config.ts": config(`  tags: ["cells", "guides"],`),
+        "site/pages/index.md": page("Home", `See [the manual](manual/#top) and [assets](assets/).`),
+        "site/pages/manual/index.md": page("Manual", `The manual.`),
+        "site/pages/assets/logo.png": "png",
+        "docs/architecture.md": `# Architecture\n`,
+        "docs/services/kv.md": `# KV\n`,
+      },
+      out,
+    );
+    expect(problems.filter((p) => p.message.includes("link"))).toEqual([
+      { page: "site/pages/index.md", message: "broken link: assets/" },
+    ]);
+  });
+
+  it("rewrites the folder link to the page URL", async () => {
+    const out = new MemFilesApi();
+    await build(
+      {
+        ...FIXTURE,
+        "site/site.config.ts": config(`  tags: ["cells", "guides"],`),
+        "site/pages/index.md": page("Home", `See [the manual](manual/#top).`),
+        "site/pages/manual/index.md": page("Manual", `The manual.`),
+        "docs/architecture.md": `# Architecture\n`,
+        "docs/services/kv.md": `# KV\n`,
+      },
+      out,
+    );
+    expect(await readText(out, "/index.html")).toContain(`href="/manual/#top"`);
+    // the folder is not copied as a file over the page's directory
+    expect((await out.stats("/manual"))?.kind).toBe("directory");
+  });
+});

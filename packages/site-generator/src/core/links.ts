@@ -65,7 +65,7 @@ export async function resolveRelativeLinks(
   const fileExists = (path: string) => {
     let found = isFile.get(path);
     if (!found) {
-      found = project.exists(`/${path}`);
+      found = project.stats(`/${path}`).then((s) => s?.kind === "file");
       isFile.set(path, found);
     }
     return found;
@@ -89,8 +89,13 @@ export async function resolveRelativeLinks(
       } catch {
         decoded = pathPart;
       }
-      const target = resolvePath(dir, decoded);
-      if (target === undefined || !(await fileExists(target))) {
+      let target = resolvePath(dir, decoded);
+      // A folder stands for its index page: `guide/` is `guide/index.md` when that is a page.
+      if (target !== undefined && !(await fileExists(target))) {
+        const index = target === "" ? "index.md" : `${target}/index.md`;
+        target = bySource.has(index) ? index : undefined;
+      }
+      if (target === undefined) {
         problems.push({ page: page.source, message: `broken link: ${url}` });
         continue;
       }
