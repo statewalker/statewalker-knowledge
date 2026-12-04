@@ -15,6 +15,7 @@ import {
   writeBytes,
   writeText,
 } from "./fs.ts";
+import { type MediaCopies, resolveRelativeLinks } from "./links.ts";
 import {
   contentSecurityPolicy,
   cspHash,
@@ -289,6 +290,7 @@ export async function generate(o: GenerateOptions): Promise<GenerateResult> {
 
   // 2. Page models and navigation.
   const pages = await collectPages(o.source, config, problems);
+  const media = await resolveRelativeLinks(pages, o.source, config, problems);
   const transform = await preset?.pageHtml?.({
     read: (path) => tryReadText(o.source, `/${path.replace(/^\/+/, "")}`),
   });
@@ -316,6 +318,7 @@ export async function generate(o: GenerateOptions): Promise<GenerateResult> {
 
   // Data: static files copied, loaders (`name.ext.ts`) run with the site's files and fetch only.
   if (!problems.length) await writeData(o, bundler, problems);
+  if (!problems.length) await writeMedia(o, media);
   lap("data");
   if (problems.length) return { pages, problems, timings, packages: stats };
 
@@ -614,6 +617,12 @@ function pinProblems(conflicts: PinConflict[], pages: PageModel[]): Problem[] {
     page: pageOfEntry(c.importer, pages) ?? c.importer,
     message: `import "npm:${c.name}@${c.range}": ${c.name} is pinned to ${c.pinned} for the whole site`,
   }));
+}
+
+/** The files pages link relatively (`resolveRelativeLinks`), copied to their site paths. */
+async function writeMedia(o: GenerateOptions, media: MediaCopies): Promise<void> {
+  for (const [to, from] of media)
+    await writeBytes(o.out, `/${to}`, await readBytes(o.source, `/${from}`));
 }
 
 /** A data file named `name.ext.ts` (or `.js`) is a loader whose result becomes `name.ext`. */

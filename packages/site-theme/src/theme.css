@@ -76,6 +76,22 @@
 .notebook .prose-block table {
   border-collapse: collapse;
   margin: 1rem 0;
+  /* A table wider than the column scrolls on its own, never the page (phones). */
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+}
+.notebook .prose-block img {
+  max-width: 100%;
+  height: auto;
+}
+/* A word wider than a phone (a long identifier, a call chain, a URL) breaks rather than making
+   the page scroll sideways; API pages are not prose blocks, so the rule is on the whole page. */
+.notebook {
+  overflow-wrap: break-word;
+}
+.notebook .prose-block :not(pre) > code {
+  overflow-wrap: anywhere;
 }
 .notebook .prose-block th,
 .notebook .prose-block td {
@@ -118,6 +134,7 @@
   font-size: 0.9rem;
 }
 .notebook figure.snippet pre code,
+.notebook figure.snippet figcaption code,
 .notebook .prose-block pre code {
   background: none;
   padding: 0;

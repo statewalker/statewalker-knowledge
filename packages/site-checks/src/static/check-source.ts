@@ -9,6 +9,7 @@ import {
   parseFrontMatter,
   snippetSource,
   splitFrontMatter,
+  withoutDisplayFences,
   withoutSnippets,
 } from "./markdown.ts";
 
@@ -253,7 +254,7 @@ async function checkFences(
 /** Each live cell parses and transpiles. */
 function checkCells(content: string, at: (message: string) => void) {
   try {
-    const nb = parseMarkdown(withoutSnippets(content));
+    const nb = parseMarkdown(withoutDisplayFences(withoutSnippets(content)));
     for (const cell of transpileNotebook(nb, new Map())) {
       if (cell.error) at(`cell ${cell.id} (${cell.mode}): ${cell.error}`);
     }

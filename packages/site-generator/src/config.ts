@@ -35,7 +35,13 @@ export interface SiteConfig {
    * folder (relative to the project root). The README is the reference's first page.
    */
   api?: Record<string, string>;
-  /** Repository files rendered as pages: file path -> slug. */
+  /**
+   * Where a relative link to a repository file that is not a page points: the repository's file
+   * browser at the built ref, without a trailing slash
+   * (`https://github.com/statewalker/cellb.dev/blob/main`); the path is appended.
+   */
+  repository?: string;
+  /** Repository files rendered as pages: file path -> slug. Relative links between them work. */
   repoFiles?: Record<string, string>;
   /** Old URL -> new URL, emitted as `_redirects`. */
   redirects?: Record<string, string>;

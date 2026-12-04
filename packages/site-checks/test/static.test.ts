@@ -18,6 +18,29 @@ describe("checkSource()", () => {
     expect(await problemsOf(() => {})).toEqual([]);
   });
 
+  it("does not run a fence marked run=false: code shown, never a cell", async () => {
+    const page = "site/pages/guide/shown.md";
+    const problems = await problemsOf((files) => {
+      files[page] = [
+        "---",
+        "title: Shown",
+        "description: Code shown, not run.",
+        "---",
+        "",
+        "```ts run=false",
+        'import { a } from "x";',
+        'import { a } from "y";',
+        "```",
+        "",
+        "~~~js run=false",
+        "this is not javascript",
+        "~~~",
+        "",
+      ].join("\n");
+    });
+    expect(problems).toEqual([]);
+  });
+
   const GS = "site/pages/guide/getting-started.md";
   const LC = "site/pages/guide/live-cells.md";
   const edit = (path: string, from: string | RegExp, to: string) => (f: Record<string, string>) => {

@@ -1,5 +1,7 @@
 // TypeDoc JSON of a fixture workspace package in, API reference page models out.
+import { execFileSync } from "node:child_process";
 import { rmSync } from "node:fs";
+import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { type ApiPage, apiPages } from "../src/index.ts";
 import { runTypedoc } from "../src/typedoc.ts";
@@ -77,4 +79,60 @@ it("fails on a package that does not type-check", async () => {
   await expect(pagesOf({ "src/index.ts": "export const x: Missing = 1;\n" })).rejects.toThrow(
     /Cannot find name 'Missing'/,
   );
+}, 120_000);
+
+it("ignores type errors inside a dependency's sources, which the `source` condition reaches", async () => {
+  const dep = (file: string) => `node_modules/@fixture/dep/${file}`;
+  const pages = await pagesOf({
+    [dep("package.json")]: JSON.stringify({
+      name: "@fixture/dep",
+      version: "1.0.0",
+      type: "module",
+      exports: { ".": { source: "./src/index.ts", default: "./dist/index.js" } },
+    }),
+    // A dependency that ships TypeScript sources whose own imports are not typed here.
+    [dep("src/index.ts")]: [
+      `import untyped from "untyped-lib";`,
+      `export const scale: number = untyped.factor;`,
+      ``,
+    ].join("\n"),
+    "src/index.ts": [
+      `import { scale } from "@fixture/dep";`,
+      `export * from "./shapes.ts";`,
+      `/** Twice the scale. */`,
+      `export const twice = (): number => scale * 2;`,
+    ].join("\n"),
+  });
+  expect(pages.map((p) => p.title)).toContain("twice");
+}, 120_000);
+
+it("still fails on a type error in the package's own sources next to such a dependency", async () => {
+  await expect(
+    pagesOf({
+      "node_modules/@fixture/dep/package.json": JSON.stringify({
+        name: "@fixture/dep",
+        exports: { ".": { source: "./src/index.ts" } },
+      }),
+      "node_modules/@fixture/dep/src/index.ts": `import u from "untyped-lib";\nexport const s: number = u;\n`,
+      "src/index.ts": `import { s } from "@fixture/dep";\nexport const x: Missing = s;\n`,
+    }),
+  ).rejects.toThrow(/Cannot find name 'Missing'/);
+}, 120_000);
+
+it("introduces the package with its own README and name inside a repository with another", async () => {
+  // A monorepo: a git checkout whose root has its own package.json and README.
+  const root = writeFixture({
+    "package.json": JSON.stringify({ name: "@fixture/monorepo", private: true }),
+    "README.md": "# The monorepo\n\nNot the package.\n",
+  });
+  dirs.push(root);
+  const pkg = writeFixture();
+  dirs.push(pkg);
+  const { cpSync } = await import("node:fs");
+  cpSync(pkg, join(root, "packages/shapes"), { recursive: true });
+  execFileSync("git", ["init", "-q"], { cwd: root });
+  const pages = apiPages(await runTypedoc(join(root, "packages/shapes")), { base: "api/shapes" });
+  expect(pages[0]?.title).toBe("@fixture/shapes");
+  expect(pages[0]?.html).toContain("Geometry for the fixture");
+  expect(pages[0]?.html).not.toContain("The monorepo");
 }, 120_000);

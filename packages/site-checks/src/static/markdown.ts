@@ -86,3 +86,14 @@ export function cutRegion(code: string, region: string): string | undefined {
 export function withoutSnippets(content: string): string {
   return content.replace(/^(```\w+[ \t]+src="[^"]+"[^\n]*\n)[\s\S]*?(^```[ \t]*$)/gm, "$1$2");
 }
+
+/**
+ * The page's Markdown with the fences marked `run=false` (Observable Framework's notation) given a
+ * language no cell mode has: their code is shown, never run, so it is not checked as a cell.
+ */
+export function withoutDisplayFences(content: string): string {
+  return content.replace(
+    /^( {0,3}(?:`{3,}|~{3,}))(\w+)([^\n]*\brun=false\b[^\n]*)$/gm,
+    "$1$2--display$3",
+  );
+}

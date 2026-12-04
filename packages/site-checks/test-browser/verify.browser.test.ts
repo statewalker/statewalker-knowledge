@@ -113,7 +113,7 @@ for (const p of PAGES) {
       });
       check("snippet cut from packages/greeter/src/index.ts#greet", p.needs, async () => {
         const o = await page(p.slug);
-        expect(await o.page.locator("figure.snippet code").first().textContent()).toContain(
+        expect(await o.page.locator("figure.snippet pre code").first().textContent()).toContain(
           "export function greet",
         );
       });

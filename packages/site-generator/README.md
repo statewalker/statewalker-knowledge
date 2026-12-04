@@ -57,6 +57,14 @@ by the host.
    resolved is a problem of the page that has the cell, naming the specifier
    (`cannot resolve import "npm:x": registry 404 for x`); one failing inside a package names the
    importing file under the page `build`.
+   Relative links in a page are resolved against its source file's folder: a Markdown file that
+   is a page (`site/pages/`, `repoFiles`) links to that page (`../architecture.md#x` is
+   `/architecture/#x`), any other file under `site/pages/` is copied to the same path in the site
+   (`site/pages/media/logo.png` is `/media/logo.png`), a media file elsewhere in the repository is
+   copied under `/_media/<path>`, another repository file links to the config's `repository`
+   (`https://github.com/<org>/<repo>/blob/main`), and a missing target is a problem
+   (`broken link: ./gone.png`). So repository docs keep working links when rendered as pages, and
+   a page's images sit next to it.
 3. `site/data/` files are copied to `/data/`; a loader `name.ext.ts` runs at build time with
    `{ files, fetch }` (`files` is `site/`) and its result is written as `/data/name.ext`.
 4. The theme's `Layout` is bundled once and rendered per page with `react-dom/server`.

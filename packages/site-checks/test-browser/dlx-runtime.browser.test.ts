@@ -39,7 +39,8 @@ async function dlx(...args: string[]) {
 
 it("passes on the kit's build", async () => {
   const { code, stdout, stderr } = await dlx(dist);
-  expect(stderr).not.toContain("✗");
+  // (pnpm marks its own deprecation notices with ✗ too)
+  expect(stderr.split("\n").filter((l) => l.includes("✗") && !/deprecated/.test(l))).toEqual([]);
   expect(stdout).toMatch(/✓ runtime checks: \d+ checks, 0 failed/);
   expect(code).toBe(0);
 });
