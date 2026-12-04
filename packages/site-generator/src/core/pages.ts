@@ -90,7 +90,7 @@ async function expandSnippets(
     );
     code = lines.map((l) => l.slice(indent)).join("\n");
     replacements.push(
-      `<figure class="snippet"><figcaption>${escapeHtml(file)}</figcaption>` +
+      `<figure class="snippet"><figcaption><code>${escapeHtml(file)}</code></figcaption>` +
         `<pre><code class="language-${escapeHtml(lang)}">${escapeHtml(code)}</code></pre></figure>`,
     );
   }
@@ -103,6 +103,39 @@ async function expandSnippets(
     return token;
   });
   return { text: expanded, snippets };
+}
+
+/** What a shown-only fence's language gets while notebook-build parses the page (no cell mode). */
+const DISPLAY = "--display";
+
+/**
+ * Marks the fences that are shown and not run, so notebook-build keeps them as prose: every fence
+ * with a language when `all` (a repository file rendered as a page is documentation, not a
+ * notebook), else those whose info says `run=false` (Observable Framework's notation), which is
+ * dropped. Only the opening line's language is changed (`ts` to `ts--display`), so the fence keeps
+ * its place in lists and quotes; `unmarkDisplay` restores the class after rendering.
+ */
+export function markDisplayFences(text: string, all: boolean): string {
+  const lines = text.split("\n");
+  for (const t of md.parse(text, {})) {
+    if (t.type !== "fence" || !t.map) continue;
+    const [lang = "", ...rest] = t.info.trim().split(/\s+/);
+    if (!lang || !(all || rest.includes("run=false"))) continue;
+    const i = t.map[0];
+    const line = lines[i] ?? "";
+    const at = line.indexOf(t.markup) + t.markup.length;
+    lines[i] =
+      line.slice(0, at) +
+      line
+        .slice(at)
+        .replace(lang, lang + DISPLAY)
+        .replace(/[ \t]*\brun=false\b/, "");
+  }
+  return lines.join("\n");
+}
+
+function unmarkDisplay(html: string): string {
+  return html.replace(/class="language-([^"]*?)--display"/g, 'class="language-$1"');
 }
 
 /** Puts the snippets' HTML in place of their placeholders. */
@@ -254,14 +287,17 @@ export async function buildPage(
 ): Promise<PageModel> {
   const fm = frontMatter(text);
   const expanded = await expandSnippets(fm.content, project, source, problems);
-  const nb = parseMarkdown(expanded.text);
+  const nb = parseMarkdown(markDisplayFences(expanded.text, !source.startsWith("site/pages/")));
   const defs = transpileNotebook(nb, new MarkImports());
   const prose = new Map(nb.cells.map((c) => [c.id, c.value]));
   const parts: string[] = [];
   const defines: string[] = [];
   for (const cell of defs) {
     if (cell.mode === "md" || (!cell.body && !cell.error)) {
-      const html = fillSnippets(md.render(prose.get(cell.id) ?? ""), expanded.snippets);
+      const html = fillSnippets(
+        unmarkDisplay(md.render(prose.get(cell.id) ?? "")),
+        expanded.snippets,
+      );
       parts.push(`<div class="prose-block">${html}</div>`);
     } else if (cell.error) {
       problems.push({ page: source, message: `cell ${cell.id} (${cell.mode}): ${cell.error}` });

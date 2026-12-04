@@ -1,6 +1,6 @@
 // Node only: runs TypeDoc (with its own TypeScript 6.0.3, never the projects' TypeScript 7) over
 // one package folder and returns the JSON model `apiPages()` reads.
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { Application, Converter, type JSONOutput, LogLevel, normalizePath } from "typedoc";
 import ts from "typescript";
@@ -61,10 +61,13 @@ export async function runTypedoc(
       tsconfig: join(packageDir, tsconfig),
       compilerOptions: { customConditions: ["source"] },
       readme: join(packageDir, "README.md"),
-      // TypeDoc checks each package with the package's options, not the root's: unresolved
-      // imports are told apart from other errors below instead.
-      ...(options.unresolvedImport ? { skipErrorChecking: true } : {}),
+      // TypeDoc's own check is replaced by the one below (each package is checked with its own
+      // options, not the root's): it skips installed dependencies' sources and, when asked,
+      // tells unresolved imports apart from other errors.
+      skipErrorChecking: true,
     },
+    // The merged project's README; its package name is set after conversion (below).
+    ...(existsSync(join(packageDir, "README.md")) ? { readme: join(packageDir, "README.md") } : {}),
     plugin: [],
     logLevel: LogLevel.Warn,
     skipErrorChecking: true,
@@ -76,41 +79,50 @@ export async function runTypedoc(
   };
   let checkFailed = false;
   const report = options.unresolvedImport;
-  if (report) {
-    // TypeDoc's own check, except that an unresolved bare import is a warning.
-    app.converter.on(Converter.EVENT_BEGIN, (context) => {
-      const errors: ts.Diagnostic[] = [];
-      for (const d of context.programs.flatMap((p) => ts.getPreEmitDiagnostics(p))) {
-        const library = missingTypeLibrary(d);
-        if (library !== undefined) {
-          report(`unresolved type library '${library}'`);
-          continue;
-        }
-        const name = unresolvedSpecifier(d);
-        if (name === undefined) {
-          if (d.category === ts.DiagnosticCategory.Error) errors.push(d);
-          continue;
-        }
-        const file = d.file as ts.SourceFile;
-        const line = file.getLineAndCharacterOfPosition(d.start ?? 0).line + 1;
-        report(
-          `unresolved import '${name}' (${relative(packageDir, file.fileName).split("\\").join("/")}:${line})`,
-        );
+  // TypeDoc's check, except that a diagnostic in an installed package's file is not the
+  // package's (the `source` condition reaches the TypeScript sources some dependencies ship,
+  // checked against types they do not install), and, with `unresolvedImport`, an unresolved bare
+  // import is a warning.
+  app.converter.on(Converter.EVENT_BEGIN, (context) => {
+    const errors: ts.Diagnostic[] = [];
+    for (const d of context.programs.flatMap((p) => ts.getPreEmitDiagnostics(p))) {
+      if (d.file && /[\\/]node_modules[\\/]/.test(d.file.fileName)) continue;
+      if (!report) {
+        if (d.category === ts.DiagnosticCategory.Error) errors.push(d);
+        continue;
       }
-      if (errors.length === 0) return;
-      checkFailed = true;
-      app.logger.log(
-        ts.formatDiagnosticsWithColorAndContext(errors, {
-          getCanonicalFileName: (f) => f,
-          getCurrentDirectory: () => process.cwd(),
-          getNewLine: () => ts.sys.newLine,
-        }),
-        LogLevel.Error,
+      const library = missingTypeLibrary(d);
+      if (library !== undefined) {
+        report(`unresolved type library '${library}'`);
+        continue;
+      }
+      const name = unresolvedSpecifier(d);
+      if (name === undefined) {
+        if (d.category === ts.DiagnosticCategory.Error) errors.push(d);
+        continue;
+      }
+      const file = d.file as ts.SourceFile;
+      const line = file.getLineAndCharacterOfPosition(d.start ?? 0).line + 1;
+      report(
+        `unresolved import '${name}' (${relative(packageDir, file.fileName).split("\\").join("/")}:${line})`,
       );
-    });
-  }
+    }
+    if (errors.length === 0) return;
+    checkFailed = true;
+    app.logger.log(
+      ts.formatDiagnosticsWithColorAndContext(errors, {
+        getCanonicalFileName: (f) => f,
+        getCurrentDirectory: () => process.cwd(),
+        getNewLine: () => ts.sys.newLine,
+      }),
+      LogLevel.Error,
+    );
+  });
   const project = await app.convert();
   if (!project || checkFailed)
     throw new Error(`TypeDoc failed on ${packageDir}: ${failures.join("; ")}`);
+  // TypeDoc names the merged project after the package.json it finds above the entry points: in
+  // a monorepo that is the repository's root, not the package's.
+  project.packageName = JSON.parse(readFileSync(join(packageDir, "package.json"), "utf8")).name;
   return app.serializer.projectToObject(project, normalizePath(packageDir));
 }

@@ -39,7 +39,32 @@ let browser: Browser;
 let build: { pages: { slug: string; title: string; cells: unknown[] }[] };
 
 beforeAll(async () => {
-  for (const [path, text] of Object.entries(demoFiles())) {
+  // A page of wide prose content (a many-column table, a long code line, a long inline code
+  // span, a large image) that must not make a phone scroll sideways.
+  const wide = {
+    "site/pages/guide/wide.md": [
+      "---",
+      "title: Wide content",
+      "description: Tables, code and images wider than a phone.",
+      "---",
+      "",
+      `| ${Array.from({ length: 12 }, (_, i) => `column ${i}`).join(" | ")} |`,
+      `|${"---|".repeat(12)}`,
+      `| ${Array.from({ length: 12 }, () => "a cell with several words").join(" | ")} |`,
+      "",
+      "```sh",
+      `npx some-command ${"--a-long-option=value ".repeat(12)}`,
+      "```",
+      "",
+      `Inline: \`${"averyveryverylongidentifier".repeat(4)}\`.`,
+      "",
+      "![A wide picture](./wide.svg)",
+      "",
+    ].join("\n"),
+    "site/pages/guide/wide.svg":
+      '<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="200"><rect width="1600" height="200" fill="#88f"/></svg>',
+  };
+  for (const [path, text] of Object.entries({ ...demoFiles(), ...wide })) {
     mkdirSync(dirname(join(project, path)), { recursive: true });
     writeFileSync(join(project, path), text);
   }
@@ -135,6 +160,7 @@ describe("every page of the demo project", () => {
       "guide/data",
       "guide/getting-started",
       "guide/live-cells",
+      "guide/wide",
       "readme",
     ]);
     for (const p of build.pages) {
@@ -165,7 +191,7 @@ describe("live cells", () => {
   it("a ts cell imports the workspace package; the snippet is cut from its source", async () => {
     const { page } = await open("guide/getting-started");
     expect(await page.locator("main").textContent()).toContain("Hello, site generator!");
-    expect(await page.locator("figure.snippet code").first().textContent()).toContain(
+    expect(await page.locator("figure.snippet pre code").first().textContent()).toContain(
       "export function greet",
     );
     await page.context().close();
@@ -229,7 +255,7 @@ describe("themes and widths", () => {
   });
 
   it("pages have no horizontal scroll at phone width", async () => {
-    for (const slug of ["", "guide/live-cells", "guide/data"]) {
+    for (const slug of ["", "guide/live-cells", "guide/data", "guide/wide"]) {
       const opened = await open(slug, { width: 390 });
       await expectHealthy(slug, opened);
       const overflow = await opened.page.evaluate(

@@ -81,7 +81,8 @@ describe("pnpm dlx site-checks", () => {
     const before = readFileSync(join(dir, "package.json"), "utf8");
     const { code, stdout, stderr } = await dlx(dir, "site");
     // stderr carries pnpm's own install progress; no problem line may be among it.
-    expect(stderr).not.toContain("✗");
+    // (pnpm marks its own deprecation notices with ✗ too)
+    expect(stderr.split("\n").filter((l) => l.includes("✗") && !/deprecated/.test(l))).toEqual([]);
     expect(code).toBe(0);
     expect(stdout).toMatch(/✓ static checks: 4 pages, 0 problems/);
     expect(readFileSync(join(dir, "package.json"), "utf8")).toBe(before);

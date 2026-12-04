@@ -76,6 +76,17 @@
 .notebook .prose-block table {
   border-collapse: collapse;
   margin: 1rem 0;
+  /* A table wider than the column scrolls on its own, never the page (phones). */
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+}
+.notebook .prose-block img {
+  max-width: 100%;
+  height: auto;
+}
+.notebook .prose-block :not(pre) > code {
+  overflow-wrap: anywhere;
 }
 .notebook .prose-block th,
 .notebook .prose-block td {
@@ -118,6 +129,7 @@
   font-size: 0.9rem;
 }
 .notebook figure.snippet pre code,
+.notebook figure.snippet figcaption code,
 .notebook .prose-block pre code {
   background: none;
   padding: 0;

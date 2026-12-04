@@ -85,7 +85,10 @@ describe("the demo project", () => {
   it("cuts snippets from the region of the named file", async () => {
     const html = await read(out, "/guide/getting-started/index.html");
     const snippet = html.match(/<figure class="snippet">[\s\S]*?<\/figure>/)?.[0] ?? "";
-    expect(snippet).toContain("<figcaption>packages/greeter/src/index.ts</figcaption>");
+    // The source path is code: the preset's root-term links never reach it.
+    expect(snippet).toContain(
+      "<figcaption><code>packages/greeter/src/index.ts</code></figcaption>",
+    );
     expect(snippet).toContain("export function greet(name: string): string {");
     expect(snippet).not.toContain("#region");
     expect(snippet).not.toContain("fibonacci");
