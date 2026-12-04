@@ -58,6 +58,8 @@ beforeAll(async () => {
       "",
       `Inline: \`${"averyveryverylongidentifier".repeat(4)}\`.`,
       "",
+      `Plain text: ${"(createWebSocketClass(serviceWorkerConnector()))(url)".repeat(2)}.`,
+      "",
       "![A wide picture](./wide.svg)",
       "",
     ].join("\n"),

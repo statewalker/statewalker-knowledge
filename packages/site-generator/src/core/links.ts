@@ -61,12 +61,12 @@ export async function resolveRelativeLinks(
   const bySource = new Map(pages.map((p) => [p.source, p.slug]));
   const repository = config.repository?.replace(/\/+$/, "");
   const media: MediaCopies = new Map();
-  const isFile = new Map<string, Promise<boolean>>();
-  const fileExists = (path: string) => {
-    let found = isFile.get(path);
+  const kindCache = new Map<string, Promise<"file" | "directory" | undefined>>();
+  const kindOf = (path: string) => {
+    let found = kindCache.get(path);
     if (!found) {
-      found = project.stats(`/${path}`).then((s) => s?.kind === "file");
-      isFile.set(path, found);
+      found = project.stats(`/${path}`).then((s) => s?.kind);
+      kindCache.set(path, found);
     }
     return found;
   };
@@ -90,18 +90,35 @@ export async function resolveRelativeLinks(
         decoded = pathPart;
       }
       let target = resolvePath(dir, decoded);
-      // A folder stands for its index page: `guide/` is `guide/index.md` when that is a page.
-      if (target !== undefined && !(await fileExists(target))) {
-        const index = target === "" ? "index.md" : `${target}/index.md`;
-        target = bySource.has(index) ? index : undefined;
+      const kind = target === undefined ? undefined : await kindOf(target);
+      // A folder stands for its index page (`guide/` is `guide/index.md`, or its README.md, when
+      // that is a page). Another repository folder links to the repository; a folder under
+      // site/pages/ without an index page is broken (it is not copied: it would sit where the
+      // page's own directory goes).
+      let folder = false;
+      if (target !== undefined && kind === "directory") {
+        const base = target === "" ? "" : `${target}/`;
+        const page = [`${base}index.md`, `${base}README.md`].find((p) => bySource.has(p));
+        if (page) target = page;
+        else if (target.startsWith("site/") || target === "site") target = undefined;
+        else folder = true;
       }
-      if (target === undefined) {
+      if (target === undefined || kind === undefined) {
         problems.push({ page: page.source, message: `broken link: ${url}` });
         continue;
       }
       const slug = bySource.get(target);
       let to: string | undefined;
-      if (slug !== undefined) {
+      if (folder) {
+        if (!repository) {
+          problems.push({
+            page: page.source,
+            message: `link to a repository folder: ${url} (set \`repository\` in site.config.ts)`,
+          });
+          continue;
+        }
+        to = `${repository}/${target}${pathPart.endsWith("/") ? "/" : ""}${suffix}`;
+      } else if (slug !== undefined) {
         to = pageUrl(slug) + suffix;
       } else if (target.startsWith("site/pages/") && !target.endsWith(".md")) {
         const at = target.slice("site/pages/".length);

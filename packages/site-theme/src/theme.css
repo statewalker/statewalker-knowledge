@@ -85,6 +85,11 @@
   max-width: 100%;
   height: auto;
 }
+/* A word wider than a phone (a long identifier, a call chain, a URL) breaks rather than making
+   the page scroll sideways; API pages are not prose blocks, so the rule is on the whole page. */
+.notebook {
+  overflow-wrap: break-word;
+}
 .notebook .prose-block :not(pre) > code {
   overflow-wrap: anywhere;
 }

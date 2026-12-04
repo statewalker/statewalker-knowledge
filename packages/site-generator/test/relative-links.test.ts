@@ -191,3 +191,27 @@ describe("relative links to folders", () => {
     expect((await out.stats("/manual"))?.kind).toBe("directory");
   });
 });
+
+describe("relative links to repository folders", () => {
+  it("go to the folder's README page, else to the repository", async () => {
+    const out = new MemFilesApi();
+    const { problems } = await build(
+      {
+        ...FIXTURE,
+        "site/site.config.ts": config(
+          `  tags: ["cells", "guides"],\n  repository: "https://github.com/o/r/blob/main",`,
+        ),
+        "docs/architecture.md": `# Architecture\n\n[KV](./services) and [examples](../examples/).\n`,
+        "docs/services/kv.md": `# KV\n`,
+        "docs/services/README.md": `# Services\n`,
+        "examples/one/index.ts": `export {};\n`,
+      },
+      out,
+    );
+    expect(problems.filter((p) => p.message.includes("link"))).toEqual([]);
+    const html = await readText(out, "/architecture/index.html");
+    // docs/services/README.md is not a page here, so the folder goes to the repository
+    expect(html).toContain(`href="https://github.com/o/r/blob/main/docs/services"`);
+    expect(html).toContain(`href="https://github.com/o/r/blob/main/examples/"`);
+  });
+});
