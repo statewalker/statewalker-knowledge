@@ -1,0 +1,10 @@
+{
+  "name": "@statewalker/design-wide",
+  "version": "0.0.0",
+  "type": "module",
+  "exports": {
+    ".": "./index.ts",
+    "./theme.css": "./theme.css",
+    "./components/*": "./components/*"
+  }
+}

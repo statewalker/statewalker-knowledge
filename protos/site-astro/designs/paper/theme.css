@@ -1,0 +1,27 @@
+/* light-only, warm paper, serif type */
+:root,
+:root[data-theme="dark"],
+:root[data-theme="light"] {
+  color-scheme: light;
+  --sl-color-white: #2b2118;
+  --sl-color-gray-1: #3d3025;
+  --sl-color-gray-2: #5a4a3a;
+  --sl-color-gray-3: #7d6a55;
+  --sl-color-gray-4: #b9a88f;
+  --sl-color-gray-5: #e3d7c1;
+  --sl-color-gray-6: #f1e8d6;
+  --sl-color-gray-7: #f8f2e6;
+  --sl-color-black: #fbf7ef;
+  --sl-color-bg: #fbf7ef;
+  --sl-color-bg-nav: #f4ecdc;
+  --sl-color-bg-sidebar: #f4ecdc;
+  --sl-color-hairline: #e3d7c1;
+  --sl-color-hairline-light: #e3d7c1;
+  --sl-color-text: #2b2118;
+  --sl-color-text-accent: #9a3412;
+  --sl-color-accent-low: #fde7d6;
+  --sl-color-accent: #b45309;
+  --sl-color-accent-high: #7c2d12;
+  --sl-font: "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  --sl-content-width: 44rem;
+}

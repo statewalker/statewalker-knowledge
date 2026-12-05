@@ -1,0 +1,9 @@
+{
+  "title": "cellb.dev",
+  "description": "Live cells, containers and notebooks on the web platform",
+  "url": "https://cellb.dev",
+  "repo": "statewalker/cellb.dev",
+  "subject": "runtimes",
+  "design": "paper",
+  "nav": [{ "label": "Guides", "dir": "guides" }]
+}

@@ -1,0 +1,25 @@
+:root {
+  --sl-content-width: 64rem;
+  --sl-color-accent: #0f766e;
+  --sl-color-accent-high: #134e4a;
+  --sl-color-accent-low: #ccfbf1;
+}
+:root[data-theme="dark"] {
+  --sl-color-accent: #2dd4bf;
+  --sl-color-accent-high: #ccfbf1;
+  --sl-color-accent-low: #134e4a;
+}
+.one-column {
+  padding-inline: var(--sl-content-pad-x, 1.5rem);
+}
+.inline-toc {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1rem;
+  margin: 1rem auto 0;
+  max-width: var(--sl-content-width);
+  padding: 0.6rem 1rem;
+  border: 1px solid var(--sl-color-gray-5);
+  border-radius: 0.5rem;
+  font-size: var(--sl-text-sm);
+}
