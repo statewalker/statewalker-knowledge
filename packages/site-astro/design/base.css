@@ -1,0 +1,12 @@
+/* The kit's base design: Starlight's look with statewalker's accent. A site's own design
+   (site/design/) replaces it. */
+:root {
+  --sl-color-accent-low: #10243e;
+  --sl-color-accent: #2f6fdb;
+  --sl-color-accent-high: #c6dbff;
+}
+:root[data-theme="light"] {
+  --sl-color-accent-low: #dde9ff;
+  --sl-color-accent: #1f5fcf;
+  --sl-color-accent-high: #0f2a52;
+}

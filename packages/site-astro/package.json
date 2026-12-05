@@ -1,0 +1,48 @@
+{
+  "name": "@statewalker/site-astro",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Builds a project's site folder (site.json and Markdown) into a static site with Astro + Starlight, under the site's own design.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/statewalker/statewalker-knowledge.git",
+    "directory": "packages/site-astro"
+  },
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.mts",
+      "import": "./dist/index.mjs"
+    },
+    "./design/base.css": "./design/base.css",
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "sw-site": "./dist/cli.mjs"
+  },
+  "files": [
+    "dist",
+    "src",
+    "project",
+    "design"
+  ],
+  "scripts": {
+    "build": "tsdown",
+    "prepack": "pnpm run build",
+    "test": "pnpm run build && vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@astrojs/starlight": "catalog:starlight",
+    "astro": "catalog:starlight",
+    "sharp": "catalog:starlight"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "tsdown": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

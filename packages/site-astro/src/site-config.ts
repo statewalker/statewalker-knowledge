@@ -1,0 +1,140 @@
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { z } from "astro/zod";
+
+/** A sidebar badge. Neutral: the design styles it. */
+const badge = z
+  .object({
+    text: z.string().min(1),
+    variant: z.enum(["note", "tip", "caution", "danger", "success", "default"]).optional(),
+  })
+  .strict();
+
+/** A page of the site: `page` is its path in `content/` without the extension ("" is home). */
+const pageItem = z
+  .object({ page: z.string(), label: z.string().optional(), badge: badge.optional() })
+  .strict();
+/** A link outside the site, or to an absolute path on it. */
+const linkItem = z
+  .object({ link: z.string().min(1), label: z.string().min(1), badge: badge.optional() })
+  .strict();
+/** Every page of a `content/` folder, in file order. */
+const dirItem = z
+  .object({ dir: z.string().min(1), label: z.string().min(1), collapsed: z.boolean().optional() })
+  .strict();
+
+export type NavBadge = z.infer<typeof badge>;
+export type NavItem =
+  | z.infer<typeof pageItem>
+  | z.infer<typeof linkItem>
+  | z.infer<typeof dirItem>
+  | { label: string; items: NavItem[]; collapsed?: boolean };
+
+const navItem: z.ZodType<NavItem> = z.lazy(() =>
+  z.union([
+    pageItem,
+    linkItem,
+    dirItem,
+    z
+      .object({
+        label: z.string().min(1),
+        items: z.array(navItem),
+        collapsed: z.boolean().optional(),
+      })
+      .strict(),
+  ]),
+);
+
+const locale = z.object({ label: z.string().min(1), lang: z.string().optional() }).strict();
+
+/**
+ * `site.json`: what a site says about itself, the same whatever its design. Unknown fields are
+ * refused, so a typo fails the build instead of being ignored.
+ */
+export const siteConfigSchema = z
+  .object({
+    title: z.string().min(1),
+    description: z.string().optional(),
+    /** The site's public URL (canonical links, sitemap). */
+    url: z.url().optional(),
+    /** `owner/name` on GitHub: the header's repository link and the pages' edit links. */
+    repo: z
+      .string()
+      .regex(/^[\w.-]+\/[\w.-]+$/, "expected owner/name")
+      .optional(),
+    nav: z.array(navItem).default([]),
+    /** Starlight's locales: `root` is the default language, kept at the root of `content/`. */
+    locales: z.record(z.string(), locale).optional(),
+    defaultLocale: z.string().optional(),
+    /** The site's design, a folder or module relative to the site folder (default `design`). */
+    design: z.string().min(1).optional(),
+  })
+  .strict()
+  .superRefine((site, ctx) => {
+    if (site.defaultLocale !== undefined && !site.locales?.[site.defaultLocale])
+      ctx.addIssue({
+        code: "custom",
+        path: ["defaultLocale"],
+        message: `"${site.defaultLocale}" is not one of locales`,
+      });
+  });
+
+export type SiteConfig = z.infer<typeof siteConfigSchema>;
+
+/** `site.json` refused: `issues` name each field as a path (`nav[2].page`). */
+export class SiteConfigError extends Error {
+  constructor(
+    readonly file: string,
+    readonly issues: { path: string; message: string }[],
+  ) {
+    super(`${file}:\n${issues.map((i) => `  ${i.path || "(root)"}: ${i.message}`).join("\n")}`);
+    this.name = "SiteConfigError";
+  }
+}
+
+const fieldPath = (path: PropertyKey[]) =>
+  path.reduce<string>(
+    (s, k) => (typeof k === "number" ? `${s}[${k}]` : s ? `${s}.${String(k)}` : String(k)),
+    "",
+  );
+
+type Issue = { path: PropertyKey[]; message: string; code?: string; errors?: Issue[][] };
+
+/**
+ * A nav item that matches no shape fails as a whole union. Report the shape it came closest to:
+ * the branch whose issues reach deepest, so `nav[1].items[1]` is named rather than `nav[1]`.
+ */
+function flatten(issue: Issue, prefix: PropertyKey[] = []): Issue[] {
+  const path = [...prefix, ...issue.path];
+  if (issue.code !== "invalid_union" || !issue.errors?.length) return [{ ...issue, path }];
+  const depth = (issues: Issue[]) =>
+    Math.max(...issues.flatMap((i) => flatten(i).map((f) => f.path.length)));
+  const best = [...issue.errors].sort((a, b) => depth(b) - depth(a))[0] ?? [];
+  if (depth(best) === 0) return [{ ...issue, path }];
+  return best.flatMap((i) => flatten(i, path));
+}
+
+/** Checks a parsed `site.json`. */
+export function parseSiteConfig(value: unknown, file = "site.json"): SiteConfig {
+  const result = siteConfigSchema.safeParse(value);
+  if (result.success) return result.data;
+  throw new SiteConfigError(
+    file,
+    result.error.issues
+      .flatMap((i) => flatten(i as Issue))
+      .map((i) => ({ path: fieldPath(i.path), message: i.message })),
+  );
+}
+
+/** Reads and checks `<siteDir>/site.json`. */
+export function readSiteConfig(siteDir: string): SiteConfig {
+  const file = join(siteDir, "site.json");
+  if (!existsSync(file)) throw new SiteConfigError(file, [{ path: "", message: "file not found" }]);
+  let value: unknown;
+  try {
+    value = JSON.parse(readFileSync(file, "utf8"));
+  } catch (error) {
+    throw new SiteConfigError(file, [{ path: "", message: (error as Error).message }]);
+  }
+  return parseSiteConfig(value, file);
+}
