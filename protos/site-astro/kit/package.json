@@ -1,0 +1,19 @@
+{
+  "name": "@statewalker/site-kit-proto",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "sw-site": "./cli.mjs"
+  },
+  "dependencies": {
+    "@astrojs/starlight": "0.43.2",
+    "astro": "^7.4.14",
+    "sharp": "*",
+    "@statewalker/site-base": "*",
+    "@statewalker/observable-cells": "*",
+    "@statewalker/design-classic": "*",
+    "@statewalker/design-paper": "*",
+    "@statewalker/design-wide": "*",
+    "@statewalker/design-cellb": "*"
+  }
+}

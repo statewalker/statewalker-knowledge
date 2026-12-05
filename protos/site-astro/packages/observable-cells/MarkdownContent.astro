@@ -1,0 +1,7 @@
+---
+// Starlight's MarkdownContent plus the cells boot script. Designs must not replace
+// MarkdownContent (they style it with CSS); the cells feature belongs to content.
+import Default from "@astrojs/starlight/components/MarkdownContent.astro";
+---
+<Default {...Astro.props}><slot /></Default>
+<script>import '@statewalker/observable-cells/boot';</script>

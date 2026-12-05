@@ -1,0 +1,46 @@
+{
+  "title": "StateWalker VCS",
+  "description": "A git-compatible VCS in TypeScript",
+  "url": "https://vcs.statewalker.com",
+  "repo": "statewalker/webrun-vcs",
+  "subject": "vcs",
+  "nav": [
+    {
+      "label": "Guides",
+      "dir": "guides"
+    },
+    {
+      "label": "Packages",
+      "dir": "packages",
+      "collapsed": true
+    },
+    {
+      "label": "Repository docs",
+      "dir": "repo-docs",
+      "collapsed": true
+    }
+  ],
+  "sources": [
+    {
+      "base": "repo/packages",
+      "pattern": "*/README.md",
+      "prefix": "packages"
+    },
+    {
+      "base": "repo/docs",
+      "pattern": "*.md",
+      "prefix": "repo-docs"
+    }
+  ],
+  "design": "classic",
+  "locales": {
+    "root": {
+      "label": "English",
+      "lang": "en"
+    },
+    "fr": {
+      "label": "Fran\u00e7ais",
+      "lang": "fr"
+    }
+  }
+}

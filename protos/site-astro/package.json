@@ -1,0 +1,11 @@
+{
+  "name": "sites-proto2",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "designs/*",
+    "sites/*",
+    "kit"
+  ]
+}
