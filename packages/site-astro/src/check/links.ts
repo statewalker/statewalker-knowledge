@@ -14,7 +14,9 @@ export interface Problem {
     | "page-error"
     | "outside-request"
     | "failed-request"
-    | "check-hook";
+    | "check-hook"
+    | "csp"
+    | "privacy";
   message: string;
 }
 

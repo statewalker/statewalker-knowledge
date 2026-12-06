@@ -18,6 +18,7 @@ import { installSiteDependencies } from "./install.ts";
 import { repoLinks } from "./links.ts";
 import { pageSources, pageUrl, sitePages } from "./pages.ts";
 import { readSiteConfig } from "./site-config.ts";
+import { checkKitFiles, imageUrl, standardOutputs } from "./standard.ts";
 import { contentPlugin, designContractPlugin, editBaseUrl, starlightOptions } from "./starlight.ts";
 
 export * from "./cells/index.ts";
@@ -27,6 +28,7 @@ export * from "./install.ts";
 export * from "./links.ts";
 export * from "./pages.ts";
 export * from "./site-config.ts";
+export * from "./standard.ts";
 export * from "./starlight.ts";
 
 /** The kit's files, beside `dist/`. */
@@ -35,6 +37,8 @@ const kitDir = fileURLToPath(new URL("..", import.meta.url));
 export const projectDir = join(kitDir, "project");
 const baseCss = join(kitDir, "design", "base.css");
 const landingEntrypoint = fileURLToPath(new URL("./landing.mjs", import.meta.url));
+const seoEntrypoint = fileURLToPath(new URL("./seo.mjs", import.meta.url));
+const footer = join(projectDir, "src", "components", "Footer.astro");
 /** The cells' browser side: compiled by Vite with the site. */
 const cellsClient = join(projectDir, "src", "cells", "client.ts");
 const cellsCss = join(projectDir, "src", "cells", "cells.css");
@@ -52,6 +56,11 @@ export interface SiteOptions {
   /** `dev` and `preview`: the port (default Astro's, 4321). */
   port?: number;
   host?: string | boolean;
+  /**
+   * A preview build (a pull request's): `noindex` three ways (meta, `X-Robots-Tag`, robots.txt)
+   * and no statistics.
+   */
+  preview?: boolean;
 }
 
 /** The outermost `node_modules` folders the kit's own packages are installed in (real paths). */
@@ -77,12 +86,13 @@ function envOptions(): SiteOptions {
     siteDir,
     design: process.env.SITE_DESIGN || undefined,
     outDir: process.env.SITE_OUT || undefined,
+    preview: process.env.SITE_PREVIEW === "1",
   };
 }
 
 /** The Astro configuration of the site named by `SITE_DIR`: the kit's `astro.config.mjs`. */
 export async function siteAstroConfig() {
-  const { siteDir, design: override, outDir } = envOptions();
+  const { siteDir, design: override, outDir, preview = false } = envOptions();
   const config = readSiteConfig(siteDir);
   const siteFile = join(siteDir, "site.json");
   // The generators ran before Astro started (see prepare): their sidebar entries take the place
@@ -104,6 +114,10 @@ export async function siteAstroConfig() {
     ? `https://github.com/${site.repo}/edit/${site.branch ?? "main"}/`
     : "";
   process.env.SITE_PROJECT_DIR = projectDir;
+  // Read by the footer and the SEO middleware (seo.ts).
+  process.env.SITE_PRIVACY = site.privacy ?? "";
+  process.env.SITE_DESCRIPTION = site.description ?? "";
+  process.env.SITE_IMAGE = imageUrl(site) ?? "";
   const cacheDir = join(siteDir, ".cache", `astro-${design.key}`);
   return {
     site: site.url,
@@ -127,7 +141,7 @@ export async function siteAstroConfig() {
     },
     integrations: [
       starlight({
-        ...starlightOptions(site, join(siteDir, "content")),
+        ...starlightOptions(site, join(siteDir, "content"), { preview }),
         // Starlight's Markdown transforms (asides, heading anchors) run only inside these folders.
         markdown: {
           processedDirs: [...new Set(pageSources(siteDir, site).map((src) => src.base))],
@@ -135,7 +149,13 @@ export async function siteAstroConfig() {
         plugins: [
           designPlugin,
           designContractPlugin(design.name),
-          contentPlugin({ landingEntrypoint, markdownContent, css: [cellsCss] }),
+          contentPlugin({
+            landingEntrypoint,
+            seoEntrypoint,
+            markdownContent,
+            footer,
+            css: [cellsCss],
+          }),
         ],
       }),
       observableCells({ siteDir, kitDir, cacheDir, clientPath: cellsClient }),
@@ -147,6 +167,8 @@ export async function siteAstroConfig() {
           ? `https://github.com/${site.repo}/blob/${site.branch ?? "main"}/`
           : undefined,
       }),
+      // Last: it reads every page the build wrote.
+      standardOutputs({ site, preview }),
     ],
   };
 }
@@ -171,6 +193,7 @@ async function prepare(
 ): Promise<AstroInlineConfig> {
   const siteDir = resolve(options.siteDir);
   const site = readSiteConfig(siteDir); // fail before Astro starts, naming the field
+  checkKitFiles(siteDir);
   installSiteDependencies(siteDir);
   if (generate) {
     // Generators write pages and sidebar entries before Astro reads either.
@@ -185,6 +208,7 @@ async function prepare(
   process.env.SITE_DESIGN =
     options.design === BASE_DESIGN ? BASE_DESIGN : options.design ? resolve(options.design) : "";
   process.env.SITE_OUT = options.outDir ? resolve(options.outDir) : "";
+  process.env.SITE_PREVIEW = options.preview ? "1" : "";
   claimDotAstro(`${siteDir}\n${process.env.SITE_DESIGN}`);
   return {
     root: projectDir,

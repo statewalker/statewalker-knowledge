@@ -62,6 +62,66 @@ const source = z
   })
   .strict();
 
+/** A redirect's target: a site path or URL, with a 301 by default. */
+const redirectTarget = z.union([
+  z.string().min(1),
+  z
+    .object({
+      to: z.string().min(1),
+      status: z.union([
+        z.literal(301),
+        z.literal(302),
+        z.literal(303),
+        z.literal(307),
+        z.literal(308),
+      ]),
+    })
+    .strict(),
+]);
+
+/** The CSP directives a site may add sources to (see `standard.ts`). */
+export const CSP_DIRECTIVES = [
+  "script-src",
+  "style-src",
+  "img-src",
+  "font-src",
+  "connect-src",
+  "media-src",
+  "worker-src",
+  "frame-src",
+  "manifest-src",
+] as const;
+
+/**
+ * A source a site may add: one https or wss host, with an optional port and path, never a
+ * wildcard. Keywords (`'unsafe-inline'`, nonces), schemes (`https:`, `data:`) and `*` would undo
+ * what the policy is for.
+ */
+const cspSource = z
+  .string()
+  .regex(
+    /^(https|wss):\/\/[a-z0-9-]+(\.[a-z0-9-]+)+(:\d+)?(\/[^\s;,*'"]*)?$/i,
+    "expected an https:// or wss:// host, without a wildcard",
+  );
+
+/** Headers the kit sets on every path (standard.ts): a site changes them through `csp`, never `headers`. */
+export const KIT_HEADERS = [
+  "content-security-policy",
+  "content-security-policy-report-only",
+  "x-robots-tag",
+  "x-content-type-options",
+  "referrer-policy",
+  "cross-origin-opener-policy",
+  "permissions-policy",
+] as const;
+const headerName = z
+  .string()
+  .regex(/^[\w-]+$/, "expected a header name")
+  .refine(
+    (name) => !(KIT_HEADERS as readonly string[]).includes(name.toLowerCase()),
+    "the kit sets this header (use site.json csp for the Content Security Policy)",
+  );
+
 const locale = z.object({ label: z.string().min(1), lang: z.string().optional() }).strict();
 
 /**
@@ -108,9 +168,40 @@ export const siteConfigSchema = z
      * page once its cells ran (the page's own actions, such as Run buttons); a throw fails it.
      */
     check: z.string().min(1).optional(),
+    /** Redirects from site paths (`/old/`, `/old/*`), written to `_redirects`. */
+    redirects: z
+      .record(z.string().regex(/^\/\S*$/, "expected a site path starting with /"), redirectTarget)
+      .optional(),
+    /** Headers by path pattern (`/*`, `/docs/*`), written to `_headers` after the kit's own. */
+    headers: z
+      .record(
+        z.string().regex(/^\/\S*$/, "expected a site path starting with /"),
+        z.record(headerName, z.string().regex(/^[^\r\n]*$/, "expected one line")),
+      )
+      .optional(),
+    /** Sources added to the Content Security Policy, by directive. */
+    csp: z.partialRecord(z.enum(CSP_DIRECTIVES), z.array(cspSource)).optional(),
+    /** The site's social card: a file in `public/` (`card.png`) or an absolute URL. */
+    image: z.string().min(1).optional(),
+    /** Cookieless statistics from Umami: the site's website id; `src`, the script's URL. */
+    analytics: z
+      .object({
+        websiteId: z.string().min(1),
+        src: z.url({ protocol: /^https$/ }).optional(),
+      })
+      .strict()
+      .optional(),
+    /** The privacy page every footer links to: a URL or a site path. Required with `analytics`. */
+    privacy: z.string().min(1).optional(),
   })
   .strict()
   .superRefine((site, ctx) => {
+    if (site.analytics && !site.privacy)
+      ctx.addIssue({
+        code: "custom",
+        path: ["privacy"],
+        message: "required with analytics: the page that says what is measured",
+      });
     if (site.defaultLocale !== undefined && !site.locales?.[site.defaultLocale])
       ctx.addIssue({
         code: "custom",

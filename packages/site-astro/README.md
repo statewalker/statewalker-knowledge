@@ -9,6 +9,7 @@ sw-site build site/               # write site/dist
 sw-site build site/ --design base # the same content under the kit's base design
 sw-site preview site/             # serve site/dist
 sw-site check site/               # build, then open every page in Chromium; exit 1 on a problem
+sw-site build site/ --preview     # a pull request's preview: noindex, no statistics
 ```
 
 A site folder holds content only. It is never an Astro project: the kit is the one Astro project
@@ -27,7 +28,6 @@ site/
 
 Decided in statewalker-root's ADR `subjects/sites/adr/2026-12-05-astro-starlight-observable-cells.md`;
 planned in [statewalker-root#564](https://github.com/statewalker/statewalker-root/issues/564).
-SEO, headers and statistics come with the spec's next ticket.
 
 ## `site.json`
 
@@ -66,6 +66,12 @@ SEO, headers and statistics come with the spec's next ticket.
 | `generators` | page generator modules, relative to the site folder, run in order before every build and `dev` |
 | `design` | the design folder or module, relative to the site folder (default `design/`) |
 | `check` | a module, relative to the site folder, that `sw-site check` calls on every page (see [Checking a site](#checking-a-site)) |
+| `image` | the site's social card: a file of `public/` (`card.png`) or an absolute URL |
+| `analytics` | cookieless statistics from Umami: `{ "websiteId": "<id>" }`; `src` is the script's https URL (default `https://stats.statewalker.com/script.js`) |
+| `privacy` | the privacy page every footer links to, a URL or a site path; required with `analytics` |
+| `redirects` | `{ "/old/": "/new/", "/v1/*": { "to": "/v2/:splat", "status": 302 } }`, written to `_redirects` (301 by default) |
+| `headers` | headers by path pattern, `{ "/downloads/*": { "Content-Disposition": "attachment" } }`, written to `_headers` after the kit's |
+| `csp` | sources the Content Security Policy adds, by directive: `{ "img-src": ["https://images.example.org"] }` (see [The site standard](#the-site-standard)) |
 
 Unknown fields are refused, and every error names the field (`nav[1].items[0].page`).
 
@@ -181,14 +187,52 @@ TypeDoc reads each package through `@statewalker/site-api-reference`:
 - it runs on its own TypeScript 6, whatever the project uses;
 - a package that does not type-check fails the build.
 
+## The site standard
+
+Every build meets the standard of
+[statewalker-root#490](https://github.com/statewalker/statewalker-root/issues/490) (statistics,
+SEO and privacy) without any page asking for it.
+
+- **Head tags.** Each page has its title, description (its own, else the site's), canonical
+  URL, Open Graph and Twitter tags, the social card (`image`), one `article:tag` per front-matter
+  `tags` entry, and JSON-LD: a `TechArticle` in its `WebSite`, the home page being the
+  `WebSite`. There is no keywords meta.
+- **`sitemap-index.xml` and `robots.txt`**, which points at the sitemap. Both need `url`; a build
+  without it warns.
+- **`_headers`** (Netlify and Cloudflare Pages format; the httpeers `sites` app reads it) gives
+  every path a Content Security Policy and the security headers (`X-Content-Type-Options`,
+  `Referrer-Policy`, `Cross-Origin-Opener-Policy`, `Permissions-Policy`), Astro's bundles a
+  year-long cache, then the site's own `headers`.
+- **`_redirects`** from `redirects`.
+- **Statistics.** With `analytics`, every page loads Umami's script (no cookies, no banner), and
+  every footer links to `privacy`. A design that replaces Starlight's `Footer` renders that link
+  itself: `sw-site check` fails a page without it.
+
+The policy is strict: `default-src 'self'`. Scripts come from the site, from the statistics
+host, or are inline scripts the build wrote, allowed by their hashes (computed after the build,
+so a design's own inline scripts are covered too). WebAssembly may compile (`'wasm-unsafe-eval'`:
+Pagefind's search, and git's SHA-1 collision detection in the cells); `eval` and `new Function`
+may not. Styles may be inline, images and fonts may be `data:` URLs, workers `blob:` ones. A
+site that loads something from elsewhere names its host in `csp` (`https://` or `wss://`, no
+wildcard; keywords, nonces and bare schemes are refused). `headers` may not set the headers the
+kit sets (the policy, `X-Robots-Tag` and the other security headers).
+
+**Previews.** `sw-site build --preview` (and `check --preview`) builds a pull request's preview:
+`noindex` three ways (a `robots` meta on every page, `X-Robots-Tag` in `_headers`, `Disallow: /`
+in `robots.txt`) and no statistics script.
+
+`public/` may not hold `_headers`, `_redirects` or `robots.txt`: the kit writes them, and the
+build fails naming the `site.json` field to use instead.
+
 ## Checking a site
 
 `sw-site check site/` builds the site, then:
 
 - checks every `<a href>` that stays on the site: the page or file it names must exist, and so
   must its `#anchor`;
-- serves the build on a local port and opens every page in Chromium, waits for its cells, then
-  runs the site's own `check` module, if `site.json` names one.
+- serves the build on a local port as the host serves it (its `_headers`, the Content Security
+  Policy included, on every answer, and its `_redirects`), opens every page in Chromium, waits
+  for its cells, then runs the site's own `check` module, if `site.json` names one.
 
 It reports these problems:
 
@@ -197,15 +241,18 @@ It reports these problems:
 | `broken-link`, `missing-anchor` | a link to a page, file or anchor the build did not write |
 | `cell` | a cell failed (`content/guide.md:12: Error: ...`, the line of the cell's first source line) |
 | `console` | a `console.error` that is not a cell's own error |
+| `csp` | the Content Security Policy refused something (`script-src refused eval at ...`) |
+| `privacy` | the site has a `privacy` page and this page does not link to it |
 | `page-error` | an uncaught error, or a page that did not open |
-| `outside-request` | a request that leaves the site (refused, so the check never needs a network) |
+| `outside-request` | a request that leaves the site (refused, so the check never needs a network); the statistics script gets an empty script instead |
 | `failed-request` | a request to the site that failed or answered 400 or more |
 | `check-hook` | the site's `check` module threw on the page |
 
 It prints one line per problem (`/guide/ cell: content/guide.md:12: Error: boom`) and exits 1
 if there is any. `--report <file>` writes the report as JSON:
 `{ ok, pages: ["/", ...], problems: [{ page, kind, message }] }`. `--no-build` checks what
-`--out` already holds, and `--timeout <ms>` bounds each page (default 30 s).
+`--out` already holds, `--preview` builds and checks a preview, and `--timeout <ms>` bounds each
+page (default 30 s).
 
 A site's `check` module does what its pages ask a reader to do, such as pressing Run buttons.
 Its default export gets the open page ([Playwright](https://playwright.dev)'s `Page`), its path
