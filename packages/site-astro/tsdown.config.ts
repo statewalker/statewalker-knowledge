@@ -14,6 +14,7 @@ export default defineConfig({
     neverBundle: [
       /^astro/,
       /^@astrojs\//,
+      /^@tailwindcss\//,
       /^@observablehq\//,
       /^satteri/,
       /^vite/,

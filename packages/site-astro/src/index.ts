@@ -35,7 +35,6 @@ export * from "./starlight.ts";
 const kitDir = fileURLToPath(new URL("..", import.meta.url));
 /** The one Astro project every site is built with: a site folder is its input. */
 export const projectDir = join(kitDir, "project");
-const baseCss = join(kitDir, "design", "base.css");
 const landingEntrypoint = fileURLToPath(new URL("./landing.mjs", import.meta.url));
 const seoEntrypoint = fileURLToPath(new URL("./seo.mjs", import.meta.url));
 const footer = join(projectDir, "src", "components", "Footer.astro");
@@ -106,7 +105,7 @@ export async function siteAstroConfig() {
   const repoRoot = repoRootOf(siteDir, site);
   const pages = sitePages(siteDir, site);
   const design = resolveDesign(siteDir, site, override);
-  const designPlugin = await loadDesign(design, baseCss);
+  const designPlugin = await loadDesign(design);
   // Read by the route middleware (landing.ts) to set each page's edit link.
   process.env.SITE_EDIT_BASE = site.repo ? editBaseUrl(site) : "";
   process.env.SITE_REPO_ROOT = repoRoot;

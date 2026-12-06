@@ -1,0 +1,15 @@
+---
+// Starlight's theme provider, and shadcn/ui's `.dark` class kept in step with Starlight's
+// `data-theme` (set here before the page paints, then by the theme picker), so a theme copied
+// from ui.shadcn.com (a `:root` block and a `.dark` block) works unchanged.
+import Default from "@astrojs/starlight/components/ThemeProvider.astro";
+---
+<Default />
+<script is:inline>
+	(() => {
+		const root = document.documentElement;
+		const sync = () => root.classList.toggle("dark", root.dataset.theme === "dark");
+		sync();
+		new MutationObserver(sync).observe(root, { attributes: true, attributeFilter: ["data-theme"] });
+	})();
+</script>

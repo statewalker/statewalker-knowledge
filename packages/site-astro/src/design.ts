@@ -1,8 +1,11 @@
 import { createHash } from "node:crypto";
 import { existsSync, statSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import react from "@astrojs/react";
 import type { StarlightPlugin } from "@astrojs/starlight/types";
+import tailwindcss from "@tailwindcss/vite";
+import type { AstroIntegration } from "astro";
 import type { SiteConfig } from "./site-config.ts";
 
 /** The kit's own design, used when a site has none. */
@@ -56,24 +59,131 @@ export function resolveDesign(
   return { name, path: file, key };
 }
 
-/** The base design: Starlight's look with the kit's tokens. */
-export function baseDesign(cssPath: string): StarlightPlugin {
+/** shadcn/ui's theme contract: the variables a ui.shadcn.com theme defines. */
+export const SHADCN_TOKENS = [
+  "--radius",
+  "--background",
+  "--foreground",
+  "--card",
+  "--card-foreground",
+  "--popover",
+  "--popover-foreground",
+  "--primary",
+  "--primary-foreground",
+  "--secondary",
+  "--secondary-foreground",
+  "--muted",
+  "--muted-foreground",
+  "--accent",
+  "--accent-foreground",
+  "--destructive",
+  "--border",
+  "--input",
+  "--ring",
+  "--chart-1",
+  "--chart-2",
+  "--chart-3",
+  "--chart-4",
+  "--chart-5",
+  "--sidebar",
+  "--sidebar-foreground",
+  "--sidebar-primary",
+  "--sidebar-primary-foreground",
+  "--sidebar-accent",
+  "--sidebar-accent-foreground",
+  "--sidebar-border",
+  "--sidebar-ring",
+] as const;
+
+/** Starlight's tokens the base design derives from shadcn/ui's (design/starlight.css). */
+export const STARLIGHT_DERIVED_TOKENS = [
+  "--sl-font",
+  "--sl-font-mono",
+  "--sl-color-accent-low",
+  "--sl-color-accent",
+  "--sl-color-accent-high",
+  "--sl-color-white",
+  "--sl-color-gray-1",
+  "--sl-color-gray-2",
+  "--sl-color-gray-3",
+  "--sl-color-gray-4",
+  "--sl-color-gray-5",
+  "--sl-color-gray-6",
+  "--sl-color-gray-7",
+  "--sl-color-black",
+  "--sl-color-text",
+  "--sl-color-text-accent",
+  "--sl-color-text-invert",
+  "--sl-color-bg",
+  "--sl-color-bg-nav",
+  "--sl-color-bg-sidebar",
+  "--sl-color-bg-inline-code",
+  "--sl-color-bg-accent",
+  "--sl-color-hairline-light",
+  "--sl-color-hairline",
+  "--sl-color-hairline-shade",
+  "--sl-color-backdrop-overlay",
+] as const;
+
+/** The base design's files, beside `dist/` and `src/`. */
+const designDir = fileURLToPath(new URL("../design/", import.meta.url));
+
+/** Tailwind v4 through Vite, for the design's stylesheets and components. */
+const tailwind = (): AstroIntegration => ({
+  name: "@statewalker/site-astro/tailwind",
+  hooks: {
+    "astro:config:setup"({ updateConfig }) {
+      updateConfig({ vite: { plugins: [tailwindcss()] } });
+    },
+  },
+});
+
+export interface BaseDesignOptions {
+  /**
+   * The theme: a stylesheet of shadcn/ui's variables, a `:root` block and a `.dark` block, as
+   * ui.shadcn.com/themes gives them (default: the kit's, `design/tokens.css`).
+   */
+  tokens?: string;
+}
+
+/**
+ * The kit's base design: shadcn/ui's tokens and components on Tailwind v4, Starlight's tokens
+ * derived from them, Starlight's header, search, theme picker, sidebar, pagination and landing
+ * page in shadcn/ui's styles. React components render to static HTML. A site design that only
+ * changes the theme is `export default baseDesign({ tokens: <its theme.css> })`.
+ */
+export function baseDesign(options: BaseDesignOptions = {}): StarlightPlugin {
+  const file = (name: string) => join(designDir, name);
   return {
     name: "@statewalker/site-astro/design-base",
     hooks: {
-      "config:setup"({ config, updateConfig }) {
-        updateConfig({ customCss: [...(config.customCss ?? []), cssPath] });
+      "config:setup"({ config, updateConfig, addIntegration }) {
+        // Only components: the cells' compiled modules (`.md.js`) keep their lines as written,
+        // which their errors' positions depend on.
+        addIntegration(react({ include: [/\.[jt]sx$/] }));
+        addIntegration(tailwind());
+        updateConfig({
+          customCss: [
+            ...(config.customCss ?? []),
+            file("tailwind.css"),
+            options.tokens ? resolve(options.tokens) : file("tokens.css"),
+            file("starlight.css"),
+          ],
+          components: {
+            ThemeProvider: file("components/ThemeProvider.astro"),
+            Pagination: file("components/Pagination.astro"),
+            Hero: file("components/Hero.astro"),
+            ...config.components,
+          },
+        });
       },
     },
   };
 }
 
 /** Loads a design's Starlight plugin. */
-export async function loadDesign(
-  design: ResolvedDesign,
-  cssPath: string,
-): Promise<StarlightPlugin> {
-  if (design.path === BASE_DESIGN) return baseDesign(cssPath);
+export async function loadDesign(design: ResolvedDesign): Promise<StarlightPlugin> {
+  if (design.path === BASE_DESIGN) return baseDesign();
   const mod = (await import(pathToFileURL(design.path).href)) as DesignModule;
   const plugin = typeof mod.default === "function" ? mod.default() : mod.default;
   if (!plugin?.name || !plugin.hooks)

@@ -26,8 +26,9 @@
       "types": "./dist/api.d.mts",
       "import": "./dist/api.mjs"
     },
-    "./design/base.css": "./design/base.css",
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./design/*": "./design/*",
+    "./ui/*": "./ui/*"
   },
   "bin": {
     "sw-site": "./dist/cli.mjs"
@@ -36,7 +37,8 @@
     "dist",
     "src",
     "project",
-    "design"
+    "design",
+    "ui"
   ],
   "scripts": {
     "build": "tsdown",
@@ -48,23 +50,33 @@
   },
   "dependencies": {
     "@astrojs/markdown-satteri": "catalog:starlight",
+    "@astrojs/react": "catalog:starlight",
     "@astrojs/starlight": "catalog:starlight",
+    "@astrojs/starlight-tailwind": "catalog:starlight",
     "@observablehq/inputs": "catalog:starlight",
     "@observablehq/notebook-kit": "catalog:starlight",
     "@observablehq/plot": "catalog:starlight",
+    "@radix-ui/react-slot": "catalog:starlight",
     "@statewalker/site-api-reference": "workspace:^",
+    "@tailwindcss/vite": "catalog:starlight",
     "astro": "catalog:starlight",
+    "class-variance-authority": "catalog:starlight",
+    "clsx": "catalog:starlight",
     "d3": "catalog:starlight",
     "htl": "catalog:starlight",
+    "oxc-transform-react": "catalog:starlight",
     "playwright": "catalog:pinned",
     "react": "catalog:",
     "react-dom": "catalog:",
     "satteri": "catalog:starlight",
-    "sharp": "catalog:starlight"
+    "sharp": "catalog:starlight",
+    "tailwind-merge": "catalog:starlight",
+    "tailwindcss": "catalog:starlight"
   },
   "devDependencies": {
     "@types/node": "catalog:",
     "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
     "tsdown": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:starlight",
