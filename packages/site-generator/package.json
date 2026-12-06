@@ -17,8 +17,8 @@
     "src"
   ],
   "scripts": {
-    "test": "pnpm --filter @statewalker/notebook-build --filter @statewalker/site-checks run build && vitest run",
-    "test:browser": "pnpm --filter @statewalker/notebook-build --filter @statewalker/site-checks run build && vitest run --config vitest.browser.config.ts",
+    "test": "pnpm --filter @statewalker/notebook-build --filter @statewalker/site-checks --filter @statewalker/site-api-reference run build && vitest run",
+    "test:browser": "pnpm --filter @statewalker/notebook-build --filter @statewalker/site-checks --filter @statewalker/site-api-reference run build && vitest run --config vitest.browser.config.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
