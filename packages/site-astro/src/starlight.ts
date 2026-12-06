@@ -3,6 +3,7 @@ import { join } from "node:path";
 import type { StarlightPlugin, StarlightUserConfig } from "@astrojs/starlight/types";
 import { pageId } from "./pages.ts";
 import type { NavItem, SiteConfig } from "./site-config.ts";
+import { standardHead } from "./standard.ts";
 
 type SidebarItem = NonNullable<StarlightUserConfig["sidebar"]>[number];
 
@@ -54,10 +55,15 @@ export function editBaseUrl(site: SiteConfig): string {
 }
 
 /** The Starlight options that come from the site's content, never from its design. */
-export function starlightOptions(site: SiteConfig, contentDir: string): StarlightUserConfig {
+export function starlightOptions(
+  site: SiteConfig,
+  contentDir: string,
+  { preview = false }: { preview?: boolean } = {},
+): StarlightUserConfig {
   return {
     title: site.title,
     description: site.description,
+    head: standardHead(site, preview),
     ...(site.repo
       ? {
           social: [{ icon: "github", label: "GitHub", href: `https://github.com/${site.repo}` }],
@@ -100,7 +106,9 @@ export function designContractPlugin(designName: string): StarlightPlugin {
  */
 export function contentPlugin(options: {
   landingEntrypoint: string;
+  seoEntrypoint: string;
   markdownContent: string;
+  footer: string;
   css: string[];
 }): StarlightPlugin {
   return {
@@ -108,8 +116,14 @@ export function contentPlugin(options: {
     hooks: {
       "config:setup"({ addRouteMiddleware, updateConfig, config }) {
         addRouteMiddleware({ entrypoint: options.landingEntrypoint, order: "pre" });
+        addRouteMiddleware({ entrypoint: options.seoEntrypoint });
         updateConfig({
-          components: { ...config.components, MarkdownContent: options.markdownContent },
+          components: {
+            // A design's own footer renders the privacy link itself.
+            Footer: options.footer,
+            ...config.components,
+            MarkdownContent: options.markdownContent,
+          },
           customCss: [...options.css, ...(config.customCss ?? [])],
         });
       },

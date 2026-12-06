@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { checkSite } from "../src/check/index.ts";
@@ -29,6 +29,15 @@ describe("sw-site check", () => {
       page("throws", '```js cell\nconst a = 1;\nthrow new Error("boom on purpose");\n```');
       page("logs", '```js cell\nconsole.error("logged on purpose");\n```');
       page("outside", '```js cell\nfetch("https://example.com/beacon").catch(() => {});\n```');
+      // The policy allows the host, so the request is made: the check refuses it all the same.
+      const config = join(site.dir, "site.json");
+      writeFileSync(
+        config,
+        JSON.stringify({
+          ...JSON.parse(readFileSync(config, "utf8")),
+          csp: { "connect-src": ["https://example.com"] },
+        }),
+      );
       page("links", "A [page that is gone](/gone/) and a [missing anchor](/live/#nowhere).");
       // The site's own action fails: the button now counts from 5.
       const live = join(site.dir, "content", "live.md");
@@ -69,6 +78,74 @@ describe("sw-site check", () => {
       expect(message("check-hook")).toContain("counted 6, not 3");
       // One line per problem on stdout: page, reason, message.
       expect(r.stdout).toMatch(/^\/throws\/ cell: .*boom on purpose/m);
+    } finally {
+      site.done();
+    }
+  });
+});
+
+describe("sw-site check under the site standard", () => {
+  /** The `checked` fixture with statistics, a privacy page, redirects and a URL. */
+  function standardSite() {
+    const site = copyFixture("checked");
+    const file = join(site.dir, "site.json");
+    const config = JSON.parse(readFileSync(file, "utf8"));
+    writeFileSync(
+      file,
+      JSON.stringify({
+        ...config,
+        url: "https://checked.example.com",
+        analytics: { websiteId: "fixture" },
+        privacy: "https://statewalker.com/privacy/",
+        redirects: { "/old/": "/live/" },
+      }),
+    );
+    return site;
+  }
+
+  it("passes a site whose cells, search and statistics run under its CSP", async () => {
+    const site = standardSite();
+    try {
+      for (const preview of [false, true]) {
+        const report = await checkSite({ siteDir: site.dir, preview });
+        expect(report.problems, preview ? "preview" : "published").toEqual([]);
+      }
+    } finally {
+      site.done();
+    }
+  });
+
+  it("reports what the CSP refuses, and pages without the privacy link", async () => {
+    const site = standardSite();
+    try {
+      writeFileSync(
+        join(site.dir, "content", "evals.md"),
+        '# evals\n\n```js cell\nconst f = new Function("return 1");\ndisplay(f());\n```\n',
+      );
+      // A design whose footer leaves the privacy link out.
+      mkdirSync(join(site.dir, "design"));
+      writeFileSync(join(site.dir, "design", "Footer.astro"), "<footer>no privacy here</footer>\n");
+      writeFileSync(
+        join(site.dir, "design", "index.ts"),
+        `export default {
+  name: "fixture-design-footer",
+  hooks: {
+    "config:setup"({ updateConfig }) {
+      updateConfig({ components: { Footer: new URL("./Footer.astro", import.meta.url).pathname } });
+    },
+  },
+};
+`,
+      );
+      const report = await checkSite({ siteDir: site.dir });
+      const found = report.problems.map((p) => `${p.page} ${p.kind}`);
+      expect(found).toContain("/evals/ csp");
+      expect(report.problems.find((p) => p.kind === "csp")?.message).toMatch(/script-src.*eval/);
+      expect(found).toEqual(expect.arrayContaining(["/ privacy", "/live/ privacy"]));
+      // Nothing else: the policy refuses only what it should.
+      expect(found.filter((f) => !/ privacy$/.test(f) && f !== "/evals/ csp")).toEqual([
+        "/evals/ cell",
+      ]);
     } finally {
       site.done();
     }

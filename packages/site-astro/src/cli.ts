@@ -10,6 +10,7 @@ const USAGE = `Usage: sw-site <dev|build|check|preview> [site folder] [options]
   --out <dir>           where build writes (default <site>/dist)
   --port <n>            dev and preview port
   --host [addr]         listen on all addresses, or the one given
+  --preview             build and check: a preview build, noindex and without statistics
 
 check: builds, then opens every page in Chromium; exits 1 on any problem.
   --no-build            check what --out already holds
@@ -28,13 +29,19 @@ const { positionals, values } = parseArgs({
     build: { type: "boolean", default: true },
     report: { type: "string" },
     timeout: { type: "string" },
+    preview: { type: "boolean" },
   },
   allowNegative: true,
 });
 const [command, siteDir = "."] = positionals;
 const run = { build: buildSite, dev: devSite, preview: previewSite, check }[command ?? ""];
 
-async function check(options: { siteDir: string; design?: string; outDir?: string }) {
+async function check(options: {
+  siteDir: string;
+  design?: string;
+  outDir?: string;
+  preview?: boolean;
+}) {
   const report = await checkSite({
     ...options,
     build: values.build,
@@ -58,6 +65,7 @@ try {
     outDir: values.out,
     port: values.port ? Number(values.port) : undefined,
     host: values.host === "" ? true : values.host,
+    preview: values.preview,
   });
 } catch (error) {
   if (error instanceof SiteConfigError) {

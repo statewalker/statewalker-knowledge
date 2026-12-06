@@ -1,6 +1,8 @@
-// `sw-site check`: build the site, check its links, then open every page in Chromium, wait for
-// its cells, run the site's own page actions (`site.json` `check`), and report each cell error,
-// console error, uncaught error, request that leaves the site or fails, and hook failure.
+// `sw-site check`: build the site, check its links, then open every page in Chromium as the host
+// serves it (`_headers`, its Content Security Policy included, and `_redirects`), wait for its
+// cells, run the site's own page actions (`site.json` `check`), and report each cell error,
+// console error, CSP violation, uncaught error, request that leaves the site or fails, hook
+// failure, and page without the privacy link.
 import { createReadStream, existsSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { join, resolve } from "node:path";
@@ -9,6 +11,8 @@ import type { Browser, BrowserContext, Page } from "playwright";
 import { buildSite, type SiteOptions } from "../index.ts";
 import { contentType } from "../mime.ts";
 import { readSiteConfig } from "../site-config.ts";
+import { analyticsSrc } from "../standard.ts";
+import { type HostRules, hostRules } from "./host.ts";
 import { checkLinks, fileOf, htmlPages, type Problem } from "./links.ts";
 
 export type { Problem } from "./links.ts";
@@ -32,7 +36,7 @@ export interface CheckContext {
 export type CheckHook = (context: CheckContext) => unknown;
 
 export interface CheckOptions
-  extends Pick<SiteOptions, "siteDir" | "design" | "outDir" | "logLevel"> {
+  extends Pick<SiteOptions, "siteDir" | "design" | "outDir" | "logLevel" | "preview"> {
   /** Build first (default); `false` checks what `outDir` already holds. */
   build?: boolean;
   /** How long a page may take to load and run its cells, in ms (default 30 000). */
@@ -50,19 +54,32 @@ export interface CheckReport {
   problems: Problem[];
 }
 
-/** Serves a built site on a free local port, as a static host would. */
-function serveStatic(outDir: string): Promise<{ origin: string; server: Server }> {
+/**
+ * Serves a built site on a free local port, as the static host does: its `_headers` on every
+ * answer, its `_redirects` for paths no file answers.
+ */
+function serveStatic(
+  outDir: string,
+  rules: HostRules,
+): Promise<{ origin: string; server: Server }> {
   const server = createServer((req, res) => {
     const path = new URL(req.url ?? "/", "http://x").pathname;
+    const headers = rules.headersFor(path);
     const file = fileOf(outDir, path);
+    const redirect = file ? undefined : rules.redirectFor(path);
+    if (redirect) {
+      res.writeHead(redirect.status, { ...headers, location: redirect.to });
+      res.end();
+      return;
+    }
     if (!file) {
       const notFound = fileOf(outDir, "/404.html");
-      res.writeHead(404, { "content-type": contentType("404.html") });
+      res.writeHead(404, { ...headers, "content-type": contentType("404.html") });
       if (notFound) createReadStream(notFound).pipe(res);
       else res.end("not found");
       return;
     }
-    res.writeHead(200, { "content-type": contentType(file) });
+    res.writeHead(200, { ...headers, "content-type": contentType(file) });
     createReadStream(file).pipe(res);
   });
   return new Promise((done) =>
@@ -84,13 +101,21 @@ async function launchChromium(): Promise<Browser> {
   }
 }
 
+interface PageChecks {
+  hook?: CheckHook;
+  timeout: number;
+  /** The statistics script's URL: answered with an empty script, never fetched or reported. */
+  statistics?: string;
+  /** The privacy page every page must link to. */
+  privacy?: string;
+}
+
 /** Opens one page and reports what went wrong on it. */
 async function checkPage(
   context: BrowserContext,
   origin: string,
   path: string,
-  hook: CheckHook | undefined,
-  timeout: number,
+  { hook, timeout, statistics, privacy }: PageChecks,
 ): Promise<Problem[]> {
   const problems: Problem[] = [];
   const add = (kind: Problem["kind"], message: string) =>
@@ -99,14 +124,36 @@ async function checkPage(
   const page = await context.newPage();
   page.setDefaultTimeout(timeout);
   page.on("console", (m) => {
-    // A resource that did not load is reported as its request (refused or failed) instead.
-    if (m.type() === "error" && !m.text().startsWith("Failed to load resource"))
+    // A resource that did not load is reported as its request (refused or failed) instead, and
+    // a CSP violation as itself.
+    if (
+      m.type() === "error" &&
+      !m.text().startsWith("Failed to load resource") &&
+      !/Content Security Policy/.test(m.text())
+    )
       consoleErrors.push(m.text());
   });
-  // Nothing leaves the site: every other request is recorded and refused.
+  // Every CSP violation, from the page's own `securitypolicyviolation` events.
+  const violations = new Set<string>();
+  await page.exposeFunction("__swSiteCspViolation", (text: string) => {
+    if (!violations.has(text)) add("csp", text);
+    violations.add(text);
+  });
+  await page.addInitScript(() => {
+    document.addEventListener("securitypolicyviolation", (e) => {
+      const at = e.sourceFile ? ` at ${e.sourceFile}:${e.lineNumber}` : "";
+      (window as unknown as { __swSiteCspViolation(text: string): void }).__swSiteCspViolation(
+        `${e.effectiveDirective} refused ${e.blockedURI || "(inline)"}${at}`,
+      );
+    });
+  });
+  // Nothing leaves the site: every other request is recorded and refused. The statistics
+  // script, which the policy allows, gets an empty script.
   await page.route("**/*", (route) => {
     const url = route.request().url();
     if (url.startsWith(origin) || /^(data|blob):/.test(url)) return route.continue();
+    if (statistics && url === statistics)
+      return route.fulfill({ status: 200, contentType: "text/javascript", body: "" });
     add("outside-request", url);
     return route.abort("blockedbyclient");
   });
@@ -142,6 +189,14 @@ async function checkPage(
     );
     for (const e of cellErrors)
       add("cell", e.text.startsWith(e.at) || !e.at ? e.text : `${e.at}: ${e.text}`);
+    if (privacy) {
+      const linked = await page.$$eval(
+        "a[href]",
+        (links, href) => links.some((a) => a.getAttribute("href") === href),
+        privacy,
+      );
+      if (!linked) add("privacy", `no link to the privacy page ${privacy}`);
+    }
     if (hook) {
       try {
         await hook({ page, path, url });
@@ -161,6 +216,10 @@ async function checkPage(
   }
   return problems;
 }
+
+/** A build is a preview when its `_headers` keep search engines away. */
+const isPreviewBuild = (rules: HostRules) =>
+  /noindex/.test(rules.headersFor("/")["x-robots-tag"] ?? "");
 
 /** Builds (unless `build: false`), then checks every page of the site. */
 export async function checkSite(options: CheckOptions): Promise<CheckReport> {
@@ -182,7 +241,14 @@ export async function checkSite(options: CheckOptions): Promise<CheckReport> {
   // Nothing checked must never pass: a wrong --out would turn CI green.
   if (pages.length === 0) throw new CheckError(`no pages in ${outDir}`);
   const problems: Problem[] = checkLinks(outDir);
-  const { origin, server } = await serveStatic(outDir);
+  const rules = hostRules(outDir);
+  const checks: PageChecks = {
+    hook,
+    timeout,
+    statistics: analyticsSrc(site, isPreviewBuild(rules)),
+    privacy: site.privacy,
+  };
+  const { origin, server } = await serveStatic(outDir, rules);
   const browser = await launchChromium().catch((error) => {
     server.close();
     throw error;
@@ -192,7 +258,7 @@ export async function checkSite(options: CheckOptions): Promise<CheckReport> {
     const queue = [...pages];
     const lane = async () => {
       for (let path = queue.shift(); path !== undefined; path = queue.shift()) {
-        const found = await checkPage(context, origin, path, hook, timeout);
+        const found = await checkPage(context, origin, path, checks);
         problems.push(...found);
         options.onPage?.(path, found);
       }

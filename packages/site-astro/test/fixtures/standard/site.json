@@ -1,0 +1,16 @@
+{
+  "title": "Standard Fixture",
+  "description": "A site that meets the site standard",
+  "url": "https://standard.example.com",
+  "repo": "statewalker/standard",
+  "nav": [{ "page": "" }, { "page": "guides/tagged" }, { "page": "guides/plain" }],
+  "image": "card.png",
+  "analytics": { "websiteId": "0b6a4c58-3f0e-4c5b-9d7e-1f2a3b4c5d6e" },
+  "privacy": "https://statewalker.com/privacy/",
+  "redirects": {
+    "/old-guide/": "/guides/tagged/",
+    "/moved/*": { "to": "/guides/:splat", "status": 302 }
+  },
+  "headers": { "/guides/*": { "X-Fixture": "guides" } },
+  "csp": { "img-src": ["https://images.example.org"] }
+}

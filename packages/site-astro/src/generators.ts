@@ -71,7 +71,8 @@ export async function runGenerators(
     const where = `${join(siteDir, "site.json")} generators[${i}] (${name})`;
     if (!existsSync(file))
       throw new SiteConfigError(where, [{ path: "", message: "file not found" }]);
-    const generate = (await import(pathToFileURL(file).href)).default as Generator;
+    const generate = (await import(/* @vite-ignore */ pathToFileURL(file).href))
+      .default as Generator;
     if (typeof generate !== "function")
       throw new SiteConfigError(where, [{ path: "", message: "has no default export function" }]);
     const started = performance.now();

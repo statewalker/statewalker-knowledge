@@ -1,0 +1,9 @@
+---
+// Starlight's footer plus the link to the privacy page (site.json `privacy`), which the site
+// standard puts on every page. A design that replaces Footer renders that link itself
+// (`sw-site check` fails a page without it when the site has analytics).
+import Default from "@astrojs/starlight/components/Footer.astro";
+const privacy = process.env.SITE_PRIVACY;
+---
+<Default {...Astro.props}><slot /></Default>
+{privacy && <p class="sw-privacy"><a href={privacy}>Privacy</a></p>}
