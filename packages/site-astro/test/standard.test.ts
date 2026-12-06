@@ -249,6 +249,45 @@ describe("site.json for the standard", () => {
     );
   });
 
+  it("takes CSP sources only as https or wss hosts, never a wildcard", () => {
+    for (const source of [
+      "https://*",
+      "https://*.example.com",
+      "*.com",
+      "wss:",
+      "ws://a.example",
+      "http://a.example",
+      "'nonce-abc'",
+      "filesystem:",
+      "'unsafe-allow-redirects'",
+    ])
+      expect(() => parseSiteConfig({ ...base, csp: { "script-src": [source] } }), source).toThrow(
+        /csp\.script-src\[0\]/,
+      );
+    const ok = parseSiteConfig({
+      ...base,
+      csp: { "connect-src": ["https://api.example.org", "wss://live.example.org:8443/socket"] },
+    });
+    expect(ok.csp?.["connect-src"]).toHaveLength(2);
+  });
+
+  it("refuses headers the kit sets itself, in any letter case", () => {
+    for (const name of [
+      "Content-Security-Policy",
+      "content-security-policy-report-only",
+      "X-Robots-Tag",
+      "Referrer-Policy",
+    ])
+      expect(() => parseSiteConfig({ ...base, headers: { "/*": { [name]: "x" } } }), name).toThrow(
+        /headers/,
+      );
+    expect(
+      parseSiteConfig({ ...base, headers: { "/*": { "X-Frame-Note": "x" } } }).headers,
+    ).toEqual({
+      "/*": { "X-Frame-Note": "x" },
+    });
+  });
+
   it("reads the redirects back as written", () => {
     const parsed = parseSiteConfig({ ...base, redirects: { "/a/": "/b/" } });
     expect(parsed.redirects).toEqual({ "/a/": "/b/" });

@@ -213,8 +213,9 @@ host, or are inline scripts the build wrote, allowed by their hashes (computed a
 so a design's own inline scripts are covered too). WebAssembly may compile (`'wasm-unsafe-eval'`:
 Pagefind's search, and git's SHA-1 collision detection in the cells); `eval` and `new Function`
 may not. Styles may be inline, images and fonts may be `data:` URLs, workers `blob:` ones. A
-site that loads something from elsewhere names it in `csp`; `'unsafe-inline'`, `'unsafe-eval'`,
-`*` and bare schemes are refused there.
+site that loads something from elsewhere names its host in `csp` (`https://` or `wss://`, no
+wildcard; keywords, nonces and bare schemes are refused). `headers` may not set the headers the
+kit sets (the policy, `X-Robots-Tag` and the other security headers).
 
 **Previews.** `sw-site build --preview` (and `check --preview`) builds a pull request's preview:
 `noindex` three ways (a `robots` meta on every page, `X-Robots-Tag` in `_headers`, `Disallow: /`

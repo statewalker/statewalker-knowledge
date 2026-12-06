@@ -92,12 +92,35 @@ export const CSP_DIRECTIVES = [
   "manifest-src",
 ] as const;
 
-/** Sources that would undo what the policy is for. */
-const weakSource = /^('unsafe-inline'|'unsafe-eval'|'unsafe-hashes'|\*|https?:|data:|blob:)$/i;
+/**
+ * A source a site may add: one https or wss host, with an optional port and path, never a
+ * wildcard. Keywords (`'unsafe-inline'`, nonces), schemes (`https:`, `data:`) and `*` would undo
+ * what the policy is for.
+ */
 const cspSource = z
   .string()
-  .regex(/^[^\s;,]+$/, "one source, without spaces, `;` or `,`")
-  .refine((s) => !weakSource.test(s), "would weaken the policy");
+  .regex(
+    /^(https|wss):\/\/[a-z0-9-]+(\.[a-z0-9-]+)+(:\d+)?(\/[^\s;,*'"]*)?$/i,
+    "expected an https:// or wss:// host, without a wildcard",
+  );
+
+/** Headers the kit sets on every path (standard.ts): a site changes them through `csp`, never `headers`. */
+export const KIT_HEADERS = [
+  "content-security-policy",
+  "content-security-policy-report-only",
+  "x-robots-tag",
+  "x-content-type-options",
+  "referrer-policy",
+  "cross-origin-opener-policy",
+  "permissions-policy",
+] as const;
+const headerName = z
+  .string()
+  .regex(/^[\w-]+$/, "expected a header name")
+  .refine(
+    (name) => !(KIT_HEADERS as readonly string[]).includes(name.toLowerCase()),
+    "the kit sets this header (use site.json csp for the Content Security Policy)",
+  );
 
 const locale = z.object({ label: z.string().min(1), lang: z.string().optional() }).strict();
 
@@ -153,7 +176,7 @@ export const siteConfigSchema = z
     headers: z
       .record(
         z.string().regex(/^\/\S*$/, "expected a site path starting with /"),
-        z.record(z.string().regex(/^[\w-]+$/, "expected a header name"), z.string()),
+        z.record(headerName, z.string().regex(/^[^\r\n]*$/, "expected one line")),
       )
       .optional(),
     /** Sources added to the Content Security Policy, by directive. */
