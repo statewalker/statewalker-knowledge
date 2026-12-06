@@ -1,0 +1,84 @@
+// The cells as a Sätteri mdast plugin (Astro 7's default Markdown processor).
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
+import type { MdastPluginEntry } from "satteri";
+import { PageCells } from "./compile.ts";
+import { splitExpressions } from "./scan.ts";
+
+export interface CellsOptions {
+  /** The site folder: modules are named after a page's path in it. */
+  siteDir: string;
+  /** Where the pages' modules are written. */
+  cellsDir: string;
+  /** The browser runtime the modules import. */
+  clientPath: string;
+}
+
+/** A page's name: its Markdown file's path in the site (`content/guides/start.md`). */
+export function pageName(siteDir: string, mdPath: string | undefined): string {
+  if (!mdPath) return "page.md";
+  return relative(siteDir, mdPath)
+    .split(/[\\/]/)
+    .map((p) => (p === ".." ? "_up" : p))
+    .join("/");
+}
+
+/** Writes a file only when its content changed (Vite's watcher reloads on writes). */
+function writeIfChanged(file: string, content: string) {
+  if (existsSync(file) && readFileSync(file, "utf8") === content) return;
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, content);
+}
+
+export function satteriCells({ siteDir, cellsDir, clientPath }: CellsOptions): MdastPluginEntry {
+  return (ctx) => {
+    const mdPath = ctx.fileURL ? fileURLToPath(ctx.fileURL) : undefined;
+    const page = new PageCells(mdPath);
+    const name = pageName(siteDir, mdPath);
+    return {
+      name: "@statewalker/site-astro/cells",
+      options: { position: true },
+      code(node, c) {
+        const plan = page.add({
+          lang: node.lang,
+          meta: node.meta,
+          value: node.value,
+          line: node.position?.start.line,
+        });
+        if (!plan) return;
+        const out = { type: "html", value: plan.html } as const;
+        const echoed = {
+          type: "code",
+          lang: node.lang,
+          meta: plan.staticMeta || null,
+          value: node.value,
+        } as const;
+        c.replaceNode(node, (plan.echo ? [echoed, out] : [out]) as never);
+      },
+      text(node, c) {
+        const parts = splitExpressions(node.value);
+        if (!parts) return;
+        const start = node.position?.start.line ?? 0;
+        c.replaceNode(
+          node,
+          parts.map((p) => {
+            if ("text" in p) return { type: "text", value: p.text };
+            const line = start + (node.value.slice(0, p.offset).match(/\n/g)?.length ?? 0);
+            return { type: "html", value: page.addInline(p.expr, line) };
+          }) as never,
+        );
+      },
+      after(tree, c) {
+        if (!page.size) return;
+        const { code, map } = page.module(clientPath, name, ctx.source);
+        const file = join(cellsDir, `${name}.js`);
+        writeIfChanged(file, code);
+        writeIfChanged(`${file}.map`, JSON.stringify(map));
+        const last = tree.children[tree.children.length - 1];
+        const marker = `<sw-cells data-module="${name}" hidden></sw-cells>`;
+        if (last) c.insertAfter(last as never, { type: "html", value: marker } as never);
+      },
+    };
+  };
+}

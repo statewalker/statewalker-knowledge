@@ -1,13 +1,17 @@
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import starlight from "@astrojs/starlight";
 import type { AstroInlineConfig } from "astro";
+import { observableCells } from "./cells/index.ts";
 import { BASE_DESIGN, loadDesign, resolveDesign } from "./design.ts";
+import { installSiteDependencies } from "./install.ts";
 import { readSiteConfig } from "./site-config.ts";
 import { contentPlugin, designContractPlugin, editBaseUrl, starlightOptions } from "./starlight.ts";
 
+export * from "./cells/index.ts";
 export * from "./design.ts";
+export * from "./install.ts";
 export * from "./site-config.ts";
 export * from "./starlight.ts";
 
@@ -17,6 +21,10 @@ const kitDir = fileURLToPath(new URL("..", import.meta.url));
 export const projectDir = join(kitDir, "project");
 const baseCss = join(kitDir, "design", "base.css");
 const landingEntrypoint = fileURLToPath(new URL("./landing.mjs", import.meta.url));
+/** The cells' browser side: compiled by Vite with the site. */
+const cellsClient = join(projectDir, "src", "cells", "client.ts");
+const cellsCss = join(projectDir, "src", "cells", "cells.css");
+const markdownContent = join(projectDir, "src", "components", "MarkdownContent.astro");
 
 export interface SiteOptions {
   /** The site folder: `site.json`, `content/`, optionally `i18n/`, `public/`, `design/`. */
@@ -30,6 +38,21 @@ export interface SiteOptions {
   /** `dev` and `preview`: the port (default Astro's, 4321). */
   port?: number;
   host?: string | boolean;
+}
+
+/** The outermost `node_modules` folders the kit's own packages are installed in (real paths). */
+function packageRoots(): string[] {
+  const roots = new Set<string>();
+  for (const pkg of ["@observablehq/notebook-kit", "@astrojs/starlight", "react"]) {
+    try {
+      const file = realpathSync(fileURLToPath(import.meta.resolve(`${pkg}/package.json`)));
+      const at = file.indexOf(`${sep}node_modules${sep}`);
+      if (at >= 0) roots.add(file.slice(0, at + `${sep}node_modules`.length));
+    } catch {
+      // not resolvable from here: Vite resolves it from the site or not at all
+    }
+  }
+  return [...roots];
 }
 
 /** Reads the options the kit's `astro.config.mjs` was started with (see {@link runSite}). */
@@ -52,13 +75,20 @@ export async function siteAstroConfig() {
   // Read by the route middleware (landing.ts) to set each page's edit link.
   process.env.SITE_EDIT_BASE = site.repo ? editBaseUrl(site) : "";
   process.env.SITE_PROJECT_DIR = projectDir;
+  const cacheDir = join(siteDir, ".cache", `astro-${design.key}`);
   return {
     site: site.url,
     publicDir: join(siteDir, "public"),
     outDir: outDir ?? join(siteDir, "dist"),
     // Rendered Markdown is cached with the design's code theme in it: one cache per design.
-    cacheDir: join(siteDir, ".cache", `astro-${design.key}`),
-    vite: { server: { fs: { allow: [siteDir, kitDir] } } },
+    cacheDir,
+    vite: {
+      // Setting `allow` replaces Vite's default (the workspace root): the kit's packages may sit
+      // outside the kit (pnpm's store, a workspace's root node_modules).
+      server: { fs: { allow: [siteDir, kitDir, ...packageRoots()] } },
+      // Cells import the site's own code as `@site/lib/...`.
+      resolve: { alias: [{ find: /^@site\//, replacement: `${siteDir}/` }] },
+    },
     integrations: [
       starlight({
         ...starlightOptions(site, join(siteDir, "content")),
@@ -67,9 +97,10 @@ export async function siteAstroConfig() {
         plugins: [
           designPlugin,
           designContractPlugin(design.name),
-          contentPlugin(landingEntrypoint),
+          contentPlugin({ landingEntrypoint, markdownContent, css: [cellsCss] }),
         ],
       }),
+      observableCells({ siteDir, kitDir, cacheDir, clientPath: cellsClient }),
     ],
   };
 }
@@ -91,6 +122,7 @@ function claimDotAstro(owner: string) {
 function prepare(options: SiteOptions): AstroInlineConfig {
   const siteDir = resolve(options.siteDir);
   readSiteConfig(siteDir); // fail before Astro starts, naming the field
+  installSiteDependencies(siteDir);
   process.env.SITE_DIR = siteDir;
   process.env.SITE_DESIGN =
     options.design === BASE_DESIGN ? BASE_DESIGN : options.design ? resolve(options.design) : "";

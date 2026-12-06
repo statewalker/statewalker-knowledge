@@ -16,7 +16,9 @@ every site is built with, and the folder is its input.
 ```
 site/
   site.json            title, nav, locales, repository, design
-  content/**/*.md      pages; content/<lang>/ for translations
+  content/**/*.md      pages, with live cells; content/<lang>/ for translations
+  lib/                 the site's own code that cells import (`@site/lib/...`)
+  package.json         the npm packages cells import (installed by the kit when missing)
   i18n/<lang>.json     the site's UI strings (optional)
   public/              files served as they are (optional)
   design/              the site's own design (optional; else the kit's base design)
@@ -24,8 +26,7 @@ site/
 
 Decided in statewalker-root's ADR `subjects/sites/adr/2026-12-05-astro-starlight-observable-cells.md`;
 planned in [statewalker-root#564](https://github.com/statewalker/statewalker-root/issues/564).
-Observable cells, repository files, page generators and `sw-site check` come with the spec's
-next tickets.
+Repository files, page generators and `sw-site check` come with the spec's next tickets.
 
 ## `site.json`
 
@@ -65,6 +66,41 @@ Unknown fields are refused, and every error names the field (`nav[1].items[0].pa
 A page's front matter says what it is, never how it looks: Starlight's fields plus
 `kind: landing` (a splash page with a hero from `title`, `tagline`, `cta` and `links`). A page
 without a `title` takes its first `# heading`.
+
+## Cells
+
+A fence whose info string has `cell` runs in the page with Observable's semantics
+([notebook-kit](https://observablehq.com/notebook-kit/)): a declaration becomes a value other
+cells read, an unbound name an input, and a cell runs again when its inputs change. Every other
+fence stays static code.
+
+````md
+```js cell
+const size = view(Inputs.range([1, 10], { value: 3, step: 1 }));
+```
+
+```ts cell echo
+import * as d3 from "npm:d3";
+import { squareInWorker } from "@site/lib/square.ts";
+const squared: number = await squareInWorker(size);
+display(html`<p>${d3.format(",")(squared)}</p>`);
+```
+
+The size is ${size}.
+````
+
+- `js cell`, `ts cell`, `tsx cell` (JSX through React); `echo` also shows the source, `hidden`
+  hides the output.
+- `${expr}` in prose is an inline cell. The expression may hold `}` (objects, strings, template
+  literals, comments), but not Markdown syntax: `*`, `_` and `[` are read as Markdown first, so
+  keep such expressions in a cell.
+- Imports: npm packages from the site's `package.json` (`npm:d3` or `d3`), else the kit's own
+  (d3, Plot, Inputs, htl, React); the site's code by a relative path or `@site/...`; TS and TSX
+  compiled by Vite. Notebook-kit's standard library is served from the installed packages, never
+  from a CDN. Cells may start module Workers (`new Worker(new URL(...), { type: "module" })`).
+- Errors show in place and in the console. Each page's cells are one module that keeps every
+  cell on its Markdown line, so in `sw-site dev` an error's stack names the page and line
+  (`content/guide.md.js:7`); a source map maps it in devtools and in builds.
 
 ## Designs
 

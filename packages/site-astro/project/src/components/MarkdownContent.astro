@@ -1,0 +1,7 @@
+---
+// Starlight's MarkdownContent plus the cells' boot script. The kit reserves this component:
+// designs style it with CSS, never replace it.
+import Default from "@astrojs/starlight/components/MarkdownContent.astro";
+---
+<Default {...Astro.props}><slot /></Default>
+<script>import "../cells/boot.ts";</script>
