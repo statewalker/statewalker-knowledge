@@ -1,6 +1,10 @@
 // biome-ignore-all lint/suspicious/noTemplateCurlyInString: these strings are Markdown prose holding `${…}` expressions
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { isCellFence, PageCells } from "../src/cells/compile.ts";
+import { sourceFence } from "../src/cells/satteri.ts";
 import { splitExpressions } from "../src/cells/scan.ts";
 import { esmShPackage } from "../src/cells/vite.ts";
 
@@ -174,5 +178,43 @@ describe("esm.sh imports", () => {
     expect(esmShPackage("https://esm.sh/@observablehq/plot@0.6/dist/x.js?bundle")).toBe(
       "@observablehq/plot/dist/x.js",
     );
+  });
+});
+
+// statewalker-root#572: ```ts src="<path>"``` shows a repository file.
+describe("a fence with src", () => {
+  const repo = () => {
+    const root = mkdtempSync(join(tmpdir(), "src-fence-"));
+    mkdirSync(join(root, "repo", "lib"), { recursive: true });
+    writeFileSync(join(root, "repo", "lib", "a.ts"), "export const a = 1;\n");
+    writeFileSync(join(root, "repo", "lib", "..x.ts"), "export const x = 2;\n");
+    writeFileSync(join(root, "secret.txt"), "outside\n");
+    symlinkSync(join(root, "secret.txt"), join(root, "repo", "lib", "link.txt"));
+    return { root, repo: realpathSync(join(root, "repo")) };
+  };
+
+  it("shows the file, titled with its path, and keeps the rest of the meta", () => {
+    const { root, repo: r } = repo();
+    try {
+      expect(sourceFence('src="lib/a.ts" ins={1}', r, "p.md")).toEqual({
+        meta: 'ins={1} title="lib/a.ts"',
+        value: "export const a = 1;",
+      });
+      expect(sourceFence('src="lib/..x.ts"', r, "p.md")?.value).toBe("export const x = 2;");
+      expect(sourceFence("title=x", r, "p.md")).toBeUndefined();
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("refuses a path, or a link, that leads out of the repository", () => {
+    const { root, repo: r } = repo();
+    try {
+      expect(() => sourceFence('src="../secret.txt"', r, "p.md")).toThrow(/p\.md.*outside/);
+      expect(() => sourceFence('src="lib/link.txt"', r, "p.md")).toThrow(/p\.md.*through a link/);
+      expect(() => sourceFence('src="lib/none.ts"', r, "p.md")).toThrow(/p\.md.*no such file/);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });

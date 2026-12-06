@@ -1,9 +1,9 @@
 // The cells as a Sätteri mdast plugin (Astro 7's default Markdown processor).
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { MdastPluginEntry } from "satteri";
-import { PageCells } from "./compile.ts";
+import { isCellFence, PageCells } from "./compile.ts";
 import { splitExpressions } from "./scan.ts";
 
 export interface CellsOptions {
@@ -33,11 +33,17 @@ export function sourceFence(
 ): { meta: string; value: string } | undefined {
   const src = SRC.exec(meta)?.[1];
   if (src === undefined) return undefined;
+  const outside = (path: string) => {
+    const inside = relative(repoRoot, path);
+    return inside === ".." || inside.startsWith(`..${sep}`) || isAbsolute(inside);
+  };
   const file = resolve(repoRoot, src);
-  const inside = relative(repoRoot, file);
-  if (!src || inside.startsWith("..") || isAbsolute(inside))
+  if (!src || outside(file))
     throw new Error(`${page}: src="${src}" names a file outside the repository`);
   if (!existsSync(file)) throw new Error(`${page}: src="${src}": no such file in the repository`);
+  // A link inside the repository may lead out of it.
+  if (outside(realpathSync(file)))
+    throw new Error(`${page}: src="${src}" names a file outside the repository (through a link)`);
   const rest = meta.replace(SRC, "").trim();
   return {
     meta: /(?:^|\s)title=/.test(rest) ? rest : `${rest} title="${src}"`.trim(),
@@ -76,6 +82,10 @@ export function satteriCells({
       name: "@statewalker/site-astro/cells",
       options: { position: true },
       code(node, c) {
+        if (node.meta && SRC.test(node.meta) && isCellFence(node))
+          throw new Error(
+            `${mdPath ?? name}: a cell cannot take src="…": show the file in a static fence, or import it in the cell`,
+          );
         const shown =
           repoRoot && node.meta ? sourceFence(node.meta, repoRoot, mdPath ?? name) : undefined;
         if (shown) {

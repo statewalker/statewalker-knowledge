@@ -166,6 +166,19 @@ describe("site.json for repository files and generators", () => {
     }
   }, 120_000);
 
+  it("refuses `src` on a cell, which would otherwise turn it into static code", async () => {
+    const fx = copyRepo();
+    try {
+      const file = join(fx.site, "content", "about.md");
+      writeFileSync(file, '# About\n\n```js cell src="packages/shapes/src/shapes.ts"\n1\n```\n');
+      await expect(buildSite({ siteDir: fx.site, logLevel: "error" })).rejects.toThrow(
+        /about\.md.*a cell cannot take src/s,
+      );
+    } finally {
+      fx.done();
+    }
+  }, 120_000);
+
   it("refuses a `src` fence naming a file outside the repository", async () => {
     const fx = copyRepo();
     try {
