@@ -16,7 +16,8 @@ export interface Problem {
     | "failed-request"
     | "check-hook"
     | "csp"
-    | "privacy";
+    | "privacy"
+    | "redirected";
   message: string;
 }
 

@@ -13,7 +13,7 @@ import { buildSite, type SiteOptions } from "../index.ts";
 import { contentType } from "../mime.ts";
 import { readSiteConfig } from "../site-config.ts";
 import { analyticsSrc } from "../standard.ts";
-import { type HostRules, hostRules } from "./host.ts";
+import { answerFor, type HostRules, hostRules } from "./host.ts";
 import { checkLinks, fileOf, htmlPages, type Problem } from "./links.ts";
 
 export type { Problem } from "./links.ts";
@@ -66,7 +66,7 @@ export interface CheckReport {
 
 /**
  * Serves a built site on a free local port, as the static host does: its `_headers` on every
- * answer, its `_redirects` for paths no file answers.
+ * answer, its `_redirects` before any file (`answerFor`).
  */
 function serveStatic(
   outDir: string,
@@ -75,22 +75,21 @@ function serveStatic(
   const server = createServer((req, res) => {
     const path = new URL(req.url ?? "/", "http://x").pathname;
     const headers = rules.headersFor(path);
-    const file = fileOf(outDir, path);
-    const redirect = file ? undefined : rules.redirectFor(path);
-    if (redirect) {
-      res.writeHead(redirect.status, { ...headers, location: redirect.to });
+    const answer = answerFor(rules, path, (p) => fileOf(outDir, p));
+    if (answer.kind === "redirect") {
+      res.writeHead(answer.status, { ...headers, location: answer.to });
       res.end();
       return;
     }
-    if (!file) {
+    if (answer.kind === "not-found") {
       const notFound = fileOf(outDir, "/404.html");
       res.writeHead(404, { ...headers, "content-type": contentType("404.html") });
       if (notFound) createReadStream(notFound).pipe(res);
       else res.end("not found");
       return;
     }
-    res.writeHead(200, { ...headers, "content-type": contentType(file) });
-    createReadStream(file).pipe(res);
+    res.writeHead(200, { ...headers, "content-type": contentType(answer.file) });
+    createReadStream(answer.file).pipe(res);
   });
   return new Promise((done) =>
     server.listen(0, "127.0.0.1", () => {
@@ -275,6 +274,17 @@ export async function checkSite(options: CheckOptions): Promise<CheckReport> {
   if (pages.length === 0) throw new CheckError(`no pages in ${outDir}`);
   const problems: Problem[] = checkLinks(outDir);
   const rules = hostRules(outDir);
+  // The host answers `_redirects` before files: a page a redirect covers is never served.
+  const opened = pages.filter((page) => {
+    const answer = answerFor(rules, page, (p) => fileOf(outDir, p));
+    if (answer.kind !== "redirect") return true;
+    problems.push({
+      page,
+      kind: "redirected",
+      message: `never served: _redirects sends it to ${answer.to} (${answer.status})`,
+    });
+    return false;
+  });
   const checks: PageChecks = {
     hook,
     timeout,
@@ -292,7 +302,7 @@ export async function checkSite(options: CheckOptions): Promise<CheckReport> {
     throw error;
   });
   try {
-    const queue = [...pages];
+    const queue = [...opened];
     const lane = async () => {
       for (let path = queue.shift(); path !== undefined; path = queue.shift()) {
         const found = await checkPage(browser, origin, path, checks);

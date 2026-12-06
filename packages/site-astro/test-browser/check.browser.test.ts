@@ -38,8 +38,12 @@ describe("sw-site check", () => {
         JSON.stringify({
           ...JSON.parse(readFileSync(config, "utf8")),
           csp: { "connect-src": ["https://example.com"] },
+          // The host answers _redirects before files: this page is never served
+          // (statewalker/statewalker-knowledge#95).
+          redirects: { "/shadowed/*": "/live/" },
         }),
       );
+      page("shadowed", "A page a redirect covers.");
       page("links", "A [page that is gone](/gone/) and a [missing anchor](/live/#nowhere).");
       // The site's own action fails: the button now counts from 5.
       const live = join(site.dir, "content", "live.md");
@@ -67,6 +71,7 @@ describe("sw-site check", () => {
           "/live/ check-hook",
           "/logs/ console",
           "/outside/ outside-request",
+          "/shadowed/ redirected",
           "/throws/ cell",
         ].sort(),
       );
@@ -78,6 +83,7 @@ describe("sw-site check", () => {
       expect(message("broken-link")).toContain("/gone/");
       expect(message("missing-anchor")).toContain("/live/#nowhere");
       expect(message("check-hook")).toContain("counted 6, not 3");
+      expect(message("redirected")).toBe("never served: _redirects sends it to /live/ (301)");
       // One line per problem on stdout: page, reason, message.
       expect(r.stdout).toMatch(/^\/throws\/ cell: .*boom on purpose/m);
     } finally {
