@@ -12,6 +12,16 @@ sw-site check site/               # build, then open every page in Chromium; exi
 sw-site build site/ --preview     # a pull request's preview: noindex, no statistics
 ```
 
+Run it without installing anything (Node 22.15 or later), or add it to the project:
+
+```sh
+pnpm dlx @statewalker/site-astro@0 build site/
+pnpm add -D @statewalker/site-astro      # then: pnpm sw-site build site/
+```
+
+A site's own modules (its generators, its design) import the kit as `@statewalker/site-astro`
+and get the copy that runs them, installed in the project or not.
+
 A site folder holds content only. It is never an Astro project: the kit is the one Astro project
 every site is built with, and the folder is its input.
 
