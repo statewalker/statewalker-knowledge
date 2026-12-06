@@ -1,5 +1,11 @@
 # @statewalker/site-astro
 
+## 0.2.3
+
+### Patch Changes
+
+- 36e9557: A `run` cell option: the cell waits for its Run button (and releases the held cells above it); `sw-site check` presses it.
+
 ## 0.2.2
 
 ### Patch Changes
