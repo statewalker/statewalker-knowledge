@@ -16,6 +16,11 @@
       "types": "./dist/index.d.mts",
       "import": "./dist/index.mjs"
     },
+    "./check": {
+      "source": "./src/check/index.ts",
+      "types": "./dist/check.d.mts",
+      "import": "./dist/check.mjs"
+    },
     "./design/base.css": "./design/base.css",
     "./package.json": "./package.json"
   },
@@ -33,7 +38,8 @@
     "prepack": "pnpm run build",
     "test": "pnpm run build && vitest run",
     "typecheck": "tsc --noEmit",
-    "test:browser": "pnpm run build && vitest run --config vitest.browser.config.ts"
+    "test:browser": "pnpm run build && vitest run --config vitest.browser.config.ts",
+    "test:check": "pnpm run build && vitest run --config vitest.browser.config.ts test-browser/check.browser.test.ts"
   },
   "dependencies": {
     "@astrojs/markdown-satteri": "catalog:starlight",
@@ -44,6 +50,7 @@
     "astro": "catalog:starlight",
     "d3": "catalog:starlight",
     "htl": "catalog:starlight",
+    "playwright": "catalog:pinned",
     "react": "catalog:",
     "react-dom": "catalog:",
     "satteri": "catalog:starlight",
@@ -52,7 +59,6 @@
   "devDependencies": {
     "@types/node": "catalog:",
     "@types/react": "catalog:",
-    "playwright": "catalog:pinned",
     "tsdown": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:starlight",

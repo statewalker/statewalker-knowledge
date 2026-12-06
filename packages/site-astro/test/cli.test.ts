@@ -15,7 +15,7 @@ describe("sw-site", () => {
   it("prints its usage and exits 2 without a command", () => {
     const r = run();
     expect(r.status).toBe(2);
-    expect(r.stderr).toContain("Usage: sw-site <dev|build|preview>");
+    expect(r.stderr).toContain("Usage: sw-site <dev|build|check|preview>");
   });
 
   it("exits 1 naming the field of an invalid site.json", () => {

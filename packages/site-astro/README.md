@@ -8,6 +8,7 @@ sw-site dev site/                 # serve with live reload
 sw-site build site/               # write site/dist
 sw-site build site/ --design base # the same content under the kit's base design
 sw-site preview site/             # serve site/dist
+sw-site check site/               # build, then open every page in Chromium; exit 1 on a problem
 ```
 
 A site folder holds content only. It is never an Astro project: the kit is the one Astro project
@@ -26,7 +27,7 @@ site/
 
 Decided in statewalker-root's ADR `subjects/sites/adr/2026-12-05-astro-starlight-observable-cells.md`;
 planned in [statewalker-root#564](https://github.com/statewalker/statewalker-root/issues/564).
-Repository files, page generators and `sw-site check` come with the spec's next tickets.
+Repository files and page generators come with the spec's next tickets.
 
 ## `site.json`
 
@@ -60,6 +61,7 @@ Repository files, page generators and `sw-site check` come with the spec's next 
 | `nav` | the sidebar: `{ page }` (a file of `content/` without its extension, `""` for home; `label` and `badge` optional), `{ link, label }`, `{ label, items, collapsed }`, `{ label, dir, collapsed }` (every page of a folder: `index` first, then by name) |
 | `locales`, `defaultLocale` | Starlight's locales: `root` is the language at the root of `content/` |
 | `design` | the design folder or module, relative to the site folder (default `design/`) |
+| `check` | a module, relative to the site folder, that `sw-site check` calls on every page (see [Checking a site](#checking-a-site)) |
 
 Unknown fields are refused, and every error names the field (`nav[1].items[0].page`).
 
@@ -102,6 +104,50 @@ The size is ${size}.
   cell on its Markdown line, so in `sw-site dev` an error's stack names the page and line
   (`content/guide.md.js:7`); a source map maps it in devtools and in builds.
 
+## Checking a site
+
+`sw-site check site/` builds the site, then:
+
+- checks every `<a href>` that stays on the site: the page or file it names must exist, and so
+  must its `#anchor`;
+- serves the build on a local port and opens every page in Chromium, waits for its cells, then
+  runs the site's own `check` module, if `site.json` names one.
+
+It reports these problems:
+
+| Kind | What happened |
+|---|---|
+| `broken-link`, `missing-anchor` | a link to a page, file or anchor the build did not write |
+| `cell` | a cell failed (`content/guide.md:12: Error: ...`, the line of the cell's first source line) |
+| `console` | a `console.error` that is not a cell's own error |
+| `page-error` | an uncaught error, or a page that did not open |
+| `outside-request` | a request that leaves the site (refused, so the check never needs a network) |
+| `failed-request` | a request to the site that failed or answered 400 or more |
+| `check-hook` | the site's `check` module threw on the page |
+
+It prints one line per problem (`/guide/ cell: content/guide.md:12: Error: boom`) and exits 1
+if there is any. `--report <file>` writes the report as JSON:
+`{ ok, pages: ["/", ...], problems: [{ page, kind, message }] }`. `--no-build` checks what
+`--out` already holds, and `--timeout <ms>` bounds each page (default 30 s).
+
+A site's `check` module does what its pages ask a reader to do, such as pressing Run buttons.
+Its default export gets the open page ([Playwright](https://playwright.dev)'s `Page`), its path
+and its URL, once the cells ran. A throw fails the page. Errors and requests during its actions
+are reported like the page's own.
+
+```ts
+// site/lib/check.ts
+import type { CheckContext } from "@statewalker/site-astro/check";
+
+export default async function check({ page, path }: CheckContext) {
+  for (const button of await page.locator("button.run").all()) await button.click();
+}
+```
+
+The module runs in Node (a `.ts` file has its types stripped). Chromium comes from Playwright:
+`npx playwright install chromium` once per machine; CI runs
+`playwright install --with-deps chromium`.
+
 ## Designs
 
 A design is a module whose default export is a Starlight plugin, or a function returning one. It
@@ -136,8 +182,10 @@ cells: the build refuses a design that does. Each design gets its own Astro cach
 
 ```ts
 import { buildSite, devSite, readSiteConfig } from "@statewalker/site-astro";
+import { checkSite } from "@statewalker/site-astro/check";
 
 await buildSite({ siteDir: "site", outDir: "out" });
+const report = await checkSite({ siteDir: "site", outDir: "out", build: false });
 ```
 
 The kit's Astro project (`project/`) reads the site from `SITE_DIR`, which these functions set:
