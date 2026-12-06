@@ -437,6 +437,9 @@ importers:
       '@observablehq/plot':
         specifier: catalog:starlight
         version: 0.6.19
+      '@statewalker/site-api-reference':
+        specifier: workspace:^
+        version: link:../site-api-reference
       astro:
         specifier: catalog:starlight
         version: 7.4.14(@types/node@26.6.4)(esbuild@0.28.2)(idb-keyval@6.3.0)(yaml@2.9.1)

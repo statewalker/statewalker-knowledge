@@ -7,8 +7,17 @@ export default defineConfig({
     landing: "src/landing.ts",
     cli: "src/cli.ts",
     check: "src/check/index.ts",
+    api: "src/generators/api.ts",
   },
   deps: {
-    neverBundle: [/^astro/, /^@astrojs\//, /^@observablehq\//, /^satteri/, /^vite/, /^playwright/],
+    neverBundle: [
+      /^astro/,
+      /^@astrojs\//,
+      /^@observablehq\//,
+      /^satteri/,
+      /^vite/,
+      /^playwright/,
+      /^@statewalker\/site-api-reference/,
+    ],
   },
 });

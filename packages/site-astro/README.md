@@ -16,9 +16,9 @@ every site is built with, and the folder is its input.
 
 ```
 site/
-  site.json            title, nav, locales, repository, design
+  site.json            title, nav, locales, repository, repository files, generators, design
   content/**/*.md      pages, with live cells; content/<lang>/ for translations
-  lib/                 the site's own code that cells import (`@site/lib/...`)
+  lib/                 the site's own code that cells import (`@site/lib/...`), its generators
   package.json         the npm packages cells import (installed by the kit when missing)
   i18n/<lang>.json     the site's UI strings (optional)
   public/              files served as they are (optional)
@@ -27,7 +27,7 @@ site/
 
 Decided in statewalker-root's ADR `subjects/sites/adr/2026-12-05-astro-starlight-observable-cells.md`;
 planned in [statewalker-root#564](https://github.com/statewalker/statewalker-root/issues/564).
-Repository files and page generators come with the spec's next tickets.
+SEO, headers and statistics come with the spec's next ticket.
 
 ## `site.json`
 
@@ -58,8 +58,12 @@ Repository files and page generators come with the spec's next tickets.
 | `description`, `url` | the default description and the public URL (canonical links, sitemap) |
 | `repo` | `owner/name` on GitHub: the header's link and the pages' edit links |
 | `branch`, `sitePath` | where edit links point: the branch (default `main`) and the site folder's path in the repository (default `site`) |
-| `nav` | the sidebar: `{ page }` (a file of `content/` without its extension, `""` for home; `label` and `badge` optional), `{ link, label }`, `{ label, items, collapsed }`, `{ label, dir, collapsed }` (every page of a folder: `index` first, then by name) |
+| `nav` | the sidebar: `{ page }` (a file of `content/` without its extension, `""` for home; `label` and `badge` optional), `{ link, label }`, `{ label, items, collapsed }`, `{ label, dir, collapsed }` (every page of a folder: `index` first, then by name), `{ generated: "<key>" }` (the entries a generator returned under that key; a key none returned fails the build) |
 | `locales`, `defaultLocale` | Starlight's locales: `root` is the language at the root of `content/` |
+| `repoRoot` | the repository the site documents, relative to the site folder (default `..`) |
+| `files` | repository files rendered in place: `{ "README.md": "", "GLOSSARY.md": "glossary" }` (path in the repository → page) |
+| `sources` | folders of repository Markdown: `[{ "base": "packages", "pattern": "*/README.md", "prefix": "packages" }]` |
+| `generators` | page generator modules, relative to the site folder, run in order before every build and `dev` |
 | `design` | the design folder or module, relative to the site folder (default `design/`) |
 | `check` | a module, relative to the site folder, that `sw-site check` calls on every page (see [Checking a site](#checking-a-site)) |
 
@@ -103,6 +107,79 @@ The size is ${size}.
 - Errors show in place and in the console. Each page's cells are one module that keeps every
   cell on its Markdown line, so in `sw-site dev` an error's stack names the page and line
   (`content/guide.md.js:7`); a source map maps it in devtools and in builds.
+
+## Repository files
+
+`files` and `sources` render Markdown that lives elsewhere in the repository, in place: it is
+never copied into the site folder. A `README.md` or `index.md` is its folder's page
+(`packages/vcs-core/README.md` under the prefix `packages` is `/packages/vcs-core/`).
+Every page, wherever it comes from, works the same way:
+- a page without a `title` takes its first `# heading`;
+- Starlight's asides (`:::note`) and heading anchors work;
+- cells run;
+- its edit link opens the file where it lies.
+
+Links are written for the repository and work on the site. A relative link (`docs/guide.md#install`,
+`../README.md`, `../packages/core`) goes to the page its target became. If the target is no page,
+the link goes to the file on GitHub when `repo` is set. Absolute paths and URLs stay as written.
+
+Two files that would be one page fail the build, naming both.
+
+## Page generators
+
+A generator is a module named in `generators`. Its default export runs before every build and
+`dev`. It writes:
+- pages, which become ordinary pages;
+- data, which the pages' cells import;
+- files to serve.
+
+It returns sidebar entries by key, which `{ "generated": "<key>" }` nav items take.
+
+```ts
+// site/lib/examples.ts
+import type { GenerateContext, GenerateResult } from "@statewalker/site-astro";
+
+export default function generate({ contentDir, dataDir, publicDir, repoRoot }: GenerateContext): GenerateResult {
+  // contentDir/examples/one.md   → /examples/one/
+  // dataDir/examples.json        → import examples from "@generated/data/examples.json" in a cell
+  // publicDir/examples.txt       → /examples.txt
+  return {
+    pages: 1,
+    nav: { examples: [{ label: "Examples", items: [{ page: "examples/one", badge: { text: "new" } }] }] },
+  };
+}
+```
+
+What they write lives in `<site>/.cache/generated/`, rebuilt on every start, never committed.
+A generator's nav is checked like `site.json`'s, and two generators returning one key fail.
+Modules run in Node: a `.ts` file has its types stripped.
+
+### API reference
+
+`apiReference()` is a ready-made generator. It writes the reference of a repository's packages
+from their TypeScript exports:
+- one page per package, introduced by its README;
+- one page per exported class, interface, type, function and variable.
+
+```ts
+// site/lib/api.ts
+import { apiReference } from "@statewalker/site-astro/api";
+
+export default apiReference({ packages: ["packages/vcs-core", "packages/vcs-utils"] });
+// pages /api/vcs-core/..., sidebar entries under { "generated": "api" }
+```
+
+Options:
+- `base`: the path prefix (default `api`);
+- `label`: the sidebar group's label (default `API`);
+- `key`: the nav key (default `api`);
+- `collapsed`.
+
+TypeDoc reads each package through `@statewalker/site-api-reference`:
+- entry points come from its `exports` (the `source` condition first);
+- it reads the package's `tsconfig.build.json` or `tsconfig.json`;
+- it runs on its own TypeScript 6, whatever the project uses;
+- a package that does not type-check fails the build.
 
 ## Checking a site
 
