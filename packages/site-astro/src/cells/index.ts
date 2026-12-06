@@ -62,8 +62,10 @@ export function observableCells(options: CellsIntegrationOptions): AstroIntegrat
             ],
             // Served unbundled in dev, so its esm.sh imports go through the transform too.
             optimizeDeps: { exclude: ["@observablehq/notebook-kit"] },
-            // One React, whoever imports it: the site's cells, the kit's runtime.
-            resolve: { dedupe: ["react", "react-dom"] },
+            // One copy, whoever imports it: React for the site's cells and the kit's runtime;
+            // Astro and Starlight for a design's components, which live outside the kit
+            // (`@astrojs/starlight/components` resolves to the kit's Starlight).
+            resolve: { dedupe: ["react", "react-dom", "astro", "@astrojs/starlight"] },
             // Cells may start Workers that are ES modules (with top-level await).
             worker: { format: "es" },
           },

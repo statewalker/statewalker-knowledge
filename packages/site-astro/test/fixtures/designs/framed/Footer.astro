@@ -1,0 +1,10 @@
+---
+// Starlight's footer and a badge, both imported from Starlight, then the privacy link.
+import { Badge } from "@astrojs/starlight/components";
+import Default from "@astrojs/starlight/components/Footer.astro";
+
+const privacy = process.env.SITE_PRIVACY;
+---
+<Default {...Astro.props}><slot /></Default>
+<p class="framed-footer"><Badge text="framed" /></p>
+{privacy && <p><a href={privacy}>Privacy</a></p>}
