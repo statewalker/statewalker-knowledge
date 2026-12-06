@@ -126,7 +126,9 @@ describe("a site rendering its repository's files, with generators", () => {
     const bundled = readdirSync(assets, { recursive: true })
       .map(String)
       .filter((f) => f.endsWith(".js"))
-      .some((f) => readFileSync(join(assets, f), "utf8").includes("shapes runtime, from the alias"));
+      .some((f) =>
+        readFileSync(join(assets, f), "utf8").includes("shapes runtime, from the alias"),
+      );
     expect(bundled).toBe(true);
   });
 

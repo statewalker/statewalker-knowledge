@@ -40,9 +40,9 @@ describe("site.json", () => {
     expect(issues({ title: "T", aliases: { "x:y": "" } }).map((i) => i.path)).toEqual([
       "aliases.x:y",
     ]);
-    expect(issues({ title: "T", aliases: { "x:y": "/abs/path.ts" } }).map((i) => i.path)).toEqual(
-      ["aliases.x:y"],
-    );
+    expect(issues({ title: "T", aliases: { "x:y": "/abs/path.ts" } }).map((i) => i.path)).toEqual([
+      "aliases.x:y",
+    ]);
   });
 
   it("checks defaultLocale against locales", () => {

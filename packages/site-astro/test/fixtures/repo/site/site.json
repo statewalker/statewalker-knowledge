@@ -11,10 +11,7 @@
       "prefix": "docs"
     }
   ],
-  "generators": [
-    "lib/examples.ts",
-    "lib/api.ts"
-  ],
+  "generators": ["lib/examples.ts", "lib/api.ts"],
   "aliases": {
     "shapes:runtime": "lib/shapes-runtime.ts"
   },
