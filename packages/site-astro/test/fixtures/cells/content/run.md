@@ -19,3 +19,14 @@ display(html`<p class="after">after ${second}</p>`);
 ```js cell run
 throw new Error("ran on demand");
 ```
+
+An input that changes before Run: the held cell runs once, with the latest value.
+
+```js cell
+const level = view(Inputs.range([1, 9], { value: 1, step: 1 }));
+```
+
+```js cell run
+window.heldRuns = [...(window.heldRuns ?? []), level];
+display(html`<p class="level">level ${level}</p>`);
+```

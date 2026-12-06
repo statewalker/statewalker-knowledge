@@ -46,7 +46,7 @@ describe("cells in a built site", () => {
     const { page, errors } = await visit(browser, server.origin, "/run/");
     const buttons = page.locator(".sw-run button");
     await buttons.first().waitFor();
-    expect(await buttons.count()).toBe(3);
+    expect(await buttons.count()).toBe(4);
     // Nothing ran: the cells after a held one wait for it too.
     await page.waitForTimeout(300);
     expect(await page.locator(".first, .second, .after").count()).toBe(0);
@@ -67,6 +67,22 @@ describe("cells in a built site", () => {
       .toBeGreaterThan(0);
     expect(await page.locator("main").textContent()).toContain("ran on demand");
     expect(await page.evaluate(() => (window as { ranFirst?: number }).ranFirst)).toBe(1);
+    await page.close();
+  });
+
+  it("runs a held cell once, with the inputs as they are when Run is pressed", async () => {
+    const { page } = await visit(browser, server.origin, "/run/");
+    const level = page.locator('input[type="number"]');
+    await level.waitFor();
+    await level.fill("4");
+    await level.dispatchEvent("input");
+    await level.fill("7");
+    await level.dispatchEvent("input");
+    await page.locator(".sw-run button").nth(3).click();
+    await page.locator(".level").waitFor();
+    expect(await page.locator(".level").textContent()).toBe("level 7");
+    await page.waitForTimeout(300);
+    expect(await page.evaluate(() => (window as { heldRuns?: number[] }).heldRuns)).toEqual([7]);
     await page.close();
   });
 

@@ -60,11 +60,10 @@ class Gate {
     this.#release();
   }
 
-  /** The cell's body, called once released. */
-  hold(body: (...args: unknown[]) => unknown) {
+  /** Marks the body's end on the button: ✓ Ran or ✗ Failed. */
+  track(body: (...args: unknown[]) => unknown) {
     const gate = this;
     return async function (this: unknown, ...args: unknown[]) {
-      await gate.#released;
       try {
         const value = await body.apply(this, args);
         gate.#settle("✓ Ran");
@@ -74,6 +73,11 @@ class Gate {
         throw error;
       }
     };
+  }
+
+  /** Resolves when released. */
+  get released() {
+    return this.#released;
   }
 
   #settle(label: string) {
@@ -118,15 +122,23 @@ export function run(root: ParentNode, page: string, cells: CellDef[]) {
       console.error(`${page}:${cell.line}: ${cell.error}`);
       continue;
     }
-    let body = cell.body;
+    let { body, inputs } = cell;
     if (cell.run && body) {
+      // The gate is one more input of the cell: until Run, the runtime never calls the body,
+      // and once released it calls it once, with the inputs as they are then.
       const gate = new Gate(el, gates);
       gates.push(gate);
-      body = gate.hold(body);
+      const name = `__sw_run_${cell.id}`;
+      notebook.main.define(name, [], () => gate.released);
+      const inner = body;
+      body = gate.track(function (this: unknown, ...args: unknown[]) {
+        return inner.apply(this, args.slice(0, -1));
+      });
+      inputs = [...(inputs ?? []), name];
     }
     notebook.define(
       { root: el as HTMLDivElement, expanded: [], variables: [] },
-      { ...cell, body } as never,
+      { ...cell, body, inputs } as never,
       cell.inline ? (inlineObserver(page, cell) as never) : undefined,
     );
   }
