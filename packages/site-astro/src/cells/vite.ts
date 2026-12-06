@@ -23,6 +23,35 @@ export function esmShPackage(url: string): string {
   return [name, ...parts.slice(n)].join("/");
 }
 
+const HTL_PREFIX = "data-htl-";
+
+/**
+ * htl (Observable's Hypertext Literal, under Observable Inputs) writes a function-valued attribute
+ * such as `onclick=${fn}` as `onclick=::0` into a template, then sets the function as the
+ * element's property. The placeholder is an inline handler, which the site's policy refuses
+ * (`script-src-attr`) before htl removes it. This writes the placeholder under another name
+ * (`data-htl-onclick=::0`) and sets the same property from it. `undefined` when htl's source is
+ * not the one this was written for.
+ */
+export function htlWithoutInlineHandlers(code: string): string | undefined {
+  const placeholder = `              if ((name === "style" && isObjectLiteral(value)) || typeof value === "function") {
+                string += "::" + j;`;
+  const property = `              if (typeof value === "function") {
+                node[name] = value;`;
+  if (!code.includes(placeholder) || !code.includes(property)) return undefined;
+  return code
+    .replace(
+      placeholder,
+      `              if ((name === "style" && isObjectLiteral(value)) || typeof value === "function") {
+                if (typeof value === "function") string = string.slice(0, attributeNameStart - strings[j - 1].length) + "${HTL_PREFIX}" + name + "=";
+                string += "::" + j;`,
+    )
+    .replace(
+      property,
+      `              if (typeof value === "function") {
+                node[name.startsWith("${HTL_PREFIX}") ? name.slice(${HTL_PREFIX.length}) : name] = value;`,
+    );
+}
 const isBare = (id: string) =>
   !id.startsWith(".") && !id.startsWith("/") && !id.startsWith("\0") && !/^[a-z]+:/i.test(id);
 
@@ -70,6 +99,12 @@ export function cellsVitePlugin(options: {
     },
     // A transform, not resolveId: Vite's dev server never resolves https:// imports.
     async transform(code, id) {
+      if (/[\\/]htl[\\/]src[\\/]index\.js$/.test(id.split("?")[0] ?? "")) {
+        const out = htlWithoutInlineHandlers(code);
+        if (!out)
+          this.warn(`${id}: not the htl this kit knows: its inline handlers break the site's CSP`);
+        return out ? { code: out, map: null } : undefined;
+      }
       if (!id.includes("notebook-kit") || !code.includes("https://esm.sh/")) return;
       const local = async (url: string) => {
         const spec = esmShPackage(url);

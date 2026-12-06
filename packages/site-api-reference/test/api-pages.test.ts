@@ -136,3 +136,29 @@ it("introduces the package with its own README and name inside a repository with
   expect(pages[0]?.html).toContain("Geometry for the fixture");
   expect(pages[0]?.html).not.toContain("The monorepo");
 }, 120_000);
+
+it("hands the README's links to the package's files to `fileLink`, with the page they are on", async () => {
+  const dir = writeFixture({
+    "README.md":
+      "# Shapes\n\nRead [the guide](docs/guide.md#install) and [the code](./src/index.ts); [npm](https://www.npmjs.com/).\n\n" +
+      '<p><a href="docs/guide.md">guide</a> <img src="docs/logo.png" alt="logo"></p>\n',
+    "docs/guide.md": "# Guide\n\n## Install\n",
+    "docs/logo.png": "png",
+  });
+  dirs.push(dir);
+  const project = await runTypedoc(dir);
+  const linked = apiPages(project, {
+    base: "api/shapes",
+    fileLink: (file, page) => `/files/${file}?from=${page}`,
+  })[0]?.html;
+  expect(linked).toContain('<a href="/files/docs/guide.md?from=api/shapes#install">the guide</a>');
+  expect(linked).toContain('<a href="/files/src/index.ts?from=api/shapes">the code</a>');
+  expect(linked).toContain('<a href="https://www.npmjs.com/">npm</a>');
+  // Raw HTML in the README is shown as text, as written.
+  expect(linked).toContain("&lt;a href=&quot;docs/guide.md&quot;&gt;");
+  expect(linked).toContain("&lt;img src=&quot;docs/logo.png&quot;");
+  // Without it, as written.
+  expect(apiPages(project, { base: "api/shapes" })[0]?.html).toContain(
+    '<a href="docs/guide.md#install">the guide</a>',
+  );
+}, 120_000);

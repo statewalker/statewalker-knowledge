@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { oneLineHtml } from "../src/generators/api.ts";
-import { rewriteLink } from "../src/links.ts";
+import { rewriteHtmlLinks, rewriteLink } from "../src/links.ts";
 
 const repo = mkdtempSync(join(tmpdir(), "site-astro-links-"));
 afterAll(() => rmSync(repo, { recursive: true, force: true }));
@@ -54,6 +54,26 @@ describe("a relative link in repository Markdown", () => {
     // Outside the repository, or with no repository named, nothing goes to GitHub.
     expect(rewriteLink("../../outside.md", from, targets)).toBeUndefined();
     expect(rewriteLink("../src/x.ts", from, { ...targets, blobBase: undefined })).toBeUndefined();
+  });
+});
+
+describe("relative links in raw HTML", () => {
+  it("go where the same Markdown links would, other attributes and links untouched", () => {
+    expect(
+      rewriteHtmlLinks(
+        '<p><a class="x" href="../README.md">home</a> <a href="../src/x.ts#L3">x</a> <a href="https://x.org/">out</a> <img src="../src/x.ts"></p>',
+        from,
+        targets,
+      ),
+    ).toBe(
+      '<p><a class="x" href="/">home</a> <a href="https://github.com/o/r/blob/main/src/x.ts#L3">x</a> <a href="https://x.org/">out</a> <img src="../src/x.ts"></p>',
+    );
+  });
+
+  it("reads character references in the attribute, and writes them back", () => {
+    expect(rewriteHtmlLinks('<a href="guide.md?a=1&amp;b=2">g</a>', from, targets)).toBe(
+      '<a href="/docs/guide/?a=1&amp;b=2">g</a>',
+    );
   });
 });
 

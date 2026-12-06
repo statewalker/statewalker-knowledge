@@ -114,6 +114,15 @@ describe("a site rendering its repository's files, with generators", () => {
     expect(page(out, "/")).toMatch(/href="\/api\/shapes\/"/);
   });
 
+  it("points the README's relative links on its API page where the README's own would go", () => {
+    expect(hrefs(page(out, "/api/shapes/"))).toEqual(
+      expect.arrayContaining([
+        "/docs/guide/#install",
+        "https://github.com/statewalker/shapes/blob/main/packages/shapes/src/shapes.ts",
+      ]),
+    );
+  });
+
   it("shows a repository file in a fence with `src`, titled with its path", () => {
     const about = page(out, "/about/");
     expect(about).toContain("packages/shapes/src/shapes.ts");

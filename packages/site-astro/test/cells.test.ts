@@ -1,12 +1,21 @@
 // biome-ignore-all lint/suspicious/noTemplateCurlyInString: these strings are Markdown prose holding `${…}` expressions
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { isCellFence, PageCells } from "../src/cells/compile.ts";
 import { sourceFence } from "../src/cells/satteri.ts";
 import { splitExpressions } from "../src/cells/scan.ts";
-import { esmShPackage } from "../src/cells/vite.ts";
+import { esmShPackage, htlWithoutInlineHandlers } from "../src/cells/vite.ts";
 
 const B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
@@ -216,5 +225,20 @@ describe("a fence with src", () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
+  });
+});
+
+describe("htl under the site's policy", () => {
+  const source = readFileSync(createRequire(import.meta.url).resolve("htl"), "utf8");
+
+  it("writes function-valued attributes under a name that is no inline handler", () => {
+    const out = htlWithoutInlineHandlers(source);
+    expect(out).toBeDefined();
+    expect(out).toContain('"data-htl-" + name + "="');
+    expect(out).toContain('node[name.startsWith("data-htl-") ? name.slice(9) : name] = value;');
+  });
+
+  it("leaves a source it does not know alone", () => {
+    expect(htlWithoutInlineHandlers("export const html = () => {};")).toBeUndefined();
   });
 });

@@ -8,6 +8,7 @@ import { createServer, type Server } from "node:http";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { Browser, BrowserContext, Page } from "playwright";
+import { generatedPublicDir } from "../generators.ts";
 import { buildSite, type SiteOptions } from "../index.ts";
 import { contentType } from "../mime.ts";
 import { readSiteConfig } from "../site-config.ts";
@@ -31,7 +32,16 @@ export interface CheckContext {
   path: string;
   /** The page's full URL on the local server. */
   url: string;
+  /**
+   * Declares a problem this page has on purpose (an example that aborts a worker): a `console`
+   * error or an uncaught `page-error` whose message contains `message` (a string) or matches it
+   * (a RegExp) is not reported.
+   */
+  expect(kind: ExpectedKind, message: string | RegExp): void;
 }
+
+/** The problems a page may declare it has on purpose. */
+export type ExpectedKind = "console" | "page-error";
 
 export type CheckHook = (context: CheckContext) => unknown;
 
@@ -108,19 +118,29 @@ interface PageChecks {
   statistics?: string;
   /** The privacy page every page must link to. */
   privacy?: string;
+  /**
+   * HTML files the site serves as they are (its `public/` folder, its generators' served files):
+   * not the site's pages, so they need no privacy link.
+   */
+  served: Set<string>;
 }
 
-/** Opens one page and reports what went wrong on it. */
+/**
+ * Opens one page and reports what went wrong on it. Each page gets a browser context of its own,
+ * as a first visit: no storage, OPFS files or service workers another page left.
+ */
 async function checkPage(
-  context: BrowserContext,
+  browser: Browser,
   origin: string,
   path: string,
-  { hook, timeout, statistics, privacy }: PageChecks,
+  { hook, timeout, statistics, privacy, served }: PageChecks,
 ): Promise<Problem[]> {
   const problems: Problem[] = [];
   const add = (kind: Problem["kind"], message: string) =>
     problems.push({ page: path, kind, message });
   const consoleErrors: string[] = [];
+  const expected: { kind: ExpectedKind; message: string | RegExp }[] = [];
+  const context: BrowserContext = await browser.newContext();
   const page = await context.newPage();
   page.setDefaultTimeout(timeout);
   page.on("console", (m) => {
@@ -189,7 +209,7 @@ async function checkPage(
     );
     for (const e of cellErrors)
       add("cell", e.text.startsWith(e.at) || !e.at ? e.text : `${e.at}: ${e.text}`);
-    if (privacy) {
+    if (privacy && !served.has(path)) {
       const linked = await page.$$eval(
         "a[href]",
         (links, href) => links.some((a) => a.getAttribute("href") === href),
@@ -199,7 +219,14 @@ async function checkPage(
     }
     if (hook) {
       try {
-        await hook({ page, path, url });
+        await hook({
+          page,
+          path,
+          url,
+          expect: (kind, message) => {
+            expected.push({ kind, message });
+          },
+        });
         await page.waitForLoadState("networkidle", { timeout }).catch(() => {});
       } catch (error) {
         add("check-hook", String((error as Error)?.message ?? error));
@@ -212,9 +239,15 @@ async function checkPage(
   } catch (error) {
     add("page-error", `could not open the page: ${(error as Error).message.split("\n")[0]}`);
   } finally {
-    await page.close();
+    await context.close();
   }
-  return problems;
+  const isExpected = (p: Problem) =>
+    expected.some(
+      (e) =>
+        e.kind === p.kind &&
+        (typeof e.message === "string" ? p.message.includes(e.message) : e.message.test(p.message)),
+    );
+  return problems.filter((p) => !isExpected(p));
 }
 
 /** A build is a preview when its `_headers` keep search engines away. */
@@ -247,6 +280,11 @@ export async function checkSite(options: CheckOptions): Promise<CheckReport> {
     timeout,
     statistics: analyticsSrc(site, isPreviewBuild(rules)),
     privacy: site.privacy,
+    served: new Set(
+      [join(siteDir, "public"), generatedPublicDir(siteDir)].flatMap((dir) =>
+        existsSync(dir) ? htmlPages(dir) : [],
+      ),
+    ),
   };
   const { origin, server } = await serveStatic(outDir, rules);
   const browser = await launchChromium().catch((error) => {
@@ -254,11 +292,10 @@ export async function checkSite(options: CheckOptions): Promise<CheckReport> {
     throw error;
   });
   try {
-    const context = await browser.newContext();
     const queue = [...pages];
     const lane = async () => {
       for (let path = queue.shift(); path !== undefined; path = queue.shift()) {
-        const found = await checkPage(context, origin, path, checks);
+        const found = await checkPage(browser, origin, path, checks);
         problems.push(...found);
         options.onPage?.(path, found);
       }

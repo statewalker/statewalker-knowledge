@@ -32,6 +32,12 @@ export interface ApiPage {
 export interface ApiPagesOptions {
   /** Slug of the package's README page; symbol pages go below it. */
   base: string;
+  /**
+   * Where a relative link to one of the package's files goes (`[the guide](docs/guide.md)` in the
+   * README): `file` relative to the package folder, `page` the slug of the page the link is on.
+   * The link's `#anchor` is added after. Default: the link as written.
+   */
+  fileLink?: (file: string, page: string) => string;
 }
 
 // TypeDoc's ReflectionKind values (stable across 0.2x).
@@ -110,8 +116,9 @@ export function apiPages(project: JSONOutput.ProjectReflection, opts: ApiPagesOp
   };
   place(project, opts.base);
 
-  const r = new Renderer(slugOf);
+  const r = new Renderer(slugOf, project.files?.entries, opts.fileLink);
   const pkgName = project.packageName ?? project.name;
+  r.page = opts.base;
   const pages: ApiPage[] = [
     {
       slug: opts.base,
@@ -125,6 +132,7 @@ export function apiPages(project: JSONOutput.ProjectReflection, opts: ApiPagesOp
     },
   ];
   for (const m of modules) {
+    r.page = m.slug;
     pages.push({
       slug: m.slug,
       title: `${pkgName}/${m.decl.name}`,
@@ -134,6 +142,7 @@ export function apiPages(project: JSONOutput.ProjectReflection, opts: ApiPagesOp
     });
   }
   for (const e of entries) {
+    r.page = e.slug;
     pages.push({
       slug: e.slug,
       title: e.decl.name,
@@ -186,8 +195,18 @@ function firstParagraph(parts: Part[] | undefined): string | undefined {
 
 class Renderer {
   private slugOf: Map<number, string>;
-  constructor(slugOf: Map<number, string>) {
+  private files: Record<string, string> | undefined;
+  private fileLink: ApiPagesOptions["fileLink"];
+  /** The slug of the page being rendered. */
+  page = "";
+  constructor(
+    slugOf: Map<number, string>,
+    files: Record<string, string> | undefined,
+    fileLink: ApiPagesOptions["fileLink"],
+  ) {
     this.slugOf = slugOf;
+    this.files = files;
+    this.fileLink = fileLink;
   }
 
   link(name: string, target: unknown): string {
@@ -199,7 +218,18 @@ class Renderer {
   markdown(parts: Part[] | undefined): string {
     if (!parts?.length) return "";
     const text = parts
-      .map((p) => {
+      .map((p, i) => {
+        if (p.kind === "relative-link") {
+          // TypeDoc's file registry names the target relative to the package folder.
+          const file = p.target !== undefined ? this.files?.[String(p.target)] : undefined;
+          // TypeDoc also marks paths in HTML attributes (`<img src>`), which are no Markdown
+          // link destination: only a destination (`](...)`, `]: ...`) is rewritten.
+          const before = parts[i - 1];
+          const destination = before?.kind === "text" && /(\]\(|\]:\s*)$/.test(before.text);
+          if (!this.fileLink || file === undefined || !destination) return p.text;
+          const anchor = p.targetAnchor ? `#${p.targetAnchor}` : "";
+          return `<${this.fileLink(file, this.page)}${anchor}>`;
+        }
         if (p.kind !== "inline-tag") return p.text;
         const slug = typeof p.target === "number" ? this.slugOf.get(p.target) : undefined;
         const label = `\`${p.text.replace(/`/g, "")}\``;

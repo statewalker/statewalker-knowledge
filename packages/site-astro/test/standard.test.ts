@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { htmlPages } from "../src/check/links.ts";
-import { buildSite, parseSiteConfig } from "../src/index.ts";
+import { buildSite, contentSecurityPolicy, parseSiteConfig } from "../src/index.ts";
 import { copyFixture, read } from "./support.ts";
 
 const page = (out: string, path: string) => read(join(out, path.replace(/^\//, ""), "index.html"));
@@ -269,6 +269,19 @@ describe("site.json for the standard", () => {
       csp: { "connect-src": ["https://api.example.org", "wss://live.example.org:8443/socket"] },
     });
     expect(ok.csp?.["connect-src"]).toHaveLength(2);
+  });
+
+  it("takes `blob:` for scripts only: modules the site's own code builds", () => {
+    const ok = parseSiteConfig({ ...base, csp: { "script-src": ["blob:"] } });
+    expect(ok.csp?.["script-src"]).toEqual(["blob:"]);
+    expect(
+      contentSecurityPolicy({ scriptHashes: [], extra: ok.csp }).match(/script-src [^;]*/)?.[0],
+    ).toBe("script-src 'self' 'wasm-unsafe-eval' blob:");
+    for (const directive of ["connect-src", "frame-src", "style-src"])
+      expect(
+        () => parseSiteConfig({ ...base, csp: { [directive]: ["blob:"] } }),
+        directive,
+      ).toThrow(new RegExp(`csp\\.${directive}\\[0\\]`));
   });
 
   it("refuses headers the kit sets itself, in any letter case", () => {

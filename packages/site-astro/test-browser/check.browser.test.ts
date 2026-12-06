@@ -1,9 +1,9 @@
 import { spawnSync } from "node:child_process";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { checkSite } from "../src/check/index.ts";
-import { copyFixture } from "../test/support.ts";
+import { copyFixture, fixtures } from "../test/support.ts";
 
 const cli = new URL("../dist/cli.mjs", import.meta.url).pathname;
 const env = () => ({ ...process.env, VITEST: undefined, VITEST_WORKER_ID: undefined });
@@ -16,6 +16,8 @@ describe("sw-site check", () => {
       expect(report.problems).toEqual([]);
       expect(report.ok).toBe(true);
       expect(report.pages).toEqual(expect.arrayContaining(["/", "/live/", "/404.html"]));
+      // Each page in a browser of its own: the isolated pages find no storage the other left.
+      expect(report.pages).toEqual(expect.arrayContaining(["/isolated-a/", "/isolated-b/"]));
     } finally {
       site.done();
     }
@@ -98,7 +100,20 @@ describe("sw-site check under the site standard", () => {
         analytics: { websiteId: "fixture" },
         privacy: "https://statewalker.com/privacy/",
         redirects: { "/old/": "/live/" },
+        // Modules the page's own code builds (blob: URLs) may run.
+        csp: { "script-src": ["blob:"] },
       }),
+    );
+    // Observable Inputs: htl sets their event handlers as properties, which the policy allows.
+    // And a page whose errors the site's check module expects.
+    for (const page of ["inputs.md", "expected.md"])
+      copyFileSync(join(fixtures, "checked", "standard", page), join(site.dir, "content", page));
+    // A file the site serves as it is (a project's page shown in a frame): not one of the site's
+    // pages, so it needs no privacy link.
+    mkdirSync(join(site.dir, "public", "served"), { recursive: true });
+    writeFileSync(
+      join(site.dir, "public", "served", "frame.html"),
+      "<!doctype html><title>Served</title><p>a project's own page</p>\n",
     );
     return site;
   }
@@ -142,6 +157,7 @@ describe("sw-site check under the site standard", () => {
       expect(found).toContain("/evals/ csp");
       expect(report.problems.find((p) => p.kind === "csp")?.message).toMatch(/script-src.*eval/);
       expect(found).toEqual(expect.arrayContaining(["/ privacy", "/live/ privacy"]));
+      expect(found).not.toContain("/served/frame.html privacy");
       // Nothing else: the policy refuses only what it should.
       expect(found.filter((f) => !/ privacy$/.test(f) && f !== "/evals/ csp")).toEqual([
         "/evals/ cell",

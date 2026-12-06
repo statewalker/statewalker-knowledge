@@ -55,7 +55,28 @@ export function rewriteLink(
   return undefined;
 }
 
+const attr = (s: string) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
+const unattr = (s: string) =>
+  s
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&amp;/g, "&");
+
+/**
+ * The same for the `href`s of `<a>` elements in raw HTML (an API page's README, rendered by the
+ * generator), written double-quoted.
+ */
+export function rewriteHtmlLinks(html: string, fromFile: string, targets: LinkTargets): string {
+  return html.replace(/(<a\s[^>]*?\bhref=")([^"]*)(")/gi, (all, before, href, after) => {
+    const url = rewriteLink(unattr(href), fromFile, targets);
+    return url === undefined ? all : `${before}${attr(url)}${after}`;
+  });
+}
+
 type Link = { type: "link"; url: string };
+type Html = { type: "html"; value: string };
 type Visit = { replaceNode(node: unknown, replacement: unknown): void };
 
 /** A Sätteri plugin rewriting the links of every Markdown page (see {@link rewriteLink}). */
@@ -67,6 +88,10 @@ export function repoLinks(targets: LinkTargets): AstroIntegration {
       link(node: Link, c: Visit) {
         const url = file ? rewriteLink(node.url, file, targets) : undefined;
         if (url !== undefined && url !== node.url) c.replaceNode(node, { ...node, url });
+      },
+      html(node: Html, c: Visit) {
+        const value = file ? rewriteHtmlLinks(node.value, file, targets) : node.value;
+        if (value !== node.value) c.replaceNode(node, { ...node, value });
       },
     };
   };
