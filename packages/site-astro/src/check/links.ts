@@ -59,7 +59,10 @@ const decodeEntities = (s: string) =>
 /** The `id`s (and `<a name>`s) of an HTML document. */
 function idsOf(html: string): Set<string> {
   const ids = new Set<string>();
-  for (const m of html.matchAll(/\s(?:id|name)\s*=\s*(?:"([^"]*)"|'([^']*)')/g))
+  for (const m of html.matchAll(/\sid\s*=\s*(?:"([^"]*)"|'([^']*)')/g))
+    ids.add(decodeEntities(m[1] ?? m[2] ?? ""));
+  // `name` is an anchor only on `<a>` (not `<meta name>` or a form field's).
+  for (const m of html.matchAll(/<a\s[^>]*?\bname\s*=\s*(?:"([^"]*)"|'([^']*)')/gi))
     ids.add(decodeEntities(m[1] ?? m[2] ?? ""));
   return ids;
 }

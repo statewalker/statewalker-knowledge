@@ -69,4 +69,16 @@ describe("internal links", () => {
       { page: "/", kind: "missing-anchor", message: "/guide/#nowhere (no element with that id)" },
     ]);
   });
+
+  it("takes `name` as an anchor only on <a>, not on meta or form fields", () => {
+    const dir = site({
+      "index.html": `<html><head><meta name="description" content="d"></head><body>
+        <input name="q"> <a name="old-style"></a>
+        <a href="#description">d</a> <a href="#q">q</a> <a href="#old-style">o</a></body></html>`,
+    });
+    expect(checkLinks(dir).map((p) => p.message)).toEqual([
+      "#description (no element with that id)",
+      "#q (no element with that id)",
+    ]);
+  });
 });

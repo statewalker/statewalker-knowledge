@@ -1,7 +1,7 @@
 // `sw-site check`: build the site, check its links, then open every page in Chromium, wait for
 // its cells, run the site's own page actions (`site.json` `check`), and report each cell error,
 // console error, uncaught error, request that leaves the site or fails, and hook failure.
-import { createReadStream } from "node:fs";
+import { createReadStream, existsSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { extname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -12,6 +12,11 @@ import { checkLinks, fileOf, htmlPages, type Problem } from "./links.ts";
 
 export type { Problem } from "./links.ts";
 export { checkLinks, htmlPages } from "./links.ts";
+
+/** A check that cannot start: nothing to check, or a bad option. */
+export class CheckError extends Error {
+  override name = "CheckError";
+}
 
 /** What the site's check module's default export gets for each page. */
 export interface CheckContext {
@@ -182,8 +187,11 @@ export async function checkSite(options: CheckOptions): Promise<CheckReport> {
   const siteDir = resolve(options.siteDir);
   const site = readSiteConfig(siteDir);
   const timeout = options.timeout ?? 30_000;
+  if (!(timeout > 0)) throw new CheckError("--timeout must be a positive number of milliseconds");
   let outDir = options.outDir ? resolve(options.outDir) : join(siteDir, "dist");
   if (options.build !== false) outDir = (await buildSite({ ...options, siteDir })).outDir;
+  else if (!existsSync(outDir))
+    throw new CheckError(`no build at ${outDir}: run sw-site build, or check without --no-build`);
   const hook = site.check
     ? ((await import(pathToFileURL(resolve(siteDir, site.check)).href)).default as CheckHook)
     : undefined;
@@ -191,6 +199,8 @@ export async function checkSite(options: CheckOptions): Promise<CheckReport> {
     throw new Error(`sw-site check: ${site.check} has no default export function`);
 
   const pages = htmlPages(outDir);
+  // Nothing checked must never pass: a wrong --out would turn CI green.
+  if (pages.length === 0) throw new CheckError(`no pages in ${outDir}`);
   const problems: Problem[] = checkLinks(outDir);
   const { origin, server } = await serveStatic(outDir);
   const browser = await launchChromium().catch((error) => {

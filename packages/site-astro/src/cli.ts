@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
-import { checkSite } from "./check/index.ts";
+import { CheckError, checkSite } from "./check/index.ts";
 import { buildSite, devSite, previewSite, SiteConfigError } from "./index.ts";
 
 const USAGE = `Usage: sw-site <dev|build|check|preview> [site folder] [options]
@@ -62,6 +62,10 @@ try {
 } catch (error) {
   if (error instanceof SiteConfigError) {
     console.error(`sw-site: invalid ${error.message}`);
+    process.exit(1);
+  }
+  if (error instanceof CheckError) {
+    console.error(`sw-site check: ${error.message}`);
     process.exit(1);
   }
   throw error;
