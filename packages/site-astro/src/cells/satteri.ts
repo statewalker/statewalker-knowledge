@@ -1,6 +1,6 @@
 // The cells as a Sätteri mdast plugin (Astro 7's default Markdown processor).
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join, relative } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { MdastPluginEntry } from "satteri";
 import { PageCells } from "./compile.ts";
@@ -15,6 +15,34 @@ export interface CellsOptions {
   clientPath: string;
   /** Shown cells keep their code in their placeholders (see `PageCells`). */
   sources?: boolean;
+  /** The repository: a fence's `src="<path>"` names a file in it. */
+  repoRoot?: string;
+}
+
+const SRC = /(?:^|\s)src="([^"]*)"/;
+
+/**
+ * A static fence with `src="<path in the repository>"` shows that file, so the code a page shows
+ * is the code that exists; the path becomes its title. A missing file, or one outside the
+ * repository, fails the build, naming the page.
+ */
+export function sourceFence(
+  meta: string,
+  repoRoot: string,
+  page: string,
+): { meta: string; value: string } | undefined {
+  const src = SRC.exec(meta)?.[1];
+  if (src === undefined) return undefined;
+  const file = resolve(repoRoot, src);
+  const inside = relative(repoRoot, file);
+  if (!src || inside.startsWith("..") || isAbsolute(inside))
+    throw new Error(`${page}: src="${src}" names a file outside the repository`);
+  if (!existsSync(file)) throw new Error(`${page}: src="${src}": no such file in the repository`);
+  const rest = meta.replace(SRC, "").trim();
+  return {
+    meta: /(?:^|\s)title=/.test(rest) ? rest : `${rest} title="${src}"`.trim(),
+    value: readFileSync(file, "utf8").replace(/\n$/, ""),
+  };
 }
 
 /** A page's name: its Markdown file's path in the site (`content/guides/start.md`). */
@@ -38,6 +66,7 @@ export function satteriCells({
   cellsDir,
   clientPath,
   sources,
+  repoRoot,
 }: CellsOptions): MdastPluginEntry {
   return (ctx) => {
     const mdPath = ctx.fileURL ? fileURLToPath(ctx.fileURL) : undefined;
@@ -47,6 +76,17 @@ export function satteriCells({
       name: "@statewalker/site-astro/cells",
       options: { position: true },
       code(node, c) {
+        const shown =
+          repoRoot && node.meta ? sourceFence(node.meta, repoRoot, mdPath ?? name) : undefined;
+        if (shown) {
+          c.replaceNode(node, {
+            type: "code",
+            lang: node.lang,
+            meta: shown.meta || null,
+            value: shown.value,
+          } as never);
+          return;
+        }
         const plan = page.add({
           lang: node.lang,
           meta: node.meta,

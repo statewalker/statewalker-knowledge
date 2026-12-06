@@ -142,6 +142,11 @@ export async function siteAstroConfig() {
         alias: [
           { find: /^@site\//, replacement: `${siteDir}/` },
           { find: /^@generated\//, replacement: `${generatedDir(siteDir)}/` },
+          // site.json `aliases`: exact specifiers, as a runtime's own modules are named.
+          ...Object.entries(site.aliases ?? {}).map(([name, to]) => ({
+            find: new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`),
+            replacement: resolve(siteDir, to),
+          })),
         ],
       },
     },
@@ -173,6 +178,7 @@ export async function siteAstroConfig() {
         cacheDir,
         clientPath: cellsClient,
         sources: Boolean(site.blog),
+        repoRoot,
       }),
       generatedPublic({ siteDir, dir: generatedPublicDir(siteDir) }),
       repoLinks({

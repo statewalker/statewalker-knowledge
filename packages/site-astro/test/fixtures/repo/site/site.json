@@ -1,16 +1,46 @@
 {
   "title": "Shapes",
   "repo": "statewalker/shapes",
-  "files": { "README.md": "" },
-  "sources": [{ "base": "docs", "pattern": "**/*.md", "prefix": "docs" }],
-  "generators": ["lib/examples.ts", "lib/api.ts"],
+  "files": {
+    "README.md": ""
+  },
+  "sources": [
+    {
+      "base": "docs",
+      "pattern": "**/*.md",
+      "prefix": "docs"
+    }
+  ],
+  "generators": [
+    "lib/examples.ts",
+    "lib/api.ts"
+  ],
+  "aliases": {
+    "shapes:runtime": "lib/shapes-runtime.ts"
+  },
   "nav": [
-    { "page": "" },
+    {
+      "page": ""
+    },
     {
       "label": "Docs",
-      "items": [{ "page": "docs/guide" }, { "page": "docs/other" }, { "page": "about" }]
+      "items": [
+        {
+          "page": "docs/guide"
+        },
+        {
+          "page": "docs/other"
+        },
+        {
+          "page": "about"
+        }
+      ]
     },
-    { "generated": "examples" },
-    { "generated": "api" }
+    {
+      "generated": "examples"
+    },
+    {
+      "generated": "api"
+    }
   ]
 }

@@ -114,6 +114,22 @@ describe("a site rendering its repository's files, with generators", () => {
     expect(page(out, "/")).toMatch(/href="\/api\/shapes\/"/);
   });
 
+  it("shows a repository file in a fence with `src`, titled with its path", () => {
+    const about = page(out, "/about/");
+    expect(about).toContain("packages/shapes/src/shapes.ts");
+    expect(mainText(about)).toContain("Distance from the centre to the edge.");
+    expect(about).not.toContain('src="packages/shapes');
+  });
+
+  it("resolves a cell's import through site.json `aliases`", () => {
+    const assets = join(out, "_astro");
+    const bundled = readdirSync(assets, { recursive: true })
+      .map(String)
+      .filter((f) => f.endsWith(".js"))
+      .some((f) => readFileSync(join(assets, f), "utf8").includes("shapes runtime, from the alias"));
+    expect(bundled).toBe(true);
+  });
+
   it("leaves no broken link or anchor between the pages", () => {
     expect(checkLinks(out)).toEqual([]);
   });
@@ -129,6 +145,32 @@ describe("site.json for repository files and generators", () => {
       writeFileSync(file, JSON.stringify(site));
       await expect(buildSite({ siteDir: fx.site, logLevel: "error" })).rejects.toThrow(
         /nav\[4\]\.generated: no generator returned "conformance"/,
+      );
+    } finally {
+      fx.done();
+    }
+  }, 120_000);
+
+  it("fails the build naming the page and the path of a `src` fence whose file is missing", async () => {
+    const fx = copyRepo();
+    try {
+      const file = join(fx.site, "content", "about.md");
+      writeFileSync(file, '# About\n\n```ts src="packages/shapes/src/gone.ts"\n```\n');
+      await expect(buildSite({ siteDir: fx.site, logLevel: "error" })).rejects.toThrow(
+        /about\.md.*packages\/shapes\/src\/gone\.ts/s,
+      );
+    } finally {
+      fx.done();
+    }
+  }, 120_000);
+
+  it("refuses a `src` fence naming a file outside the repository", async () => {
+    const fx = copyRepo();
+    try {
+      const file = join(fx.site, "content", "about.md");
+      writeFileSync(file, '# About\n\n```ts src="../outside.ts"\n```\n');
+      await expect(buildSite({ siteDir: fx.site, logLevel: "error" })).rejects.toThrow(
+        /about\.md.*outside the repository/s,
       );
     } finally {
       fx.done();
