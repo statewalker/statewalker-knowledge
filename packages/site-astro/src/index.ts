@@ -5,7 +5,7 @@ import starlight from "@astrojs/starlight";
 import type { AstroInlineConfig } from "astro";
 import { BASE_DESIGN, loadDesign, resolveDesign } from "./design.ts";
 import { readSiteConfig } from "./site-config.ts";
-import { contentPlugin, designContractPlugin, starlightOptions } from "./starlight.ts";
+import { contentPlugin, designContractPlugin, editBaseUrl, starlightOptions } from "./starlight.ts";
 
 export * from "./design.ts";
 export * from "./site-config.ts";
@@ -49,6 +49,9 @@ export async function siteAstroConfig() {
   const site = readSiteConfig(siteDir);
   const design = resolveDesign(siteDir, site, override);
   const designPlugin = await loadDesign(design, baseCss);
+  // Read by the route middleware (landing.ts) to set each page's edit link.
+  process.env.SITE_EDIT_BASE = site.repo ? editBaseUrl(site) : "";
+  process.env.SITE_PROJECT_DIR = projectDir;
   return {
     site: site.url,
     publicDir: join(siteDir, "public"),

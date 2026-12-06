@@ -55,6 +55,7 @@ next tickets.
 | `title` | the site's name (required) |
 | `description`, `url` | the default description and the public URL (canonical links, sitemap) |
 | `repo` | `owner/name` on GitHub: the header's link and the pages' edit links |
+| `branch`, `sitePath` | where edit links point: the branch (default `main`) and the site folder's path in the repository (default `site`) |
 | `nav` | the sidebar: `{ page }` (a file of `content/` without its extension, `""` for home; `label` and `badge` optional), `{ link, label }`, `{ label, items, collapsed }`, `{ label, dir, collapsed }` (every page of a folder: `index` first, then by name) |
 | `locales`, `defaultLocale` | Starlight's locales: `root` is the language at the root of `content/` |
 | `design` | the design folder or module, relative to the site folder (default `design/`) |

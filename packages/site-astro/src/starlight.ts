@@ -46,6 +46,12 @@ function sidebarItem(n: NavItem, contentDir: string): SidebarItem {
   return n.label ? { label: n.label, slug, ...badge } : { slug, ...badge };
 }
 
+/** Where a page of `content/` is edited on GitHub: `<base><path in content/>`. */
+export function editBaseUrl(site: SiteConfig): string {
+  const sitePath = (site.sitePath ?? "site").replace(/^\/+|\/+$/g, "");
+  return `https://github.com/${site.repo}/edit/${site.branch ?? "main"}/${sitePath ? `${sitePath}/` : ""}content/`;
+}
+
 /** The Starlight options that come from the site's content, never from its design. */
 export function starlightOptions(site: SiteConfig, contentDir: string): StarlightUserConfig {
   return {
@@ -54,7 +60,9 @@ export function starlightOptions(site: SiteConfig, contentDir: string): Starligh
     ...(site.repo
       ? {
           social: [{ icon: "github", label: "GitHub", href: `https://github.com/${site.repo}` }],
-          editLink: { baseUrl: `https://github.com/${site.repo}/edit/main/site/` },
+          // Starlight resolves the page's path from the kit's root, outside the site: the
+          // page's real link is set per page by the route middleware (`editBaseUrl`).
+          editLink: { baseUrl: editBaseUrl(site) },
         }
       : {}),
     sidebar: site.nav.map((n) => sidebarItem(n, contentDir)),

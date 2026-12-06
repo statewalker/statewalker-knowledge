@@ -62,6 +62,10 @@ export const siteConfigSchema = z
       .string()
       .regex(/^[\w.-]+\/[\w.-]+$/, "expected owner/name")
       .optional(),
+    /** The branch edit links open (default `main`). */
+    branch: z.string().min(1).optional(),
+    /** The site folder's path in the repository, for edit links (default `site`). */
+    sitePath: z.string().min(1).optional(),
     nav: z.array(navItem).default([]),
     /** Starlight's locales: `root` is the default language, kept at the root of `content/`. */
     locales: z.record(z.string(), locale).optional(),

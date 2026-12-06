@@ -67,6 +67,15 @@ describe("sw-site build", () => {
     );
   });
 
+  it("links each page to its file in the repository's site folder", () => {
+    expect(read(join(out, "guides/start/index.html"))).toContain(
+      'href="https://github.com/statewalker/fixture/edit/main/site/content/guides/start.md"',
+    );
+    expect(read(join(out, "fr/guides/start/index.html"))).toContain(
+      'href="https://github.com/statewalker/fixture/edit/main/site/content/fr/guides/start.md"',
+    );
+  });
+
   it("refuses an invalid site.json before Astro starts, naming the field", async () => {
     const bad = copyFixture("basic");
     try {

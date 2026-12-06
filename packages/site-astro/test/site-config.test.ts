@@ -41,6 +41,18 @@ describe("site.json", () => {
     ).toEqual(["defaultLocale"]);
   });
 
+  it("builds edit links from repo, branch and sitePath", async () => {
+    const { editBaseUrl } = await import("../src/starlight.ts");
+    expect(editBaseUrl(parseSiteConfig({ title: "T", repo: "o/r" }))).toBe(
+      "https://github.com/o/r/edit/main/site/content/",
+    );
+    expect(
+      editBaseUrl(
+        parseSiteConfig({ title: "T", repo: "o/r", branch: "dev", sitePath: "/docs/site/" }),
+      ),
+    ).toBe("https://github.com/o/r/edit/dev/docs/site/content/");
+  });
+
   it("checks repo and url", () => {
     expect(
       issues({ title: "T", repo: "no-owner", url: "nope" })
