@@ -1,5 +1,25 @@
 # @statewalker/site-astro
 
+## 0.2.0
+
+### Minor Changes
+
+- ab31123: What the cellb.dev pilot needed (statewalker-root#572): `site.json` `csp` takes `blob:` for
+  `script-src`; Observable Inputs run under the policy (htl's handler placeholders are no inline
+  handlers any more); `sw-site check` asks no privacy link of HTML files the site serves as they
+  are; an API page's README links go where the README's own links go (`apiPages({ fileLink })`).
+  `sw-site check` opens each page in a browser context of its own.
+  `CheckContext.expect(kind, message)` lets a site's check module declare the console errors and page errors a page has on purpose.
+- bc88fe8: Two additions for documenting code that targets a runtime (statewalker-root#572):
+  - `site.json` `aliases` lets cells import a module by a name no package has (`cloudflare:workers` → `lib/workers.ts`).
+  - A static fence with `src="<path>"` shows a repository file, titled with its path. A missing file, or one outside the repository, fails the build.
+
+### Patch Changes
+
+- 4837424: A design's components may import Astro and Starlight (`@astrojs/starlight/components`) from outside the kit: they resolve to the kit's own copies (Vite `resolve.dedupe`). Before, a design folder in a project failed to build.
+- Updated dependencies [ab31123]
+  - @statewalker/site-api-reference@0.2.0
+
 ## 0.1.1
 
 ### Patch Changes
