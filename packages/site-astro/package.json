@@ -1,10 +1,13 @@
 {
   "name": "@statewalker/site-astro",
   "version": "0.0.0",
-  "private": true,
+  "private": false,
   "type": "module",
   "description": "Builds a project's site folder (site.json and Markdown) into a static site with Astro + Starlight, under the site's own design.",
   "license": "MIT",
+  "engines": {
+    "node": "^22.18.0 || >=23.6.0"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/statewalker/statewalker-knowledge.git",
@@ -37,6 +40,8 @@
     "dist",
     "src",
     "project",
+    "!project/node_modules",
+    "!project/.astro",
     "design",
     "ui"
   ],
@@ -46,7 +51,8 @@
     "test": "pnpm --filter \"@statewalker/site-astro...\" run build && vitest run",
     "typecheck": "tsc --noEmit",
     "test:browser": "pnpm --filter \"@statewalker/site-astro...\" run build && vitest run --config vitest.browser.config.ts",
-    "test:check": "pnpm --filter \"@statewalker/site-astro...\" run build && vitest run --config vitest.browser.config.ts test-browser/check.browser.test.ts"
+    "test:check": "pnpm --filter \"@statewalker/site-astro...\" run build && vitest run --config vitest.browser.config.ts test-browser/check.browser.test.ts",
+    "test:packed": "pnpm --filter \"@statewalker/site-astro...\" run build && vitest run --config vitest.packed.config.ts"
   },
   "dependencies": {
     "@astrojs/markdown-satteri": "catalog:starlight",
@@ -72,7 +78,8 @@
     "sharp": "catalog:starlight",
     "starlight-blog": "catalog:starlight",
     "tailwind-merge": "catalog:starlight",
-    "tailwindcss": "catalog:starlight"
+    "tailwindcss": "catalog:starlight",
+    "vite": "catalog:starlight"
   },
   "devDependencies": {
     "@types/node": "catalog:",
@@ -80,7 +87,10 @@
     "@types/react-dom": "catalog:",
     "tsdown": "catalog:",
     "typescript": "catalog:",
-    "vite": "catalog:starlight",
     "vitest": "catalog:"
-  }
+  },
+  "bugs": {
+    "url": "https://github.com/statewalker/statewalker-knowledge/issues"
+  },
+  "homepage": "https://github.com/statewalker/statewalker-knowledge/tree/main/packages/site-astro#readme"
 }

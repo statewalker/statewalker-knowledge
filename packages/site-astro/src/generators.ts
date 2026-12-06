@@ -4,6 +4,7 @@
 import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { resolveKitFromSite } from "./kit-resolve.ts";
 import {
   type NavItem,
   parseGeneratedNav,
@@ -65,6 +66,7 @@ export async function runGenerators(
     publicDir: generatedPublicDir(siteDir),
   };
   mkdirSync(out, { recursive: true });
+  resolveKitFromSite();
   const nav: Record<string, NavItem[]> = {};
   for (const [i, name] of (site.generators ?? []).entries()) {
     const file = resolve(siteDir, name);

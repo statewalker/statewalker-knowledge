@@ -42,6 +42,11 @@ jobs:
       - name: sw-site check on the fixtures
         run: pnpm --filter @statewalker/site-astro run test:check
 
+      # The kit and site-api-reference packed and installed with npm outside the workspace, as
+      # `pnpm dlx @statewalker/site-astro` runs them (statewalker-root#570).
+      - name: The packed kit, installed with npm
+        run: pnpm --filter @statewalker/site-astro run test:packed
+
   # The lockfile-only pull request that .github/workflows/statewalker-update.yml opens: merged
   # once every other check on it passes, after checking it changes pnpm-lock.yaml alone
   # (statewalker/statewalker-ci's merge-lockfile.yml; statewalker-root docs/process/merging.md).
