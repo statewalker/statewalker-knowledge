@@ -339,7 +339,9 @@ The module runs in Node (a `.ts` file has its types stripped). Chromium comes fr
 A design is a module whose default export is a Starlight plugin, or a function returning one. It
 sets CSS (`customCss`), component and layout overrides (`components`) and the code theme
 (`expressiveCode`), and never reads content. Paths it gives must be absolute
-(`new URL("./theme.css", import.meta.url).pathname`).
+(`new URL("./theme.css", import.meta.url).pathname`). Its components may import Astro and
+Starlight (`@astrojs/starlight/components`): they resolve to the kit's own copies, so a site
+installs neither.
 
 ```ts
 // site/design/index.ts

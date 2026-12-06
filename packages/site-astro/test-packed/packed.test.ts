@@ -93,6 +93,13 @@ describe("the kit installed from its packed tarballs", () => {
     expect(readdirSync(cwd)).toEqual([]);
   });
 
+  it("builds a design whose components import Starlight's, from outside the kit", () => {
+    const site = copy("basic");
+    const design = copy("designs/framed");
+    sw("build", site, "--design", design);
+    expect(read(join(site, "dist", "index.html"))).toContain('class="framed-footer"');
+  });
+
   it("loads a site's design that imports the kit", () => {
     const site = copy("standard");
     // Outside the kit's folder: `@statewalker/site-astro` is found only through the kit.
