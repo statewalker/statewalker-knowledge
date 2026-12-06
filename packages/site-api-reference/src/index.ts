@@ -218,11 +218,15 @@ class Renderer {
   markdown(parts: Part[] | undefined): string {
     if (!parts?.length) return "";
     const text = parts
-      .map((p) => {
+      .map((p, i) => {
         if (p.kind === "relative-link") {
           // TypeDoc's file registry names the target relative to the package folder.
           const file = p.target !== undefined ? this.files?.[String(p.target)] : undefined;
-          if (!this.fileLink || file === undefined) return p.text;
+          // TypeDoc also marks paths in HTML attributes (`<img src>`), which are no Markdown
+          // link destination: only a destination (`](...)`, `]: ...`) is rewritten.
+          const before = parts[i - 1];
+          const destination = before?.kind === "text" && /(\]\(|\]:\s*)$/.test(before.text);
+          if (!this.fileLink || file === undefined || !destination) return p.text;
           const anchor = p.targetAnchor ? `#${p.targetAnchor}` : "";
           return `<${this.fileLink(file, this.page)}${anchor}>`;
         }
