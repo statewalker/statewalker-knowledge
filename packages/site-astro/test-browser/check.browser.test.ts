@@ -29,6 +29,8 @@ describe("sw-site check", () => {
       const page = (name: string, body: string) =>
         writeFileSync(join(site.dir, "content", `${name}.md`), `# ${name}\n\n${body}\n`);
       page("throws", '```js cell\nconst a = 1;\nthrow new Error("boom on purpose");\n```');
+      // A cell held for its Run button: the check presses it, so its error is found too.
+      page("held", '```js cell echo run\nthrow new Error("held boom on purpose");\n```');
       page("logs", '```js cell\nconsole.error("logged on purpose");\n```');
       page("outside", '```js cell\nfetch("https://example.com/beacon").catch(() => {});\n```');
       // The policy allows the host, so the request is made: the check refuses it all the same.
@@ -73,11 +75,17 @@ describe("sw-site check", () => {
           "/outside/ outside-request",
           "/shadowed/ redirected",
           "/throws/ cell",
+          "/held/ cell",
         ].sort(),
       );
       const message = (kind: string) =>
         report.problems.find((p: { kind: string }) => p.kind === kind).message;
-      expect(message("cell")).toMatch(/throws\.md:\d+.*boom on purpose/);
+      const cellAt = (page: string) =>
+        report.problems.find(
+          (p: { page: string; kind: string }) => p.kind === "cell" && p.page === page,
+        ).message;
+      expect(cellAt("/throws/")).toMatch(/throws\.md:\d+.*boom on purpose/);
+      expect(cellAt("/held/")).toMatch(/held\.md:\d+.*held boom on purpose/);
       expect(message("console")).toContain("logged on purpose");
       expect(message("outside-request")).toContain("https://example.com/beacon");
       expect(message("broken-link")).toContain("/gone/");

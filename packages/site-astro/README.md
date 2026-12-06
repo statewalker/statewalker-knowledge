@@ -152,7 +152,11 @@ The size is ${size}.
 ````
 
 - `js cell`, `ts cell`, `tsx cell` (JSX through React); `echo` also shows the source, `hidden`
-  hides the output.
+  hides the output, `run` holds the cell until the reader presses its Run button (shown between
+  the code and the output). A held cell's button also releases every held cell above it, and the
+  cells reading a held cell wait with it, so a page of steps runs from any step's button.
+  `sw-site check` presses the page's last Run button before it looks at the cells. A `run` cell
+  is not a generator (no `yield`).
 - `${expr}` in prose is an inline cell. The expression may hold `}` (objects, strings, template
   literals, comments), but not Markdown syntax: `*`, `_` and `[` are read as Markdown first, so
   keep such expressions in a cell.
@@ -323,7 +327,8 @@ if there is any. `--report <file>` writes the report as JSON:
 `--out` already holds, `--preview` builds and checks a preview, and `--timeout <ms>` bounds each
 page (default 30 s).
 
-A site's `check` module does what its pages ask a reader to do, such as pressing Run buttons.
+A site's `check` module does what its pages ask a reader to do, such as pressing a page's own
+buttons (the `run` cells' Run buttons the check presses itself).
 Its default export gets the open page ([Playwright](https://playwright.dev)'s `Page`), its path
 and its URL, once the cells ran. A throw fails the page. Errors and requests during its actions
 are reported like the page's own.

@@ -141,3 +141,24 @@ starlight-tabs [role="tab"][aria-selected="true"] {
   border-color: var(--primary);
   color: var(--foreground);
 }
+
+/* A `run` cell's Run button: shadcn's primary button, small. */
+.sw-run button {
+  height: 2rem;
+  padding: 0 0.875rem;
+  border: 1px solid var(--primary);
+  border-radius: calc(var(--radius, 0.625rem) - 2px);
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-size: var(--sl-text-sm);
+  font-weight: 500;
+}
+.sw-run button:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--primary) 90%, var(--background));
+}
+.sw-run button:disabled {
+  background: transparent;
+  color: var(--muted-foreground, inherit);
+  border-color: var(--border, currentColor);
+  opacity: 1;
+}

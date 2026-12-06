@@ -31,7 +31,7 @@ export interface CellFence {
 export interface CellPlan {
   /** Show the source as a static code block above the output. */
   echo: boolean;
-  /** The fence's info string without `cell`, `echo`, `hidden`, for the echoed block. */
+  /** The fence's info string without `cell`, `echo`, `hidden`, `run`, for the echoed block. */
   staticMeta: string;
   /** The placeholder the page's cells module displays into. */
   html: string;
@@ -90,6 +90,7 @@ export class PageCells {
     source: string,
     compile: () => Record<string, unknown> & { body: string },
     inline: boolean,
+    run = false,
   ) {
     const id = this.#entries.length + 1;
     const first = source.split("\n").find((l) => l.trim()) ?? "";
@@ -102,6 +103,7 @@ export class PageCells {
         inline ? "" : `outputs: ${JSON.stringify(d.outputs ?? [])}`,
         !inline && d.output !== undefined ? `output: ${JSON.stringify(d.output)}` : "",
         `autodisplay: ${inline || !!d.autodisplay}`,
+        run ? "run: true" : "",
         inline ? "" : `autoview: ${!!d.autoview}, automutable: ${!!d.automutable}`,
         `line: ${line}`,
       ].filter(Boolean);
@@ -141,8 +143,11 @@ export class PageCells {
           ? transpileJavaScript(fence.value, options)
           : transpileTypeScript(fence.value, options, mode)) as never,
       false,
+      meta.includes("run"),
     );
     const hidden = meta.includes("hidden");
+    // `run`: the cell waits for its Run button (and the cells reading it wait with it).
+    const run = meta.includes("run");
     const echo = meta.includes("echo");
     // With `sources`, a reader that runs no cells (an RSS feed) sees the cell's code; the page's
     // CSS hides it and the runtime drops it before the cell displays.
@@ -152,8 +157,8 @@ export class PageCells {
         : `<pre class="sw-cell-source"><code>${escapeHtml(fence.value)}</code></pre>`;
     return {
       echo,
-      staticMeta: meta.filter((m) => !["cell", "echo", "hidden"].includes(m)).join(" "),
-      html: `<div class="sw-cell" data-cell="${id}"${hidden ? " hidden" : ""}>${source}</div>`,
+      staticMeta: meta.filter((m) => !["cell", "echo", "hidden", "run"].includes(m)).join(" "),
+      html: `<div class="sw-cell" data-cell="${id}"${run ? " data-run" : ""}${hidden ? " hidden" : ""}>${source}</div>`,
     };
   }
 

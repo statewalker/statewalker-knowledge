@@ -63,6 +63,21 @@ describe("cell fences", () => {
     expect(page.add({ lang: "js", meta: "", value: "3", line: 12 })).toBeUndefined();
   });
 
+  it("plan a `run` cell: held until its Run button, the word left out of the echoed block", () => {
+    const page = new PageCells("/s/content/a.md");
+    expect(
+      page.add({ lang: "js", meta: "cell echo run title=x", value: "1 + 1", line: 3 }),
+    ).toEqual({
+      echo: true,
+      staticMeta: "title=x",
+      html: '<div class="sw-cell" data-cell="1" data-run></div>',
+    });
+    page.add({ lang: "js", meta: "cell", value: "2", line: 7 });
+    const { code } = page.module("/client.ts", "a");
+    expect(code).toMatch(/id: 1,.* run: true,/);
+    expect(code).not.toMatch(/id: 2,.* run: true/);
+  });
+
   it("keep a shown cell's code in its placeholder when asked, for readers that run no cells (RSS)", () => {
     expect(
       new PageCells("/s/content/a.md").add({ lang: "js", meta: "cell", value: "1", line: 3 })?.html,

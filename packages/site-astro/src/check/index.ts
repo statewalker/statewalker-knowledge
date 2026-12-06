@@ -193,6 +193,12 @@ async function checkPage(
   try {
     await page.goto(url, { waitUntil: "load", timeout });
     await page.waitForLoadState("networkidle", { timeout }).catch(() => {});
+    // `run` cells wait for their Run button: the last one releases every held cell of the page.
+    const run = page.locator(".sw-run button:not(:disabled)");
+    if (await run.count()) {
+      await run.last().click();
+      await page.waitForLoadState("networkidle", { timeout }).catch(() => {});
+    }
     await page
       .waitForFunction(() => !document.querySelector(".sw-cell--pending"), undefined, { timeout })
       .catch(() => add("cell", "a cell was still pending when the check gave up"));
