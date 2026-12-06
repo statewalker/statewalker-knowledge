@@ -5,10 +5,11 @@ import starlight from "@astrojs/starlight";
 import type { AstroInlineConfig } from "astro";
 import { observableCells } from "./cells/index.ts";
 import { BASE_DESIGN, loadDesign, resolveDesign } from "./design.ts";
+import { generatedPublic } from "./generated-public.ts";
 import {
   expandNav,
   generatedDir,
-  publicDirOf,
+  generatedPublicDir,
   readGeneratedNav,
   repoRootOf,
   runGenerators,
@@ -106,8 +107,8 @@ export async function siteAstroConfig() {
   const cacheDir = join(siteDir, ".cache", `astro-${design.key}`);
   return {
     site: site.url,
-    // The site's public/ and the generators' served files (gathered by runGenerators).
-    publicDir: publicDirOf(siteDir),
+    // The site's own files; the generators' are served beside them (generatedPublic).
+    publicDir: join(siteDir, "public"),
     outDir: outDir ?? join(siteDir, "dist"),
     // Rendered Markdown is cached with the design's code theme in it: one cache per design.
     cacheDir,
@@ -138,6 +139,7 @@ export async function siteAstroConfig() {
         ],
       }),
       observableCells({ siteDir, kitDir, cacheDir, clientPath: cellsClient }),
+      generatedPublic({ siteDir, dir: generatedPublicDir(siteDir) }),
       repoLinks({
         pages: new Map([...pages.values()].map((p) => [p.file, pageUrl(p.id)])),
         repoRoot,

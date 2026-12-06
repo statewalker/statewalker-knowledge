@@ -1,16 +1,7 @@
 // Page generators (`site.json` `generators`): modules that write pages, data and served files
 // before the build, and return sidebar entries that `{ "generated": "<key>" }` nav items take.
 // Their output lives in `<site>/.cache/generated/`, rebuilt on every start, never committed.
-import {
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  realpathSync,
-  rmSync,
-  symlinkSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import {
@@ -45,6 +36,8 @@ export type Generator = (
 ) => GenerateResult | undefined | Promise<GenerateResult | undefined>;
 
 export const generatedDir = (siteDir: string) => join(siteDir, ".cache", "generated");
+/** The files generators serve, beside the site's `public/` (see generated-public.ts). */
+export const generatedPublicDir = (siteDir: string) => join(generatedDir(siteDir), "public");
 const navFile = (siteDir: string) => join(generatedDir(siteDir), "nav.json");
 
 /** The repository root of a site: `repoRoot` from the site folder, default its parent. */
@@ -54,9 +47,8 @@ export function repoRootOf(siteDir: string, site: SiteConfig): string {
 }
 
 /**
- * Runs the site's generators in order into a fresh `.cache/generated/`, then gathers the
- * public folder the build serves (`.cache/public/`: the site's `public/` first, then what the
- * generators serve). Returns the sidebar entries by key, also kept in `nav.json`.
+ * Runs the site's generators in order into a fresh `.cache/generated/`. Returns the sidebar
+ * entries by key, also kept in `nav.json`. What they serve is `generatedPublicDir`.
  */
 export async function runGenerators(
   siteDir: string,
@@ -70,7 +62,7 @@ export async function runGenerators(
     repoRoot: repoRootOf(siteDir, site),
     contentDir: join(out, "content"),
     dataDir: join(out, "data"),
-    publicDir: join(out, "public"),
+    publicDir: generatedPublicDir(siteDir),
   };
   mkdirSync(out, { recursive: true });
   const nav: Record<string, NavItem[]> = {};
@@ -96,21 +88,7 @@ export async function runGenerators(
     );
   }
   writeFileSync(navFile(siteDir), JSON.stringify(nav));
-  gatherPublic(siteDir, context.publicDir);
   return nav;
-}
-
-/** The public folder the build serves: the site's own files first, then the generators'. */
-export const publicDirOf = (siteDir: string) => join(siteDir, ".cache", "public");
-
-function gatherPublic(siteDir: string, generatedPublic: string) {
-  const dir = publicDirOf(siteDir);
-  rmSync(dir, { recursive: true, force: true });
-  mkdirSync(dir, { recursive: true });
-  for (const from of [join(siteDir, "public"), generatedPublic])
-    if (existsSync(from))
-      for (const name of readdirSync(from))
-        if (!existsSync(join(dir, name))) symlinkSync(join(from, name), join(dir, name));
 }
 
 /** The sidebar entries the last run of the generators returned. */

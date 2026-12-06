@@ -3,10 +3,11 @@
 // console error, uncaught error, request that leaves the site or fails, and hook failure.
 import { createReadStream, existsSync } from "node:fs";
 import { createServer, type Server } from "node:http";
-import { extname, join, resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { Browser, BrowserContext, Page } from "playwright";
 import { buildSite, type SiteOptions } from "../index.ts";
+import { contentType } from "../mime.ts";
 import { readSiteConfig } from "../site-config.ts";
 import { checkLinks, fileOf, htmlPages, type Problem } from "./links.ts";
 
@@ -49,27 +50,6 @@ export interface CheckReport {
   problems: Problem[];
 }
 
-const TYPES: Record<string, string> = {
-  ".html": "text/html; charset=utf-8",
-  ".js": "text/javascript",
-  ".mjs": "text/javascript",
-  ".css": "text/css",
-  ".json": "application/json",
-  ".svg": "image/svg+xml",
-  ".png": "image/png",
-  ".jpg": "image/jpeg",
-  ".jpeg": "image/jpeg",
-  ".gif": "image/gif",
-  ".webp": "image/webp",
-  ".ico": "image/x-icon",
-  ".wasm": "application/wasm",
-  ".woff": "font/woff",
-  ".woff2": "font/woff2",
-  ".txt": "text/plain; charset=utf-8",
-  ".xml": "application/xml",
-  ".pf_meta": "application/octet-stream",
-};
-
 /** Serves a built site on a free local port, as a static host would. */
 function serveStatic(outDir: string): Promise<{ origin: string; server: Server }> {
   const server = createServer((req, res) => {
@@ -77,12 +57,12 @@ function serveStatic(outDir: string): Promise<{ origin: string; server: Server }
     const file = fileOf(outDir, path);
     if (!file) {
       const notFound = fileOf(outDir, "/404.html");
-      res.writeHead(404, { "content-type": TYPES[".html"] });
+      res.writeHead(404, { "content-type": contentType("404.html") });
       if (notFound) createReadStream(notFound).pipe(res);
       else res.end("not found");
       return;
     }
-    res.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream" });
+    res.writeHead(200, { "content-type": contentType(file) });
     createReadStream(file).pipe(res);
   });
   return new Promise((done) =>
