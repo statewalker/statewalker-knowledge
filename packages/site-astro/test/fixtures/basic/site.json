@@ -1,0 +1,46 @@
+{
+  "title": "Fixture Site",
+  "description": "A site the kit's tests build",
+  "url": "https://fixture.example.com",
+  "repo": "statewalker/fixture",
+  "nav": [
+    {
+      "page": ""
+    },
+    {
+      "label": "Guides",
+      "items": [
+        {
+          "page": "guides/start",
+          "badge": {
+            "text": "new",
+            "variant": "tip"
+          }
+        },
+        {
+          "page": "guides/more",
+          "label": "More"
+        },
+        {
+          "link": "https://example.com/elsewhere",
+          "label": "Elsewhere"
+        }
+      ]
+    },
+    {
+      "label": "All guides",
+      "dir": "guides",
+      "collapsed": true
+    }
+  ],
+  "locales": {
+    "root": {
+      "label": "English",
+      "lang": "en"
+    },
+    "fr": {
+      "label": "Français",
+      "lang": "fr"
+    }
+  }
+}
