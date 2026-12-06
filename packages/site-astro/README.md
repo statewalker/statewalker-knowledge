@@ -298,6 +298,34 @@ export default function design(): StarlightPlugin {
 }
 ```
 
+### The base design: shadcn/ui tokens
+
+With no design, a site gets the kit's base design (`baseDesign()`): shadcn/ui's Neutral theme in
+`design/tokens.css` (`--background`, `--primary`, `--border`, `--radius` ..., a `:root` block and a
+`.dark` one), Starlight's own `--sl-*` colors derived from those tokens (`design/starlight.css`),
+Tailwind v4 with the tokens mapped as utilities (`bg-primary`, `text-muted-foreground`,
+`rounded-lg`), and the hero and previous/next links drawn with shadcn's `Button`. Starlight's
+theme select also sets shadcn's `.dark` class, so both follow one choice.
+
+To use another shadcn theme, copy its CSS from [ui.shadcn.com/themes](https://ui.shadcn.com/themes)
+into the site's design folder and hand it to `baseDesign`:
+
+```ts
+// site/design/index.ts
+import { baseDesign } from "@statewalker/site-astro";
+
+export default baseDesign({ tokens: new URL("./theme.css", import.meta.url).pathname });
+```
+
+The theme replaces the tokens only; everything derived from them follows. A design that wants
+more starts from `baseDesign` and adds its own CSS or components the same way.
+
+shadcn components come from the kit, never from a site: `@statewalker/site-astro/ui/button.tsx`,
+`badge.tsx`, `card.tsx` (and `utils.ts`'s `cn`). Design components render them statically (no
+`client:*`), so they add no script to the page; Radix's inline `style` attributes are allowed by
+the standard's `style-src 'unsafe-inline'`, and an island a design hydrates gets its inline
+script hashed into the CSP like any other.
+
 A design may override any component except `MarkdownContent`, which the kit keeps for the page's
 cells: the build refuses a design that does. Each design gets its own Astro cache
 (`<site>/.cache/astro-<design>`), since rendered Markdown holds the design's code theme.

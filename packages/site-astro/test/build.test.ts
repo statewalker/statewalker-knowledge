@@ -108,7 +108,8 @@ describe("designs", () => {
         expect(mainText(read(join(striped, page)))).toBe(mainText(read(join(base, page))));
       expect(builtCss(striped)).toContain("--fixture-stripes");
       expect(builtCss(base)).not.toContain("--fixture-stripes");
-      expect(builtCss(base)).toContain("#2f6fdb");
+      // The base design: Starlight derived from shadcn/ui's tokens.
+      expect(builtCss(base)).toMatch(/--sl-color-accent:\s*var\(--primary\)/);
     } finally {
       site.done();
     }

@@ -1,0 +1,14 @@
+---
+// Previous and next page as shadcn/ui outline buttons.
+import { PaginationLinks } from "./links.tsx";
+
+const { dir, pagination } = Astro.locals.starlightRoute;
+const { prev, next } = pagination;
+---
+<PaginationLinks
+	prev={prev && { href: prev.href, label: prev.label }}
+	next={next && { href: next.href, label: next.label }}
+	prevText={Astro.locals.t("page.previousLink")}
+	nextText={Astro.locals.t("page.nextLink")}
+	rtl={dir === "rtl"}
+/>

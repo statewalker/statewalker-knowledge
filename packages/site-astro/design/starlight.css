@@ -1,0 +1,143 @@
+/* Starlight in shadcn/ui's terms (statewalker-root#581). Every Starlight token is derived from
+   the theme's (tokens.css), so a pasted ui.shadcn.com theme restyles Starlight's chrome and its
+   content components (asides, tabs, cards, steps, badges) with no other change. These rules are
+   unlayered: they win over Starlight's own, which sit in cascade layers. Starlight's light and
+   dark both read the same names, since the theme switches them through `.dark`. */
+:root {
+  --sl-font: var(
+    --font-sans,
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    sans-serif
+  );
+  --sl-font-mono: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+
+  --sl-color-accent-low: color-mix(in oklab, var(--primary) 16%, var(--background));
+  --sl-color-accent: var(--primary);
+  --sl-color-accent-high: color-mix(in oklab, var(--primary) 55%, var(--foreground));
+
+  /* Starlight's grays run from the strongest text (white) to the page (black), in both themes. */
+  --sl-color-white: var(--foreground);
+  --sl-color-gray-1: color-mix(in oklab, var(--foreground) 88%, var(--background));
+  --sl-color-gray-2: color-mix(in oklab, var(--foreground) 76%, var(--background));
+  --sl-color-gray-3: var(--muted-foreground);
+  --sl-color-gray-4: color-mix(in oklab, var(--muted-foreground) 60%, var(--background));
+  --sl-color-gray-5: var(--border);
+  --sl-color-gray-6: var(--muted);
+  --sl-color-gray-7: color-mix(in oklab, var(--muted) 50%, var(--background));
+  --sl-color-black: var(--background);
+
+  --sl-color-text: var(--foreground);
+  --sl-color-text-accent: var(--primary);
+  --sl-color-text-invert: var(--primary-foreground);
+  --sl-color-bg: var(--background);
+  --sl-color-bg-nav: var(--background);
+  --sl-color-bg-sidebar: var(--sidebar);
+  --sl-color-bg-inline-code: var(--muted);
+  --sl-color-bg-accent: var(--primary);
+  --sl-color-hairline-light: var(--border);
+  --sl-color-hairline: var(--border);
+  --sl-color-hairline-shade: var(--border);
+  --sl-color-backdrop-overlay: color-mix(in oklab, var(--background) 70%, transparent);
+
+  --sl-color-red-low: color-mix(in oklab, var(--destructive) 14%, var(--background));
+  --sl-color-red: var(--destructive);
+  --sl-color-red-high: color-mix(in oklab, var(--destructive) 60%, var(--foreground));
+}
+
+/* The header: the page's background over a bottom border, as shadcn/ui's site header. */
+.header {
+  background-color: var(--background);
+  border-bottom-color: var(--border);
+}
+
+/* The search button: an outline button (shadcn/ui's `Button variant="outline"`). */
+site-search button[data-open-modal] {
+  border: 1px solid var(--input);
+  border-radius: calc(var(--radius) - 2px);
+  background-color: var(--background);
+  color: var(--muted-foreground);
+  box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+}
+site-search button[data-open-modal]:hover {
+  background-color: var(--accent);
+  color: var(--accent-foreground);
+}
+site-search button[data-open-modal] kbd {
+  border-radius: calc(var(--radius) - 4px);
+  background-color: var(--muted);
+}
+site-search dialog {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background-color: var(--popover);
+  color: var(--popover-foreground);
+}
+
+/* The theme and language pickers: shadcn/ui's native select. */
+starlight-theme-select select,
+starlight-lang-select select {
+  border: 1px solid var(--input);
+  border-radius: calc(var(--radius) - 2px);
+  background-color: transparent;
+  box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  color: var(--foreground);
+}
+starlight-theme-select select:focus-visible,
+starlight-lang-select select:focus-visible {
+  outline: none;
+  border-color: var(--ring);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent);
+}
+
+/* The sidebar: shadcn/ui's sidebar menu. */
+.sidebar-content a {
+  border-radius: calc(var(--radius) - 2px);
+  color: var(--sidebar-foreground);
+}
+.sidebar-content a:hover,
+.sidebar-content a:focus-visible {
+  background-color: var(--sidebar-accent);
+  color: var(--sidebar-accent-foreground);
+}
+.sidebar-content a[aria-current="page"],
+.sidebar-content a[aria-current="page"]:hover,
+.sidebar-content a[aria-current="page"]:focus {
+  background-color: var(--sidebar-accent);
+  color: var(--sidebar-accent-foreground);
+  font-weight: 500;
+}
+.sidebar-content ul ul li {
+  border-inline-start-color: var(--sidebar-border);
+}
+
+/* Content components, on the theme's surfaces and radius. */
+.starlight-aside {
+  border: 1px solid var(--border);
+  border-inline-start-width: 4px;
+  border-radius: var(--radius);
+}
+.card,
+.sl-link-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background-color: var(--card);
+  color: var(--card-foreground);
+  box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+}
+.sl-badge {
+  border-radius: calc(var(--radius) - 4px);
+}
+.sl-markdown-content :not(pre) > code {
+  border-radius: calc(var(--radius) - 4px);
+}
+.expressive-code .frame {
+  --ec-brdRad: var(--radius);
+}
+starlight-tabs [role="tab"][aria-selected="true"] {
+  border-color: var(--primary);
+  color: var(--foreground);
+}

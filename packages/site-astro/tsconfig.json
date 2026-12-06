@@ -12,8 +12,17 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "types": ["node"],
-    "noEmit": true
+    "noEmit": true,
+    "jsx": "react-jsx"
   },
-  "include": ["./src", "./test", "./test-browser", "./project/src/cells", "./*.config.ts"],
+  "include": [
+    "./src",
+    "./test",
+    "./test-browser",
+    "./project/src/cells",
+    "./ui",
+    "./design/components",
+    "./*.config.ts"
+  ],
   "exclude": ["./test/fixtures"]
 }
