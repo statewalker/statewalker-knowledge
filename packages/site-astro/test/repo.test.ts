@@ -153,44 +153,51 @@ describe("site.json for repository files and generators", () => {
     }
   }, 120_000);
 
-  it("fails the build naming the page and the path of a `src` fence whose file is missing", async () => {
+  /**
+   * Builds the repository fixture with `about.md` replaced, expecting the build to fail. A build
+   * that failed while rendering Markdown still saves Astro's content store 500 ms later: the copy
+   * stays until then, or that save fails on a removed folder.
+   */
+  async function failsToBuild(markdown: string, error: RegExp) {
     const fx = copyRepo();
     try {
-      const file = join(fx.site, "content", "about.md");
-      writeFileSync(file, '# About\n\n```ts src="packages/shapes/src/gone.ts"\n```\n');
-      await expect(buildSite({ siteDir: fx.site, logLevel: "error" })).rejects.toThrow(
+      writeFileSync(join(fx.site, "content", "about.md"), markdown);
+      await expect(buildSite({ siteDir: fx.site, logLevel: "error" })).rejects.toThrow(error);
+    } finally {
+      await new Promise((r) => setTimeout(r, 1500));
+      fx.done();
+    }
+  }
+
+  it(
+    "fails the build naming the page and the path of a `src` fence whose file is missing",
+    () =>
+      failsToBuild(
+        '# About\n\n```ts src="packages/shapes/src/gone.ts"\n```\n',
         /about\.md.*packages\/shapes\/src\/gone\.ts/s,
-      );
-    } finally {
-      fx.done();
-    }
-  }, 120_000);
+      ),
+    120_000,
+  );
 
-  it("refuses `src` on a cell, which would otherwise turn it into static code", async () => {
-    const fx = copyRepo();
-    try {
-      const file = join(fx.site, "content", "about.md");
-      writeFileSync(file, '# About\n\n```js cell src="packages/shapes/src/shapes.ts"\n1\n```\n');
-      await expect(buildSite({ siteDir: fx.site, logLevel: "error" })).rejects.toThrow(
+  it(
+    "refuses `src` on a cell, which would otherwise turn it into static code",
+    () =>
+      failsToBuild(
+        '# About\n\n```js cell src="packages/shapes/src/shapes.ts"\n1\n```\n',
         /about\.md.*a cell cannot take src/s,
-      );
-    } finally {
-      fx.done();
-    }
-  }, 120_000);
+      ),
+    120_000,
+  );
 
-  it("refuses a `src` fence naming a file outside the repository", async () => {
-    const fx = copyRepo();
-    try {
-      const file = join(fx.site, "content", "about.md");
-      writeFileSync(file, '# About\n\n```ts src="../outside.ts"\n```\n');
-      await expect(buildSite({ siteDir: fx.site, logLevel: "error" })).rejects.toThrow(
+  it(
+    "refuses a `src` fence naming a file outside the repository",
+    () =>
+      failsToBuild(
+        '# About\n\n```ts src="../outside.ts"\n```\n',
         /about\.md.*outside the repository/s,
-      );
-    } finally {
-      fx.done();
-    }
-  }, 120_000);
+      ),
+    120_000,
+  );
 
   it("refuses two files that would be one page", async () => {
     const fx = copyRepo();
