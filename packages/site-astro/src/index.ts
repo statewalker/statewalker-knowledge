@@ -237,7 +237,18 @@ async function prepare(
 /** `sw-site build`: writes the static site. */
 export async function buildSite(options: SiteOptions): Promise<{ outDir: string }> {
   const { build } = await import("astro");
-  await build(await prepare(options));
+  const config = await prepare(options);
+  // An `outDir` outside the working directory sends Astro's server bundle to `<cwd>/.astro/`,
+  // which imports React from there: build from the kit's project, which resolves the kit's
+  // packages, and leave the caller's folder alone (statewalker-root#571). Paths are absolute
+  // by now.
+  const cwd = process.cwd();
+  process.chdir(projectDir);
+  try {
+    await build(config);
+  } finally {
+    process.chdir(cwd);
+  }
   return { outDir: process.env.SITE_OUT || join(resolve(options.siteDir), "dist") };
 }
 
