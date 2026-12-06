@@ -123,6 +123,8 @@ describe("site.json blog", () => {
     expect(parse({ postCount: 0 })).toThrow(/blog\.postCount/);
     expect(parse({ authors: { ada: { title: "No name" } } })).toThrow(/blog\.authors\.ada\.name/);
     expect(parse({ prefix: "" })).toThrow(/blog\.prefix/);
+    // Page ids are lower case: an upper-case prefix would match no post.
+    expect(parse({ prefix: "News" })).toThrow(/blog\.prefix/);
     expect(parse({ pagesize: 3 })).toThrow(/blog/);
   });
 });

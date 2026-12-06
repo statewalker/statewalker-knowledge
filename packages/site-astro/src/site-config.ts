@@ -134,13 +134,20 @@ const blogAuthor = z
   })
   .strict();
 
-/** The blog (starlight-blog): posts are the pages under `content/<prefix>/` with a `date`. */
+/**
+ * The blog (starlight-blog): every page under `content/<prefix>/` is a post, and needs a `date`
+ * (the folder's `index` page excepted).
+ */
 const blog = z
   .object({
     /** Where the blog lives in the site (default `blog`). */
     prefix: z
       .string()
-      .regex(/^[\w-]+(\/[\w-]+)*$/, "expected a site path without slashes around it, such as blog")
+      // Lower case: page ids are (pages.ts), and posts are found by id.
+      .regex(
+        /^[a-z0-9_-]+(\/[a-z0-9_-]+)*$/,
+        "expected a lower-case site path without slashes around it, such as blog",
+      )
       .optional(),
     /** The blog's title, or one per language (default `Blog`). */
     title: z.union([z.string().min(1), z.record(z.string(), z.string().min(1))]).optional(),
