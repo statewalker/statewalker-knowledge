@@ -12,7 +12,8 @@ sw-site check site/               # build, then open every page in Chromium; exi
 sw-site build site/ --preview     # a pull request's preview: noindex, no statistics
 ```
 
-Run it without installing anything (Node 22.15 or later), or add it to the project:
+Run it without installing anything (Node 22.18 or later: a site's TypeScript generators and design
+load with Node's type stripping), or add it to the project:
 
 ```sh
 pnpm dlx @statewalker/site-astro@0 build site/

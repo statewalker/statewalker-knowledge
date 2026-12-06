@@ -6,7 +6,7 @@
   "description": "Builds a project's site folder (site.json and Markdown) into a static site with Astro + Starlight, under the site's own design.",
   "license": "MIT",
   "engines": {
-    "node": ">=22.15"
+    "node": "^22.18.0 || >=23.6.0"
   },
   "repository": {
     "type": "git",
