@@ -43,10 +43,10 @@
   "scripts": {
     "build": "tsdown",
     "prepack": "pnpm run build",
-    "test": "pnpm run build && vitest run",
+    "test": "pnpm --filter \"@statewalker/site-astro...\" run build && vitest run",
     "typecheck": "tsc --noEmit",
-    "test:browser": "pnpm run build && vitest run --config vitest.browser.config.ts",
-    "test:check": "pnpm run build && vitest run --config vitest.browser.config.ts test-browser/check.browser.test.ts"
+    "test:browser": "pnpm --filter \"@statewalker/site-astro...\" run build && vitest run --config vitest.browser.config.ts",
+    "test:check": "pnpm --filter \"@statewalker/site-astro...\" run build && vitest run --config vitest.browser.config.ts test-browser/check.browser.test.ts"
   },
   "dependencies": {
     "@astrojs/markdown-satteri": "catalog:starlight",
