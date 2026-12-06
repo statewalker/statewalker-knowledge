@@ -5,6 +5,8 @@ import { fileURLToPath } from "node:url";
 import { docsSchema, i18nSchema } from "@astrojs/starlight/schema";
 import { glob, type Loader, type LoaderContext } from "astro/loaders";
 import { z } from "astro/zod";
+import { pageSources, sitePages } from "./pages.ts";
+import { readSiteConfig, type SiteConfig } from "./site-config.ts";
 
 /** Front matter says what a page is, never how it looks. */
 export const contentSchema = (): ReturnType<typeof docsSchema> =>
@@ -18,12 +20,7 @@ export const contentSchema = (): ReturnType<typeof docsSchema> =>
     }),
   });
 
-/** `guides/README.md` → `guides`, `Intro.md` → `intro`, `index.md` → `index`. */
-export const pageId = (entry: string) =>
-  entry
-    .replace(/(^|\/)(README|index)\.mdx?$/i, "")
-    .replace(/\.mdx?$/i, "")
-    .toLowerCase() || "index";
+export { pageId } from "./pages.ts";
 
 /** Drops the first `<h1>` of rendered Markdown (with Starlight's anchor wrapper), and the heading's entry in its metadata. */
 type Rendered = { html: string; metadata?: { headings?: { depth: number }[] } };
@@ -44,52 +41,64 @@ function withoutFirstH1(rendered: Rendered): Rendered {
 }
 
 /**
- * The pages of `<site>/content`. A page without a `title` in its front matter takes its first
- * `# heading`, which then leaves the body (Starlight shows the title as the page's heading),
+ * A site's pages from every source (`content/`, the generators' output, the repository's
+ * `sources` and `files`; see `pages.ts`). A page without a `title` in its front matter takes its
+ * first `# heading`, which then leaves the body (Starlight shows the title as the page's heading),
  * else its file name. Files starting with `_` are not pages.
+ *
+ * Each source is read by its own `glob()` loader. A glob loader deletes every store entry it did
+ * not load itself, so each one sees a view of the store holding only its own pages.
  */
-export function siteContentLoader(contentDir: string): Loader {
+export function siteDocsLoader(siteDir: string, site: SiteConfig): Loader {
   return {
     name: "@statewalker/site-astro/content",
     async load(ctx) {
-      const g = glob({
-        base: contentDir,
-        pattern: "**/[^_]*.{md,mdx}",
-        generateId: ({ entry }) => pageId(entry),
-      });
+      const pages = sitePages(siteDir, site);
       // Pages whose title is their first heading: that heading leaves the rendered body.
       const titledByHeading = new Set<string>();
-      const store = Object.create(ctx.store, {
-        set: {
-          value: (entry: Parameters<typeof ctx.store.set>[0]) =>
-            ctx.store.set(
-              titledByHeading.has(entry.id) && entry.rendered
-                ? { ...entry, rendered: withoutFirstH1(entry.rendered as Rendered) as never }
-                : entry,
-            ),
-        },
-      });
-      await g.load({
-        ...ctx,
-        store,
-        parseData: async (props) => {
-          const data = props.data as Record<string, unknown>;
-          if (!data.title) {
-            const filePath = (props as { filePath?: string }).filePath;
-            const body =
-              (props as { body?: string }).body ??
-              (filePath
-                ? await readFile(resolve(fileURLToPath(ctx.config.root), filePath), "utf8").catch(
-                    () => "",
-                  )
-                : "");
-            const heading = /^#\s+(.+)$/m.exec(body)?.[1]?.replace(/`/g, "").trim();
-            if (heading) titledByHeading.add(props.id);
-            data.title = heading ?? props.id.split("/").pop();
-          }
-          return ctx.parseData(props);
-        },
-      } as LoaderContext);
+      for (const source of pageSources(siteDir, site)) {
+        if (!existsSync(source.base)) continue;
+        const own = (id: string) =>
+          pages.get(id)?.source.base === source.base &&
+          pages.get(id)?.source.pattern === source.pattern;
+        const store = Object.create(ctx.store, {
+          keys: { value: () => ctx.store.keys().filter(own) },
+          set: {
+            value: (entry: Parameters<typeof ctx.store.set>[0]) =>
+              ctx.store.set(
+                titledByHeading.has(entry.id) && entry.rendered
+                  ? { ...entry, rendered: withoutFirstH1(entry.rendered as Rendered) as never }
+                  : entry,
+              ),
+          },
+        });
+        const g = glob({
+          base: source.base,
+          pattern: source.pattern,
+          generateId: ({ entry }) => source.id(entry),
+        });
+        await g.load({
+          ...ctx,
+          store,
+          parseData: async (props) => {
+            const data = props.data as Record<string, unknown>;
+            if (!data.title) {
+              const filePath = (props as { filePath?: string }).filePath;
+              const body =
+                (props as { body?: string }).body ??
+                (filePath
+                  ? await readFile(resolve(fileURLToPath(ctx.config.root), filePath), "utf8").catch(
+                      () => "",
+                    )
+                  : "");
+              const heading = /^#\s+(.+)$/m.exec(body)?.[1]?.replace(/`/g, "").trim();
+              if (heading) titledByHeading.add(props.id);
+              data.title = heading ?? props.id.split("/").pop();
+            }
+            return ctx.parseData(props);
+          },
+        } as LoaderContext);
+      }
     },
   };
 }
@@ -124,7 +133,7 @@ export function siteCollections<T>(
   const i18nDir = join(siteDir, "i18n");
   return {
     docs: defineCollection({
-      loader: siteContentLoader(join(siteDir, "content")),
+      loader: siteDocsLoader(siteDir, readSiteConfig(siteDir)),
       schema: contentSchema(),
     }),
     ...(existsSync(i18nDir)

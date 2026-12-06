@@ -21,6 +21,11 @@
       "types": "./dist/check.d.mts",
       "import": "./dist/check.mjs"
     },
+    "./api": {
+      "source": "./src/generators/api.ts",
+      "types": "./dist/api.d.mts",
+      "import": "./dist/api.mjs"
+    },
     "./design/base.css": "./design/base.css",
     "./package.json": "./package.json"
   },
@@ -47,6 +52,7 @@
     "@observablehq/inputs": "catalog:starlight",
     "@observablehq/notebook-kit": "catalog:starlight",
     "@observablehq/plot": "catalog:starlight",
+    "@statewalker/site-api-reference": "workspace:^",
     "astro": "catalog:starlight",
     "d3": "catalog:starlight",
     "htl": "catalog:starlight",

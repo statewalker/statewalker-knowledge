@@ -1,0 +1,16 @@
+{
+  "title": "Shapes",
+  "repo": "statewalker/shapes",
+  "files": { "README.md": "" },
+  "sources": [{ "base": "docs", "pattern": "**/*.md", "prefix": "docs" }],
+  "generators": ["lib/examples.ts", "lib/api.ts"],
+  "nav": [
+    { "page": "" },
+    {
+      "label": "Docs",
+      "items": [{ "page": "docs/guide" }, { "page": "docs/other" }, { "page": "about" }]
+    },
+    { "generated": "examples" },
+    { "generated": "api" }
+  ]
+}

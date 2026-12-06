@@ -1,0 +1,78 @@
+// API reference pages from TypeScript exports: a page generator for `site.json` `generators`.
+// TypeDoc reads each package (statewalker-root subjects/sites/research/api-reference-generation.md),
+// `@statewalker/site-api-reference` turns its JSON into pages; TypeDoc runs on its own
+// TypeScript 6, kept in that package, never the projects' TypeScript.
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import type { GenerateContext, GenerateResult, Generator } from "../generators.ts";
+import type { NavItem } from "../site-config.ts";
+
+export interface ApiReferenceOptions {
+  /** Package folders, relative to the repository root (`packages/vcs-core`). */
+  packages: string[];
+  /** The pages' path prefix (default `api`): a package's pages are `/<base>/<name>/...`. */
+  base?: string;
+  /** The sidebar group's label (default `API`). */
+  label?: string;
+  /** The `{ generated }` key the sidebar group is returned under (default `api`). */
+  key?: string;
+  /** Whether the sidebar group starts collapsed (default true). */
+  collapsed?: boolean;
+}
+
+/**
+ * Raw HTML in Markdown ends at a blank line, so a page's HTML goes in as one line: newlines in
+ * `<pre>` become character references, the others spaces.
+ */
+export function oneLineHtml(html: string): string {
+  return html
+    .split(/(<pre\b[\s\S]*?<\/pre>)/)
+    .map((part, i) => (i % 2 ? part.replace(/\r?\n/g, "&#10;") : part.replace(/\s*\r?\n\s*/g, " ")))
+    .join("")
+    .trim();
+}
+
+const frontMatter = (data: Record<string, string | undefined>) =>
+  [
+    "---",
+    ...Object.entries(data)
+      .filter(([, v]) => v !== undefined)
+      .map(([k, v]) => `${k}: ${JSON.stringify(v)}`),
+    "---",
+  ].join("\n");
+
+/** A generator writing one page per package (its README) and per exported symbol. */
+export function apiReference(options: ApiReferenceOptions): Generator {
+  const base = (options.base ?? "api").replace(/^\/+|\/+$/g, "");
+  return async ({ repoRoot, contentDir }: GenerateContext): Promise<GenerateResult> => {
+    // Loaded only when a site generates API pages: TypeDoc and its TypeScript are large.
+    const { apiPages } = await import("@statewalker/site-api-reference");
+    const { runTypedoc } = await import("@statewalker/site-api-reference/typedoc");
+    let count = 0;
+    const items: NavItem[] = [];
+    for (const path of options.packages) {
+      const dir = resolve(repoRoot, path);
+      const name: string = JSON.parse(readFileSync(join(dir, "package.json"), "utf8")).name;
+      const slug = `${base}/${name.replace(/^@[^/]+\//, "")}`;
+      const pages = apiPages(await runTypedoc(dir), { base: slug });
+      for (const page of pages) {
+        const folder = join(contentDir, ...page.slug.split("/"));
+        mkdirSync(folder, { recursive: true });
+        writeFileSync(
+          join(folder, "index.md"),
+          `${frontMatter({ title: page.title, description: page.description })}\n\n${oneLineHtml(page.html)}\n`,
+        );
+      }
+      count += pages.length;
+      items.push({ page: slug, label: name });
+    }
+    return {
+      pages: count,
+      nav: {
+        [options.key ?? "api"]: [
+          { label: options.label ?? "API", collapsed: options.collapsed ?? true, items },
+        ],
+      },
+    };
+  };
+}

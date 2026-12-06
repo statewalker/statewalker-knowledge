@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import type { StarlightPlugin, StarlightUserConfig } from "@astrojs/starlight/types";
-import { pageId } from "./content.ts";
+import { pageId } from "./pages.ts";
 import type { NavItem, SiteConfig } from "./site-config.ts";
 
 type SidebarItem = NonNullable<StarlightUserConfig["sidebar"]>[number];
@@ -37,6 +37,7 @@ function sidebarItem(n: NavItem, contentDir: string): SidebarItem {
       collapsed: n.collapsed,
       items: n.items.map((i) => sidebarItem(i, contentDir)),
     };
+  if ("generated" in n) throw new Error(`site.json nav: no generator returned "${n.generated}"`);
   if ("dir" in n)
     return { label: n.label, collapsed: n.collapsed, items: dirItems(contentDir, n.dir) };
   const badge = n.badge ? { badge: n.badge } : {};

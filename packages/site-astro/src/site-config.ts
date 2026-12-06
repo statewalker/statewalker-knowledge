@@ -23,11 +23,15 @@ const dirItem = z
   .object({ dir: z.string().min(1), label: z.string().min(1), collapsed: z.boolean().optional() })
   .strict();
 
+/** The entries a page generator returned under this key (`generators`), in its place. */
+const generatedItem = z.object({ generated: z.string().min(1) }).strict();
+
 export type NavBadge = z.infer<typeof badge>;
 export type NavItem =
   | z.infer<typeof pageItem>
   | z.infer<typeof linkItem>
   | z.infer<typeof dirItem>
+  | z.infer<typeof generatedItem>
   | { label: string; items: NavItem[]; collapsed?: boolean };
 
 const navItem: z.ZodType<NavItem> = z.lazy(() =>
@@ -35,6 +39,7 @@ const navItem: z.ZodType<NavItem> = z.lazy(() =>
     pageItem,
     linkItem,
     dirItem,
+    generatedItem,
     z
       .object({
         label: z.string().min(1),
@@ -44,6 +49,18 @@ const navItem: z.ZodType<NavItem> = z.lazy(() =>
       .strict(),
   ]),
 );
+
+/** A folder of Markdown elsewhere in the repository, served under `prefix`. */
+const source = z
+  .object({
+    /** The folder, relative to the repository root. */
+    base: z.string().min(1),
+    /** Which files, a glob inside `base` (`**\/*.md`). */
+    pattern: z.string().min(1),
+    /** The pages' path prefix (`docs`), "" for the site's root. */
+    prefix: z.string(),
+  })
+  .strict();
 
 const locale = z.object({ label: z.string().min(1), lang: z.string().optional() }).strict();
 
@@ -70,6 +87,20 @@ export const siteConfigSchema = z
     /** Starlight's locales: `root` is the default language, kept at the root of `content/`. */
     locales: z.record(z.string(), locale).optional(),
     defaultLocale: z.string().optional(),
+    /**
+     * The repository the site documents, relative to the site folder (default `..`, the site
+     * folder being `<repository>/site`): `files` and `sources` are read from it.
+     */
+    repoRoot: z.string().min(1).optional(),
+    /** Repository files rendered in place: path in the repository → page path ("" is home). */
+    files: z.record(z.string().min(1), z.string()).optional(),
+    /** Folders of repository Markdown rendered in place. */
+    sources: z.array(source).optional(),
+    /**
+     * Page generators: modules, relative to the site folder, whose default export writes pages,
+     * data and served files before the build and returns `{ pages, nav }`.
+     */
+    generators: z.array(z.string().min(1)).optional(),
     /** The site's design, a folder or module relative to the site folder (default `design`). */
     design: z.string().min(1).optional(),
     /**
@@ -131,6 +162,18 @@ export function parseSiteConfig(value: unknown, file = "site.json"): SiteConfig 
     file,
     result.error.issues
       .flatMap((i) => flatten(i as Issue))
+      .map((i) => ({ path: fieldPath(i.path), message: i.message })),
+  );
+}
+
+/** Checks the sidebar entries a generator returned under each of its keys. */
+export function parseGeneratedNav(value: unknown, file: string): Record<string, NavItem[]> {
+  const result = z.record(z.string(), z.array(navItem)).safeParse(value ?? {});
+  if (result.success) return result.data;
+  throw new SiteConfigError(
+    file,
+    result.error.issues
+      .flatMap((i) => flatten(i as Issue, ["nav"]))
       .map((i) => ({ path: fieldPath(i.path), message: i.message })),
   );
 }

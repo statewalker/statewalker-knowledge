@@ -5,13 +5,26 @@ import starlight from "@astrojs/starlight";
 import type { AstroInlineConfig } from "astro";
 import { observableCells } from "./cells/index.ts";
 import { BASE_DESIGN, loadDesign, resolveDesign } from "./design.ts";
+import {
+  expandNav,
+  generatedDir,
+  publicDirOf,
+  readGeneratedNav,
+  repoRootOf,
+  runGenerators,
+} from "./generators.ts";
 import { installSiteDependencies } from "./install.ts";
+import { repoLinks } from "./links.ts";
+import { pageSources, pageUrl, sitePages } from "./pages.ts";
 import { readSiteConfig } from "./site-config.ts";
 import { contentPlugin, designContractPlugin, editBaseUrl, starlightOptions } from "./starlight.ts";
 
 export * from "./cells/index.ts";
 export * from "./design.ts";
+export * from "./generators.ts";
 export * from "./install.ts";
+export * from "./links.ts";
+export * from "./pages.ts";
 export * from "./site-config.ts";
 export * from "./starlight.ts";
 
@@ -69,31 +82,55 @@ function envOptions(): SiteOptions {
 /** The Astro configuration of the site named by `SITE_DIR`: the kit's `astro.config.mjs`. */
 export async function siteAstroConfig() {
   const { siteDir, design: override, outDir } = envOptions();
-  const site = readSiteConfig(siteDir);
+  const config = readSiteConfig(siteDir);
+  const siteFile = join(siteDir, "site.json");
+  // The generators ran before Astro started (see prepare): their sidebar entries take the place
+  // of the `{ generated }` items.
+  const site = {
+    ...config,
+    nav: expandNav(config, readGeneratedNav(siteDir), siteFile, {
+      strict: process.env.SITE_GENERATED === "1",
+    }),
+  };
+  const repoRoot = repoRootOf(siteDir, site);
+  const pages = sitePages(siteDir, site);
   const design = resolveDesign(siteDir, site, override);
   const designPlugin = await loadDesign(design, baseCss);
   // Read by the route middleware (landing.ts) to set each page's edit link.
   process.env.SITE_EDIT_BASE = site.repo ? editBaseUrl(site) : "";
+  process.env.SITE_REPO_ROOT = repoRoot;
+  process.env.SITE_REPO_EDIT_BASE = site.repo
+    ? `https://github.com/${site.repo}/edit/${site.branch ?? "main"}/`
+    : "";
   process.env.SITE_PROJECT_DIR = projectDir;
   const cacheDir = join(siteDir, ".cache", `astro-${design.key}`);
   return {
     site: site.url,
-    publicDir: join(siteDir, "public"),
+    // The site's public/ and the generators' served files (gathered by runGenerators).
+    publicDir: publicDirOf(siteDir),
     outDir: outDir ?? join(siteDir, "dist"),
     // Rendered Markdown is cached with the design's code theme in it: one cache per design.
     cacheDir,
     vite: {
       // Setting `allow` replaces Vite's default (the workspace root): the kit's packages may sit
       // outside the kit (pnpm's store, a workspace's root node_modules).
-      server: { fs: { allow: [siteDir, kitDir, ...packageRoots()] } },
-      // Cells import the site's own code as `@site/lib/...`.
-      resolve: { alias: [{ find: /^@site\//, replacement: `${siteDir}/` }] },
+      server: { fs: { allow: [siteDir, repoRoot, kitDir, ...packageRoots()] } },
+      // Cells import the site's own code as `@site/lib/...`, and what the generators wrote as
+      // `@generated/data/...`.
+      resolve: {
+        alias: [
+          { find: /^@site\//, replacement: `${siteDir}/` },
+          { find: /^@generated\//, replacement: `${generatedDir(siteDir)}/` },
+        ],
+      },
     },
     integrations: [
       starlight({
         ...starlightOptions(site, join(siteDir, "content")),
         // Starlight's Markdown transforms (asides, heading anchors) run only inside these folders.
-        markdown: { processedDirs: [join(siteDir, "content")] },
+        markdown: {
+          processedDirs: [...new Set(pageSources(siteDir, site).map((src) => src.base))],
+        },
         plugins: [
           designPlugin,
           designContractPlugin(design.name),
@@ -101,6 +138,13 @@ export async function siteAstroConfig() {
         ],
       }),
       observableCells({ siteDir, kitDir, cacheDir, clientPath: cellsClient }),
+      repoLinks({
+        pages: new Map([...pages.values()].map((p) => [p.file, pageUrl(p.id)])),
+        repoRoot,
+        blobBase: site.repo
+          ? `https://github.com/${site.repo}/blob/${site.branch ?? "main"}/`
+          : undefined,
+      }),
     ],
   };
 }
@@ -119,10 +163,22 @@ function claimDotAstro(owner: string) {
 }
 
 /** Points the kit's Astro project at a site. Astro reads its configuration from the environment. */
-function prepare(options: SiteOptions): AstroInlineConfig {
+async function prepare(
+  options: SiteOptions,
+  { generate = true }: { generate?: boolean } = {},
+): Promise<AstroInlineConfig> {
   const siteDir = resolve(options.siteDir);
-  readSiteConfig(siteDir); // fail before Astro starts, naming the field
+  const site = readSiteConfig(siteDir); // fail before Astro starts, naming the field
   installSiteDependencies(siteDir);
+  if (generate) {
+    // Generators write pages and sidebar entries before Astro reads either.
+    const nav = await runGenerators(siteDir, site, (line) => {
+      if (options.logLevel !== "error" && options.logLevel !== "silent") console.log(line);
+    });
+    expandNav(site, nav, join(siteDir, "site.json"));
+    sitePages(siteDir, site);
+  }
+  process.env.SITE_GENERATED = generate ? "1" : "";
   process.env.SITE_DIR = siteDir;
   process.env.SITE_DESIGN =
     options.design === BASE_DESIGN ? BASE_DESIGN : options.design ? resolve(options.design) : "";
@@ -140,7 +196,7 @@ function prepare(options: SiteOptions): AstroInlineConfig {
 /** `sw-site build`: writes the static site. */
 export async function buildSite(options: SiteOptions): Promise<{ outDir: string }> {
   const { build } = await import("astro");
-  await build(prepare(options));
+  await build(await prepare(options));
   return { outDir: process.env.SITE_OUT || join(resolve(options.siteDir), "dist") };
 }
 
@@ -149,7 +205,7 @@ export async function devSite(
   options: SiteOptions,
 ): Promise<Awaited<ReturnType<typeof import("astro")["dev"]>>> {
   const { dev } = await import("astro");
-  return dev(prepare(options));
+  return dev(await prepare(options));
 }
 
 /** `sw-site preview`: serves a built site. */
@@ -157,5 +213,5 @@ export async function previewSite(
   options: SiteOptions,
 ): Promise<Awaited<ReturnType<typeof import("astro")["preview"]>>> {
   const { preview } = await import("astro");
-  return preview(prepare(options));
+  return preview(await prepare(options, { generate: false }));
 }
