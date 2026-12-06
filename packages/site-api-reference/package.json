@@ -1,20 +1,40 @@
 {
   "name": "@statewalker/site-api-reference",
   "version": "0.0.0",
-  "private": true,
+  "private": false,
   "type": "module",
   "description": "API reference pages for project sites: TypeDoc JSON of a package in, page models out.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/statewalker/statewalker-knowledge.git",
+    "directory": "packages/site-api-reference"
+  },
+  "bugs": {
+    "url": "https://github.com/statewalker/statewalker-knowledge/issues"
+  },
+  "homepage": "https://github.com/statewalker/statewalker-knowledge/tree/main/packages/site-api-reference#readme",
   "license": "MIT",
   "exports": {
-    ".": "./src/index.ts",
-    "./typedoc": "./src/typedoc.ts",
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.mts",
+      "import": "./dist/index.mjs"
+    },
+    "./typedoc": {
+      "source": "./src/typedoc.ts",
+      "types": "./dist/typedoc.d.mts",
+      "import": "./dist/typedoc.mjs"
+    },
     "./package.json": "./package.json"
   },
   "files": [
+    "dist",
     "src"
   ],
   "scripts": {
-    "test": "vitest run",
+    "build": "tsdown",
+    "prepack": "pnpm run build",
+    "test": "pnpm run build && vitest run",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
@@ -25,6 +45,7 @@
   "devDependencies": {
     "@types/markdown-it": "catalog:",
     "@types/node": "catalog:",
-    "vitest": "catalog:"
+    "vitest": "catalog:",
+    "tsdown": "catalog:"
   }
 }
