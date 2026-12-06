@@ -1,0 +1,14 @@
+{
+  "title": "Blog Fixture",
+  "description": "A site with a blog, built by the kit's tests",
+  "url": "https://blog-fixture.example.com",
+  "nav": [{ "page": "" }, { "page": "about" }],
+  "blog": {
+    "title": "Fixture Blog",
+    "authors": {
+      "ada": { "name": "Ada Lovelace", "url": "https://example.com/ada" }
+    },
+    "postCount": 5,
+    "recentPostCount": 3
+  }
+}

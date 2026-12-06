@@ -5,6 +5,10 @@
 .sw-cell--inline {
   margin: 0;
 }
+/* The cell's code, for readers that run no cells (feeds): the runtime removes it. */
+.sw-cell > .sw-cell-source {
+  display: none;
+}
 .sw-cell pre {
   white-space: pre-wrap;
 }

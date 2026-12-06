@@ -70,6 +70,7 @@
     "react-dom": "catalog:",
     "satteri": "catalog:starlight",
     "sharp": "catalog:starlight",
+    "starlight-blog": "catalog:starlight",
     "tailwind-merge": "catalog:starlight",
     "tailwindcss": "catalog:starlight"
   },

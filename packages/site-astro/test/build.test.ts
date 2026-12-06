@@ -76,6 +76,16 @@ describe("sw-site build", () => {
     );
   });
 
+  it("adds no blog without site.json blog: no routes, feed, post parts or cell sources", () => {
+    expect(existsSync(join(out, "blog"))).toBe(false);
+    for (const page of ["index.html", "guides/start/index.html"]) {
+      const html = read(join(out, page));
+      expect(html).not.toContain("application/rss+xml");
+      expect(html).not.toContain("sl-blog");
+      expect(html).not.toContain("sw-cell-source");
+    }
+  });
+
   it("refuses an invalid site.json before Astro starts, naming the field", async () => {
     const bad = copyFixture("basic");
     try {

@@ -18,6 +18,8 @@ export interface CellsIntegrationOptions {
   cacheDir: string;
   /** The browser runtime the pages' modules import. */
   clientPath: string;
+  /** Shown cells keep their code in their placeholders, for a blog's RSS feed. */
+  sources?: boolean;
 }
 
 /**
@@ -39,7 +41,12 @@ export function observableCells(options: CellsIntegrationOptions): AstroIntegrat
         const processor = config.markdown.processor;
         if (isSatteriProcessor(processor))
           processor.options.mdastPlugins.push(
-            satteriCells({ siteDir: options.siteDir, cellsDir, clientPath: options.clientPath }),
+            satteriCells({
+              siteDir: options.siteDir,
+              cellsDir,
+              clientPath: options.clientPath,
+              sources: options.sources,
+            }),
           );
         else
           logger.warn(

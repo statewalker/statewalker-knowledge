@@ -49,6 +49,23 @@ describe("cell fences", () => {
     );
     expect(page.add({ lang: "js", meta: "", value: "3", line: 12 })).toBeUndefined();
   });
+
+  it("keep a shown cell's code in its placeholder when asked, for readers that run no cells (RSS)", () => {
+    expect(
+      new PageCells("/s/content/a.md").add({ lang: "js", meta: "cell", value: "1", line: 3 })?.html,
+    ).toBe('<div class="sw-cell" data-cell="1"></div>');
+    const page = new PageCells("/s/content/a.md", { sources: true });
+    expect(page.add({ lang: "js", meta: "cell", value: "a < b && c", line: 3 })?.html).toBe(
+      '<div class="sw-cell" data-cell="1"><pre class="sw-cell-source"><code>a &lt; b &amp;&amp; c</code></pre></div>',
+    );
+    // An echoed cell shows its code already; a hidden one shows nothing.
+    expect(page.add({ lang: "js", meta: "cell echo", value: "1", line: 7 })?.html).not.toContain(
+      "sw-cell-source",
+    );
+    expect(page.add({ lang: "js", meta: "cell hidden", value: "2", line: 9 })?.html).not.toContain(
+      "sw-cell-source",
+    );
+  });
 });
 
 describe("a page's module", () => {
