@@ -72,6 +72,11 @@ export const siteConfigSchema = z
     defaultLocale: z.string().optional(),
     /** The site's design, a folder or module relative to the site folder (default `design`). */
     design: z.string().min(1).optional(),
+    /**
+     * A module relative to the site folder whose default export `sw-site check` calls on every
+     * page once its cells ran (the page's own actions, such as Run buttons); a throw fails it.
+     */
+    check: z.string().min(1).optional(),
   })
   .strict()
   .superRefine((site, ctx) => {

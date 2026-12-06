@@ -1,0 +1,5 @@
+{
+  "title": "Checked Fixture",
+  "nav": [{ "page": "index" }, { "page": "live" }],
+  "check": "lib/check.ts"
+}

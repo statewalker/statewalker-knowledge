@@ -15,6 +15,33 @@ jobs:
       release-path: true
       api-diff: true
 
+  # `sw-site check` against Chromium (statewalker-root#568): the shared `ci` job runs no browser,
+  # so this job installs one and checks the kit's fixture sites, a clean one and one with a fault
+  # of every kind (site-astro's test-browser/check.browser.test.ts).
+  site-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile --filter "@statewalker/site-astro..."
+
+      - name: Chromium
+        run: pnpm --filter @statewalker/site-astro exec playwright install --with-deps chromium
+
+      - name: sw-site check on the fixtures
+        run: pnpm --filter @statewalker/site-astro run test:check
+
   # The lockfile-only pull request that .github/workflows/statewalker-update.yml opens: merged
   # once every other check on it passes, after checking it changes pnpm-lock.yaml alone
   # (statewalker/statewalker-ci's merge-lockfile.yml; statewalker-root docs/process/merging.md).

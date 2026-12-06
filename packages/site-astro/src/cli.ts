@@ -1,13 +1,20 @@
 #!/usr/bin/env node
+import { writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
+import { CheckError, checkSite } from "./check/index.ts";
 import { buildSite, devSite, previewSite, SiteConfigError } from "./index.ts";
 
-const USAGE = `Usage: sw-site <dev|build|preview> [site folder] [options]
+const USAGE = `Usage: sw-site <dev|build|check|preview> [site folder] [options]
 
   --design <path|base>  the design to use (default: site.json "design", else <site>/design, else base)
   --out <dir>           where build writes (default <site>/dist)
   --port <n>            dev and preview port
   --host [addr]         listen on all addresses, or the one given
+
+check: builds, then opens every page in Chromium; exits 1 on any problem.
+  --no-build            check what --out already holds
+  --report <file>       write the report as JSON
+  --timeout <ms>        how long a page may take to run its cells (default 30000)
 `;
 
 const { positionals, values } = parseArgs({
@@ -18,10 +25,28 @@ const { positionals, values } = parseArgs({
     port: { type: "string" },
     host: { type: "string" },
     help: { type: "boolean", short: "h" },
+    build: { type: "boolean", default: true },
+    report: { type: "string" },
+    timeout: { type: "string" },
   },
+  allowNegative: true,
 });
 const [command, siteDir = "."] = positionals;
-const run = { build: buildSite, dev: devSite, preview: previewSite }[command ?? ""];
+const run = { build: buildSite, dev: devSite, preview: previewSite, check }[command ?? ""];
+
+async function check(options: { siteDir: string; design?: string; outDir?: string }) {
+  const report = await checkSite({
+    ...options,
+    build: values.build,
+    timeout: values.timeout ? Number(values.timeout) : undefined,
+  });
+  if (values.report) writeFileSync(values.report, `${JSON.stringify(report, null, 2)}\n`);
+  for (const p of report.problems) console.log(`${p.page || "(site)"} ${p.kind}: ${p.message}`);
+  console.log(
+    `sw-site check: ${report.pages.length} pages, ${report.problems.length} problem${report.problems.length === 1 ? "" : "s"}`,
+  );
+  if (!report.ok) process.exitCode = 1;
+}
 if (values.help || !run) {
   (values.help ? console.log : console.error)(USAGE);
   process.exit(values.help ? 0 : 2);
@@ -37,6 +62,10 @@ try {
 } catch (error) {
   if (error instanceof SiteConfigError) {
     console.error(`sw-site: invalid ${error.message}`);
+    process.exit(1);
+  }
+  if (error instanceof CheckError) {
+    console.error(`sw-site check: ${error.message}`);
     process.exit(1);
   }
   throw error;

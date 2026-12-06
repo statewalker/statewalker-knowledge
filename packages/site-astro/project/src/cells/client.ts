@@ -45,6 +45,8 @@ export function run(root: ParentNode, page: string, cells: CellDef[]) {
   for (const cell of cells) {
     const el = root.querySelector<HTMLElement>(`.sw-cell[data-cell="${cell.id}"]`);
     if (!el) continue;
+    // Where the cell is written, for errors and for `sw-site check`'s report.
+    el.dataset.source = `${page}:${cell.line}`;
     if (cell.error) {
       el.classList.add("sw-cell--error");
       el.textContent = `${page}:${cell.line}: ${cell.error}`;

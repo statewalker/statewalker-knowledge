@@ -1,0 +1,9 @@
+// The site's own page actions: `sw-site check` calls this on every page once its cells ran.
+import type { CheckContext } from "../../../../src/check/index.ts";
+
+export default async function check({ page, path }: CheckContext) {
+  if (path !== "/live/") return;
+  await page.locator("button.more").click();
+  const n = await page.locator("button.more").getAttribute("data-n");
+  if (n !== "3") throw new Error(`the button counted ${n}, not 3`);
+}
