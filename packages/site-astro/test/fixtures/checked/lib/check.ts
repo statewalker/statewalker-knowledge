@@ -1,8 +1,13 @@
 // The site's own page actions: `sw-site check` calls this on every page once its cells ran.
 import type { CheckContext } from "../../../../src/check/index.ts";
 
-export default async function check({ page, path }: CheckContext) {
+export default async function check({ page, path, expect }: CheckContext) {
   if (path === "/inputs/") return checkInputs(page);
+  if (path === "/expected/") {
+    expect("console", /logged, expected on purpose/);
+    expect("page-error", "thrown, expected on purpose");
+    return;
+  }
   if (path !== "/live/") return;
   await page.locator("button.more").click();
   const n = await page.locator("button.more").getAttribute("data-n");

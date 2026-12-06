@@ -16,6 +16,8 @@ describe("sw-site check", () => {
       expect(report.problems).toEqual([]);
       expect(report.ok).toBe(true);
       expect(report.pages).toEqual(expect.arrayContaining(["/", "/live/", "/404.html"]));
+      // Each page in a browser of its own: the isolated pages find no storage the other left.
+      expect(report.pages).toEqual(expect.arrayContaining(["/isolated-a/", "/isolated-b/"]));
     } finally {
       site.done();
     }
@@ -103,10 +105,9 @@ describe("sw-site check under the site standard", () => {
       }),
     );
     // Observable Inputs: htl sets their event handlers as properties, which the policy allows.
-    copyFileSync(
-      join(fixtures, "checked", "standard", "inputs.md"),
-      join(site.dir, "content", "inputs.md"),
-    );
+    // And a page whose errors the site's check module expects.
+    for (const page of ["inputs.md", "expected.md"])
+      copyFileSync(join(fixtures, "checked", "standard", page), join(site.dir, "content", page));
     // A file the site serves as it is (a project's page shown in a frame): not one of the site's
     // pages, so it needs no privacy link.
     mkdirSync(join(site.dir, "public", "served"), { recursive: true });

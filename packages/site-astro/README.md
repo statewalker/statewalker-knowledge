@@ -298,7 +298,9 @@ build fails naming the `site.json` field to use instead.
   must its `#anchor`;
 - serves the build on a local port as the host serves it (its `_headers`, the Content Security
   Policy included, on every answer, and its `_redirects`), opens every page in Chromium, waits
-  for its cells, then runs the site's own `check` module, if `site.json` names one.
+  for its cells, then runs the site's own `check` module, if `site.json` names one. Each page
+  opens in a browser context of its own, as a first visit: no storage, OPFS files or service
+  workers another page left.
 
 It reports these problems:
 
@@ -333,6 +335,10 @@ export default async function check({ page, path }: CheckContext) {
   for (const button of await page.locator("button.run").all()) await button.click();
 }
 ```
+
+A page that fails on purpose (an example that aborts a worker) says so from the module:
+`expect("console", /aborted its isolate/)` or `expect("page-error", "self-destruct")` (a RegExp,
+or text the message contains) drops those problems for that page, and only those.
 
 The module runs in Node (a `.ts` file has its types stripped). Chromium comes from Playwright:
 `npx playwright install chromium` once per machine; CI runs
