@@ -42,6 +42,34 @@ describe("cells in a built site", () => {
     await page.close();
   });
 
+  it("holds a `run` cell until its Run button, and runs the earlier ones first", async () => {
+    const { page, errors } = await visit(browser, server.origin, "/run/");
+    const buttons = page.locator(".sw-run button");
+    await buttons.first().waitFor();
+    expect(await buttons.count()).toBe(3);
+    // Nothing ran: the cells after a held one wait for it too.
+    await page.waitForTimeout(300);
+    expect(await page.locator(".first, .second, .after").count()).toBe(0);
+    expect(await page.evaluate(() => (window as { ranFirst?: number }).ranFirst)).toBeUndefined();
+    // The second step's button runs the first, then the second.
+    await buttons.nth(1).click();
+    await page.locator(".after").waitFor();
+    expect(await page.locator(".first").textContent()).toBe("first ran 1");
+    expect(await page.locator(".second").textContent()).toBe("second 2");
+    expect(await page.locator(".after").textContent()).toBe("after 2");
+    expect(await buttons.nth(0).isDisabled()).toBe(true);
+    expect(await buttons.nth(0).textContent()).toContain("Ran");
+    // The failing cell still waits; its error shows once it runs.
+    expect(errors).toEqual([]);
+    await buttons.nth(2).click();
+    await expect
+      .poll(() => page.locator(".sw-cell--error, .observablehq--error").count())
+      .toBeGreaterThan(0);
+    expect(await page.locator("main").textContent()).toContain("ran on demand");
+    expect(await page.evaluate(() => (window as { ranFirst?: number }).ranFirst)).toBe(1);
+    await page.close();
+  });
+
   it("leaves a plain js fence as static code", async () => {
     const { page, errors } = await visit(browser, server.origin, "/static/");
     expect(await page.locator("main pre").textContent()).toContain('throw new Error("never run");');
