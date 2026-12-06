@@ -80,6 +80,19 @@ describe("the kit installed from its packed tarballs", () => {
     expect(existsSync(api)).toBe(true);
   });
 
+  // statewalker-root#571: CI runs the kit from the caller's checkout, which installs no React,
+  // with `--out` outside it. Astro then puts its server bundle in `<cwd>/.astro/`, where it
+  // found no React; the kit builds from its own folder and leaves the caller's alone.
+  it("builds from a folder that holds no packages, writing outside it", () => {
+    const site = copy("basic");
+    const cwd = join(root, "caller");
+    mkdirSync(cwd);
+    const out = join(root, "out-elsewhere");
+    run(join(root, "app", "node_modules", ".bin", "sw-site"), ["build", site, "--out", out], cwd);
+    expect(read(join(out, "index.html"))).toContain('data-slot="button"');
+    expect(readdirSync(cwd)).toEqual([]);
+  });
+
   it("loads a site's design that imports the kit", () => {
     const site = copy("standard");
     // Outside the kit's folder: `@statewalker/site-astro` is found only through the kit.

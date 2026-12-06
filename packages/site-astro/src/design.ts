@@ -142,7 +142,9 @@ const tailwind = (): AstroIntegration => ({
 export interface BaseDesignOptions {
   /**
    * The theme: a stylesheet of shadcn/ui's variables, a `:root` block and a `.dark` block, as
-   * ui.shadcn.com/themes gives them (default: the kit's, `design/tokens.css`).
+   * ui.shadcn.com/themes gives them (default: the kit's, `design/tokens.css`). An absolute
+   * path, such as `new URL("./theme.css", import.meta.url).pathname`: the kit builds from its own
+   * folder, so a relative one would not name the design's file.
    */
   tokens?: string;
 }
