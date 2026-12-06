@@ -199,6 +199,16 @@ export const siteConfigSchema = z
      * data and served files before the build and returns `{ pages, nav }`.
      */
     generators: z.array(z.string().min(1)).optional(),
+    /**
+     * Module aliases for the cells: a specifier (`cloudflare:workers`) → a module relative to the
+     * site folder, for code that imports a runtime's module by a name no package has.
+     */
+    aliases: z
+      .record(
+        z.string().min(1),
+        z.string().regex(/^[^/\\]/, "expected a path relative to the site folder"),
+      )
+      .optional(),
     /** The site's design, a folder or module relative to the site folder (default `design`). */
     design: z.string().min(1).optional(),
     /**

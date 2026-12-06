@@ -20,6 +20,8 @@ export interface CellsIntegrationOptions {
   clientPath: string;
   /** Shown cells keep their code in their placeholders, for a blog's RSS feed. */
   sources?: boolean;
+  /** The repository: a fence's `src="<path>"` names a file in it. */
+  repoRoot?: string;
 }
 
 /**
@@ -46,6 +48,7 @@ export function observableCells(options: CellsIntegrationOptions): AstroIntegrat
               cellsDir,
               clientPath: options.clientPath,
               sources: options.sources,
+              repoRoot: options.repoRoot,
             }),
           );
         else

@@ -75,6 +75,7 @@ planned in [statewalker-root#564](https://github.com/statewalker/statewalker-roo
 | `files` | repository files rendered in place: `{ "README.md": "", "GLOSSARY.md": "glossary" }` (path in the repository → page) |
 | `sources` | folders of repository Markdown: `[{ "base": "packages", "pattern": "*/README.md", "prefix": "packages" }]` |
 | `generators` | page generator modules, relative to the site folder, run in order before every build and `dev` |
+| `aliases` | modules the cells import by a name no package has: `{ "cloudflare:workers": "lib/workers.ts" }` (the exact specifier → a module relative to the site folder) |
 | `design` | the design folder or module, relative to the site folder (default `design/`) |
 | `check` | a module, relative to the site folder, that `sw-site check` calls on every page (see [Checking a site](#checking-a-site)) |
 | `image` | the site's social card: a file of `public/` (`card.png`) or an absolute URL |
@@ -179,6 +180,18 @@ Links are written for the repository and work on the site. A relative link (`doc
 the link goes to the file on GitHub when `repo` is set. Absolute paths and URLs stay as written.
 
 Two files that would be one page fail the build, naming both.
+
+A static fence with `src="<path in the repository>"` shows that file, titled with its path, so
+the code a page shows is the code that exists. A missing file, or one outside the repository,
+fails the build, naming the page:
+
+````md
+```ts src="packages/core/src/counter.ts"
+```
+````
+
+Rendered Markdown is cached in `<site>/.cache/` between local builds: after editing only such a
+file, remove `.cache/` to see the change (CI builds start without it).
 
 ## Page generators
 

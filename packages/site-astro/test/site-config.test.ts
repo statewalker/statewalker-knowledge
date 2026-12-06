@@ -33,6 +33,18 @@ describe("site.json", () => {
     expect(issues({ title: "T", titel: "x" })[0]?.message).toMatch(/titel/);
   });
 
+  it("takes module aliases for the cells: a specifier to a path in the site folder", () => {
+    expect(
+      parseSiteConfig({ title: "T", aliases: { "cloudflare:workers": "lib/workers.ts" } }).aliases,
+    ).toEqual({ "cloudflare:workers": "lib/workers.ts" });
+    expect(issues({ title: "T", aliases: { "x:y": "" } }).map((i) => i.path)).toEqual([
+      "aliases.x:y",
+    ]);
+    expect(issues({ title: "T", aliases: { "x:y": "/abs/path.ts" } }).map((i) => i.path)).toEqual([
+      "aliases.x:y",
+    ]);
+  });
+
   it("checks defaultLocale against locales", () => {
     expect(
       issues({ title: "T", locales: { root: { label: "English" } }, defaultLocale: "fr" }).map(
