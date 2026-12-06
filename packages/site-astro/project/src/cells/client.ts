@@ -47,6 +47,8 @@ export function run(root: ParentNode, page: string, cells: CellDef[]) {
     if (!el) continue;
     // Where the cell is written, for errors and for `sw-site check`'s report.
     el.dataset.source = `${page}:${cell.line}`;
+    // The code shown to readers that run no cells: the cell's output takes its place.
+    el.querySelector(":scope > .sw-cell-source")?.remove();
     if (cell.error) {
       el.classList.add("sw-cell--error");
       el.textContent = `${page}:${cell.line}: ${cell.error}`;

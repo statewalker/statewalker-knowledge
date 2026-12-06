@@ -49,6 +49,9 @@ interface Entry {
   first: string;
 }
 
+const escapeHtml = (text: string) =>
+  text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
 /** `true` when a fence is a cell. */
 export function isCellFence(fence: Pick<CellFence, "lang" | "meta">): boolean {
   return (
@@ -63,9 +66,13 @@ export class PageCells {
   readonly #entries: Entry[] = [];
   /**
    * @param mdPath the Markdown file (relative imports resolve from its folder)
-   * @param importPath maps an import specifier before Vite resolves it
+   * @param options.sources puts each shown cell's code in its placeholder, for readers that run
+   * no cells (a blog's RSS feed); the page's CSS hides it and the runtime drops it
    */
-  constructor(readonly mdPath: string | undefined) {}
+  constructor(
+    readonly mdPath: string | undefined,
+    readonly options: { sources?: boolean } = {},
+  ) {}
 
   get size() {
     return this.#entries.length;
@@ -136,10 +143,17 @@ export class PageCells {
       false,
     );
     const hidden = meta.includes("hidden");
+    const echo = meta.includes("echo");
+    // With `sources`, a reader that runs no cells (an RSS feed) sees the cell's code; the page's
+    // CSS hides it and the runtime drops it before the cell displays.
+    const source =
+      !this.options.sources || hidden || echo
+        ? ""
+        : `<pre class="sw-cell-source"><code>${escapeHtml(fence.value)}</code></pre>`;
     return {
-      echo: meta.includes("echo"),
+      echo,
       staticMeta: meta.filter((m) => !["cell", "echo", "hidden"].includes(m)).join(" "),
-      html: `<div class="sw-cell" data-cell="${id}"${hidden ? " hidden" : ""}></div>`,
+      html: `<div class="sw-cell" data-cell="${id}"${hidden ? " hidden" : ""}>${source}</div>`,
     };
   }
 

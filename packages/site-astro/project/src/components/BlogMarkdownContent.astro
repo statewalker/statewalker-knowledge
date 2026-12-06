@@ -1,0 +1,16 @@
+---
+// The kit's MarkdownContent on a site with a blog: on a post, starlight-blog's post parts (cover,
+// date, authors, tags, previous and next) around the content; elsewhere Starlight's default.
+// The cells boot on both. Only a site with `blog` gets this component: starlight-blog's parts
+// need its plugin's modules.
+import Default from "@astrojs/starlight/components/MarkdownContent.astro";
+import BlogPost from "starlight-blog/components/MarkdownContent.astro";
+// @ts-expect-error: the kit's built module (types in dist/blog-page.d.mts)
+import { isBlogPostId, withoutLocale } from "../../../dist/blog-page.mjs";
+
+const { id, locale } = Astro.locals.starlightRoute;
+const prefixes: string[] = [...(Astro.locals.starlightBlogs?.keys() ?? [])];
+const post = prefixes.some((prefix) => isBlogPostId(prefix, withoutLocale(id, locale)));
+---
+{post ? <BlogPost><slot /></BlogPost> : <Default {...Astro.props}><slot /></Default>}
+<script>import "../cells/boot.ts";</script>

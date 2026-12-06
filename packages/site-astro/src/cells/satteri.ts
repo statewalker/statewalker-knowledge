@@ -13,6 +13,8 @@ export interface CellsOptions {
   cellsDir: string;
   /** The browser runtime the modules import. */
   clientPath: string;
+  /** Shown cells keep their code in their placeholders (see `PageCells`). */
+  sources?: boolean;
 }
 
 /** A page's name: its Markdown file's path in the site (`content/guides/start.md`). */
@@ -31,10 +33,15 @@ function writeIfChanged(file: string, content: string) {
   writeFileSync(file, content);
 }
 
-export function satteriCells({ siteDir, cellsDir, clientPath }: CellsOptions): MdastPluginEntry {
+export function satteriCells({
+  siteDir,
+  cellsDir,
+  clientPath,
+  sources,
+}: CellsOptions): MdastPluginEntry {
   return (ctx) => {
     const mdPath = ctx.fileURL ? fileURLToPath(ctx.fileURL) : undefined;
-    const page = new PageCells(mdPath);
+    const page = new PageCells(mdPath, { sources });
     const name = pageName(siteDir, mdPath);
     return {
       name: "@statewalker/site-astro/cells",

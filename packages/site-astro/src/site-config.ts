@@ -124,6 +124,37 @@ const headerName = z
 
 const locale = z.object({ label: z.string().min(1), lang: z.string().optional() }).strict();
 
+/** A blog author (starlight-blog's author fields). */
+const blogAuthor = z
+  .object({
+    name: z.string().min(1),
+    title: z.string().optional(),
+    picture: z.string().optional(),
+    url: z.url().optional(),
+  })
+  .strict();
+
+/** The blog (starlight-blog): posts are the pages under `content/<prefix>/` with a `date`. */
+const blog = z
+  .object({
+    /** Where the blog lives in the site (default `blog`). */
+    prefix: z
+      .string()
+      .regex(/^[\w-]+(\/[\w-]+)*$/, "expected a site path without slashes around it, such as blog")
+      .optional(),
+    /** The blog's title, or one per language (default `Blog`). */
+    title: z.union([z.string().min(1), z.record(z.string(), z.string().min(1))]).optional(),
+    /** Authors posts name by key (`authors: ada`). */
+    authors: z.record(z.string().min(1), blogAuthor).optional(),
+    /** Posts per page of the post list (default 5). */
+    postCount: z.int().min(1).optional(),
+    /** Recent posts in the blog's sidebar (default 10). */
+    recentPostCount: z.int().min(1).optional(),
+  })
+  .strict();
+
+export type BlogConfig = z.infer<typeof blog>;
+
 /**
  * `site.json`: what a site says about itself, the same whatever its design. Unknown fields are
  * refused, so a typo fails the build instead of being ignored.
@@ -193,6 +224,8 @@ export const siteConfigSchema = z
       .optional(),
     /** The privacy page every footer links to: a URL or a site path. Required with `analytics`. */
     privacy: z.string().min(1).optional(),
+    /** A blog: a post list, tags, authors and an RSS feed over the posts in `content/<prefix>/`. */
+    blog: blog.optional(),
   })
   .strict()
   .superRefine((site, ctx) => {

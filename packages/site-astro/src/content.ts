@@ -5,19 +5,31 @@ import { fileURLToPath } from "node:url";
 import { docsSchema, i18nSchema } from "@astrojs/starlight/schema";
 import { glob, type Loader, type LoaderContext } from "astro/loaders";
 import { z } from "astro/zod";
+import { blogSchema } from "starlight-blog/schema";
 import { pageSources, sitePages } from "./pages.ts";
 import { readSiteConfig, type SiteConfig } from "./site-config.ts";
 
 /** Front matter says what a page is, never how it looks. */
-export const contentSchema = (): ReturnType<typeof docsSchema> =>
+const neutralFields = {
+  kind: z.enum(["page", "landing"]).default("page"),
+  tagline: z.string().optional(),
+  cta: z.object({ text: z.string(), link: z.string() }).optional(),
+  links: z.array(z.object({ text: z.string(), link: z.string() })).optional(),
+  tags: z.array(z.string()).optional(),
+};
+
+/**
+ * The pages' front matter: the kit's neutral fields, and with a blog (`site.json` `blog`)
+ * starlight-blog's post fields too (`date`, `authors`, `excerpt`, `cover`, `featured`; `tags`
+ * is the same list of strings in both).
+ */
+export const contentSchema = ({
+  blog = false,
+}: {
+  blog?: boolean;
+} = {}): ReturnType<typeof docsSchema> =>
   docsSchema({
-    extend: z.object({
-      kind: z.enum(["page", "landing"]).default("page"),
-      tagline: z.string().optional(),
-      cta: z.object({ text: z.string(), link: z.string() }).optional(),
-      links: z.array(z.object({ text: z.string(), link: z.string() })).optional(),
-      tags: z.array(z.string()).optional(),
-    }),
+    extend: blog ? (context) => blogSchema(context).extend(neutralFields) : z.object(neutralFields),
   });
 
 export { pageId } from "./pages.ts";
@@ -131,10 +143,11 @@ export function siteCollections<T>(
   const siteDir = process.env.SITE_DIR;
   if (!siteDir) throw new Error("SITE_DIR is not set: run the site through sw-site");
   const i18nDir = join(siteDir, "i18n");
+  const site = readSiteConfig(siteDir);
   return {
     docs: defineCollection({
-      loader: siteDocsLoader(siteDir, readSiteConfig(siteDir)),
-      schema: contentSchema(),
+      loader: siteDocsLoader(siteDir, site),
+      schema: contentSchema({ blog: Boolean(site.blog) }),
     }),
     ...(existsSync(i18nDir)
       ? { i18n: defineCollection({ loader: siteStringsLoader(i18nDir), schema: i18nSchema() }) }

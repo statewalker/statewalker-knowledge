@@ -72,12 +72,50 @@ planned in [statewalker-root#564](https://github.com/statewalker/statewalker-roo
 | `redirects` | `{ "/old/": "/new/", "/v1/*": { "to": "/v2/:splat", "status": 302 } }`, written to `_redirects` (301 by default) |
 | `headers` | headers by path pattern, `{ "/downloads/*": { "Content-Disposition": "attachment" } }`, written to `_headers` after the kit's |
 | `csp` | sources the Content Security Policy adds, by directive: `{ "img-src": ["https://images.example.org"] }` (see [The site standard](#the-site-standard)) |
+| `blog` | a blog over the posts in `content/<prefix>/`: `{ "prefix", "title", "authors", "postCount", "recentPostCount" }`, every field optional (see [A blog](#a-blog)) |
 
 Unknown fields are refused, and every error names the field (`nav[1].items[0].page`).
 
 A page's front matter says what it is, never how it looks: Starlight's fields plus
 `kind: landing` (a splash page with a hero from `title`, `tagline`, `cta` and `links`). A page
 without a `title` takes its first `# heading`.
+
+## A blog
+
+`blog` in `site.json` adds [starlight-blog](https://github.com/HiDeoo/starlight-blog) to the
+site: a post list, tag and author pages, recent posts in the blog's sidebar, a link in the header
+and, with the site's `url`, an RSS feed at `<prefix>/rss.xml` whose items carry each post's full
+content.
+
+```json
+"blog": {
+  "title": "StateWalker Blog",
+  "authors": { "ada": { "name": "Ada Lovelace", "url": "https://example.com/ada" } },
+  "postCount": 10
+}
+```
+
+A post is a plain Markdown page under `content/<prefix>/` (default `blog`) with a `date`:
+
+```md
+---
+title: Cells in a post
+date: 2026-12-06
+authors: ada
+tags: [cells, kit]
+excerpt: What the post list shows instead of the whole post.
+---
+```
+
+Front matter also takes starlight-blog's `cover` and `featured`. Cells run on a post's page as on
+any other: the kit's `MarkdownContent` renders starlight-blog's date, authors, tags and previous
+and next links around the content (starlight-blog logs that it keeps the kit's override). Feeds
+run no cells, so a post's feed item carries each cell's code instead; a post should read well
+without its cells running. The blog's pages get starlight-blog's structured data (`Blog`,
+`BlogPosting`) in place of the kit's.
+
+Removing `blog` removes only the blog's routes (`<prefix>/`, its tags, authors and feed); the
+posts stay pages of the site.
 
 ## Cells
 
@@ -328,7 +366,8 @@ script hashed into the CSP like any other.
 
 A design may override any component except `MarkdownContent`, which the kit keeps for the page's
 cells: the build refuses a design that does. Each design gets its own Astro cache
-(`<site>/.cache/astro-<design>`), since rendered Markdown holds the design's code theme.
+(`<site>/.cache/astro-<design>`, `astro-<design>-blog` with a blog), since rendered Markdown holds
+the design's code theme.
 
 ## Programmatic use
 

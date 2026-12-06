@@ -3,6 +3,7 @@ import { join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import starlight from "@astrojs/starlight";
 import type { AstroInlineConfig } from "astro";
+import { blogPlugin, blogPostsById, blogPrefix } from "./blog.ts";
 import { observableCells } from "./cells/index.ts";
 import { BASE_DESIGN, loadDesign, resolveDesign } from "./design.ts";
 import { generatedPublic } from "./generated-public.ts";
@@ -21,6 +22,7 @@ import { readSiteConfig } from "./site-config.ts";
 import { checkKitFiles, imageUrl, standardOutputs } from "./standard.ts";
 import { contentPlugin, designContractPlugin, editBaseUrl, starlightOptions } from "./starlight.ts";
 
+export * from "./blog.ts";
 export * from "./cells/index.ts";
 export * from "./design.ts";
 export * from "./generators.ts";
@@ -42,6 +44,8 @@ const footer = join(projectDir, "src", "components", "Footer.astro");
 const cellsClient = join(projectDir, "src", "cells", "client.ts");
 const cellsCss = join(projectDir, "src", "cells", "cells.css");
 const markdownContent = join(projectDir, "src", "components", "MarkdownContent.astro");
+/** The same with starlight-blog's post parts: only for a site with a blog. */
+const blogMarkdownContent = join(projectDir, "src", "components", "BlogMarkdownContent.astro");
 
 export interface SiteOptions {
   /** The site folder: `site.json`, `content/`, optionally `i18n/`, `public/`, `design/`. */
@@ -117,7 +121,10 @@ export async function siteAstroConfig() {
   process.env.SITE_PRIVACY = site.privacy ?? "";
   process.env.SITE_DESCRIPTION = site.description ?? "";
   process.env.SITE_IMAGE = imageUrl(site) ?? "";
-  const cacheDir = join(siteDir, ".cache", `astro-${design.key}`);
+  // Read by the SEO middleware: the blog's pages get starlight-blog's structured data instead.
+  process.env.SITE_BLOG_PREFIX = site.blog ? blogPrefix(site.blog) : "";
+  // A blog's pages render differently (its schema, the cells' code kept for the feed).
+  const cacheDir = join(siteDir, ".cache", `astro-${design.key}${site.blog ? "-blog" : ""}`);
   return {
     site: site.url,
     // The site's own files; the generators' are served beside them (generatedPublic).
@@ -151,13 +158,22 @@ export async function siteAstroConfig() {
           contentPlugin({
             landingEntrypoint,
             seoEntrypoint,
-            markdownContent,
+            markdownContent: site.blog ? blogMarkdownContent : markdownContent,
             footer,
             css: [cellsCss],
           }),
+          // After the kit's plugin: starlight-blog finds the kit's MarkdownContent and keeps it.
+          ...(site.blog ? [blogPlugin(site.blog)] : []),
         ],
       }),
-      observableCells({ siteDir, kitDir, cacheDir, clientPath: cellsClient }),
+      ...(site.blog ? [blogPostsById()] : []),
+      observableCells({
+        siteDir,
+        kitDir,
+        cacheDir,
+        clientPath: cellsClient,
+        sources: Boolean(site.blog),
+      }),
       generatedPublic({ siteDir, dir: generatedPublicDir(siteDir) }),
       repoLinks({
         pages: new Map([...pages.values()].map((p) => [p.file, pageUrl(p.id)])),
@@ -208,7 +224,7 @@ async function prepare(
     options.design === BASE_DESIGN ? BASE_DESIGN : options.design ? resolve(options.design) : "";
   process.env.SITE_OUT = options.outDir ? resolve(options.outDir) : "";
   process.env.SITE_PREVIEW = options.preview ? "1" : "";
-  claimDotAstro(`${siteDir}\n${process.env.SITE_DESIGN}`);
+  claimDotAstro(`${siteDir}\n${process.env.SITE_DESIGN}${site.blog ? "\nblog" : ""}`);
   return {
     root: projectDir,
     logLevel: options.logLevel ?? "info",
