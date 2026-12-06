@@ -1,4 +1,4 @@
-import { existsSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildSite } from "../src/index.ts";
@@ -164,4 +164,29 @@ describe("designs", () => {
       site.done();
     }
   });
+});
+
+describe("notebook-kit's CDN imports of packages only the site installs", () => {
+  // statewalker/statewalker-knowledge#81: notebook-kit's stdlib imports https://esm.sh/jszip; the
+  // site installs jszip, the kit does not, so the bare `jszip` must resolve from the site.
+  it("builds a cell site that installs jszip", async () => {
+    const site = copyFixture("cells");
+    try {
+      const pkg = join(site.dir, "node_modules", "jszip");
+      mkdirSync(pkg, { recursive: true });
+      writeFileSync(
+        join(pkg, "package.json"),
+        JSON.stringify({ name: "jszip", version: "3.10.1", type: "module", main: "index.js" }),
+      );
+      writeFileSync(join(pkg, "index.js"), "export default class JSZip {}\n");
+      writeFileSync(
+        join(site.dir, "package.json"),
+        JSON.stringify({ name: "fixture", private: true, dependencies: { jszip: "3.10.1" } }),
+      );
+      const { outDir } = await buildSite({ siteDir: site.dir, logLevel: "error" });
+      expect(read(join(outDir, "live", "index.html"))).toContain("sw-cell");
+    } finally {
+      site.done();
+    }
+  }, 120_000);
 });

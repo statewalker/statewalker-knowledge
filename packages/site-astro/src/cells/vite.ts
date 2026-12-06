@@ -73,6 +73,13 @@ export function cellsVitePlugin(options: {
         const own = await this.resolve(id, importer, { skipSelf: true });
         return own ?? (await this.resolve(id, fromKit, { skipSelf: true }));
       }
+      // notebook-kit's CDN imports, made bare by `transform` below, may name a package only the
+      // site installs (its stdlib's jszip): what notebook-kit's folder cannot reach comes from the
+      // site (statewalker/statewalker-knowledge#81). Bare, not the file, for Vite's dep optimizer.
+      if (isBare(id) && importer?.includes("notebook-kit")) {
+        const kit = await this.resolve(id, importer, { skipSelf: true });
+        return kit ?? (await this.resolve(id, join(siteDir, "package.json"), { skipSelf: true }));
+      }
     },
     load(id) {
       if (id === RESOLVED) {
