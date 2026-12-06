@@ -92,3 +92,27 @@ export function hostRules(outDir: string): HostRules {
     },
   };
 }
+
+/** What the host answers for a path. */
+export type HostAnswer =
+  | { kind: "redirect"; status: number; to: string }
+  | { kind: "file"; file: string }
+  | { kind: "not-found" };
+
+/**
+ * The host's order (httpeers `sites`, as Cloudflare Pages): a matching `_redirects` rule first,
+ * before any file; a 200 rule serves its target path as if it had been asked for; then the file.
+ * `fileAt` maps a site path to the file serving it.
+ */
+export function answerFor(
+  rules: HostRules,
+  path: string,
+  fileAt: (path: string) => string | undefined,
+): HostAnswer {
+  const redirect = rules.redirectFor(path);
+  if (redirect && redirect.status !== 200)
+    return { kind: "redirect", status: redirect.status, to: redirect.to };
+  const served = redirect ? new URL(redirect.to, "http://site.invalid").pathname : path;
+  const file = fileAt(served);
+  return file ? { kind: "file", file } : { kind: "not-found" };
+}

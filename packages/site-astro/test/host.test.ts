@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { hostRules } from "../src/check/host.ts";
+import { answerFor, hostRules } from "../src/check/host.ts";
 
 describe("the host's rules, as sw-site check serves a build", () => {
   const dir = mkdtempSync(join(tmpdir(), "site-astro-host-"));
@@ -35,5 +35,38 @@ describe("the host's rules, as sw-site check serves a build", () => {
     const empty = hostRules(join(dir, "missing"));
     expect(empty.headersFor("/")).toEqual({});
     expect(empty.redirectFor("/old/")).toBeUndefined();
+  });
+});
+
+describe("what the host answers, redirects before files (statewalker/statewalker-knowledge#95)", () => {
+  const dir = mkdtempSync(join(tmpdir(), "site-astro-answer-"));
+  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+  writeFileSync(
+    join(dir, "_redirects"),
+    "/app/* https://app.example.com/:splat 301\n/shell/* /index.html 200\n",
+  );
+  const rules = hostRules(dir);
+  const files: Record<string, string> = {
+    "/app/sw.js": "app/sw.js",
+    "/index.html": "index.html",
+    "/other.js": "other.js",
+  };
+  const fileAt = (path: string) => files[path];
+
+  it("redirects a path a rule covers even when a built file answers it", () => {
+    expect(answerFor(rules, "/app/sw.js", fileAt)).toEqual({
+      kind: "redirect",
+      status: 301,
+      to: "https://app.example.com/sw.js",
+    });
+  });
+
+  it("serves a file no rule covers", () => {
+    expect(answerFor(rules, "/other.js", fileAt)).toEqual({ kind: "file", file: "other.js" });
+    expect(answerFor(rules, "/missing.js", fileAt)).toEqual({ kind: "not-found" });
+  });
+
+  it("serves a 200 rule's target as if it had been asked for", () => {
+    expect(answerFor(rules, "/shell/a/b", fileAt)).toEqual({ kind: "file", file: "index.html" });
   });
 });

@@ -81,7 +81,7 @@ planned in [statewalker-root#564](https://github.com/statewalker/statewalker-roo
 | `image` | the site's social card: a file of `public/` (`card.png`) or an absolute URL |
 | `analytics` | cookieless statistics from Umami: `{ "websiteId": "<id>" }`; `src` is the script's https URL (default `https://stats.statewalker.com/script.js`) |
 | `privacy` | the privacy page every footer links to, a URL or a site path; required with `analytics` |
-| `redirects` | `{ "/old/": "/new/", "/v1/*": { "to": "/v2/:splat", "status": 302 } }`, written to `_redirects` (301 by default) |
+| `redirects` | `{ "/old/": "/new/", "/v1/*": { "to": "/v2/:splat", "status": 302 } }`, written to `_redirects` (301 by default). The host applies them before any file: a redirect whose pattern covers a built file or page wins over it |
 | `headers` | headers by path pattern, `{ "/downloads/*": { "Content-Disposition": "attachment" } }`, written to `_headers` after the kit's |
 | `csp` | sources the Content Security Policy adds, by directive: `{ "img-src": ["https://images.example.org"] }` (see [The site standard](#the-site-standard)) |
 | `blog` | a blog over the posts in `content/<prefix>/`: `{ "prefix", "title", "authors", "postCount", "recentPostCount" }`, every field optional (see [A blog](#a-blog)) |
@@ -297,7 +297,7 @@ build fails naming the `site.json` field to use instead.
 - checks every `<a href>` that stays on the site: the page or file it names must exist, and so
   must its `#anchor`;
 - serves the build on a local port as the host serves it (its `_headers`, the Content Security
-  Policy included, on every answer, and its `_redirects`), opens every page in Chromium, waits
+  Policy included, on every answer, and its `_redirects` before any file), opens every page in Chromium, waits
   for its cells, then runs the site's own `check` module, if `site.json` names one. Each page
   opens in a browser context of its own, as a first visit: no storage, OPFS files or service
   workers another page left.
@@ -315,6 +315,7 @@ It reports these problems:
 | `outside-request` | a request that leaves the site (refused, so the check never needs a network); the statistics script gets an empty script instead |
 | `failed-request` | a request to the site that failed or answered 400 or more |
 | `check-hook` | the site's `check` module threw on the page |
+| `redirected` | a `redirects` pattern covers the page, so the host never serves it (the page is not opened) |
 
 It prints one line per problem (`/guide/ cell: content/guide.md:12: Error: boom`) and exits 1
 if there is any. `--report <file>` writes the report as JSON:
