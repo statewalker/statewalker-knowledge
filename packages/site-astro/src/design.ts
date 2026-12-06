@@ -6,6 +6,7 @@ import react from "@astrojs/react";
 import type { StarlightPlugin } from "@astrojs/starlight/types";
 import tailwindcss from "@tailwindcss/vite";
 import type { AstroIntegration } from "astro";
+import { resolveKitFromSite } from "./kit-resolve.ts";
 import type { SiteConfig } from "./site-config.ts";
 
 /** The kit's own design, used when a site has none. */
@@ -184,6 +185,7 @@ export function baseDesign(options: BaseDesignOptions = {}): StarlightPlugin {
 /** Loads a design's Starlight plugin. */
 export async function loadDesign(design: ResolvedDesign): Promise<StarlightPlugin> {
   if (design.path === BASE_DESIGN) return baseDesign();
+  resolveKitFromSite();
   const mod = (await import(pathToFileURL(design.path).href)) as DesignModule;
   const plugin = typeof mod.default === "function" ? mod.default() : mod.default;
   if (!plugin?.name || !plugin.hooks)

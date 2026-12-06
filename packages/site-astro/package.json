@@ -46,7 +46,8 @@
     "test": "pnpm --filter \"@statewalker/site-astro...\" run build && vitest run",
     "typecheck": "tsc --noEmit",
     "test:browser": "pnpm --filter \"@statewalker/site-astro...\" run build && vitest run --config vitest.browser.config.ts",
-    "test:check": "pnpm --filter \"@statewalker/site-astro...\" run build && vitest run --config vitest.browser.config.ts test-browser/check.browser.test.ts"
+    "test:check": "pnpm --filter \"@statewalker/site-astro...\" run build && vitest run --config vitest.browser.config.ts test-browser/check.browser.test.ts",
+    "test:packed": "pnpm --filter \"@statewalker/site-astro...\" run build && vitest run --config vitest.packed.config.ts"
   },
   "dependencies": {
     "@astrojs/markdown-satteri": "catalog:starlight",
