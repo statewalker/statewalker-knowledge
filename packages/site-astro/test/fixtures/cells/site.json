@@ -1,0 +1,4 @@
+{
+  "title": "Cells Fixture",
+  "nav": [{ "page": "live" }, { "page": "static" }, { "page": "broken" }]
+}

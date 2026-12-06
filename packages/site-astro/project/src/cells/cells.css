@@ -1,0 +1,13 @@
+/* The cells' own minimum: designs style the rest. */
+.sw-cell {
+  margin-block: 1rem;
+}
+.sw-cell--inline {
+  margin: 0;
+}
+.sw-cell pre {
+  white-space: pre-wrap;
+}
+.sw-cell--error {
+  color: var(--sl-color-red, #d00);
+}

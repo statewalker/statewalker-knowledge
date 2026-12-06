@@ -76,3 +76,13 @@ catalogs:
     astro: ^7.4.14
     "@astrojs/starlight": 0.43.2
     sharp: ^0.35.6
+    "@astrojs/markdown-satteri": ^0.4.10
+    satteri: ^0.11.6
+    vite: ^8.4.1
+    # The cells' transpiler and runtime; its standard library's packages, installed so cells run
+    # offline from the site's own bundle (the stdlib's esm.sh imports are mapped to them).
+    "@observablehq/notebook-kit": 2.12.0
+    "@observablehq/plot": ^0.6.19
+    "@observablehq/inputs": ^0.12.0
+    d3: ^7.9.2
+    htl: ^0.3.1

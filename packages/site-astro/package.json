@@ -32,17 +32,30 @@
     "build": "tsdown",
     "prepack": "pnpm run build",
     "test": "pnpm run build && vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:browser": "pnpm run build && vitest run --config vitest.browser.config.ts"
   },
   "dependencies": {
+    "@astrojs/markdown-satteri": "catalog:starlight",
     "@astrojs/starlight": "catalog:starlight",
+    "@observablehq/inputs": "catalog:starlight",
+    "@observablehq/notebook-kit": "catalog:starlight",
+    "@observablehq/plot": "catalog:starlight",
     "astro": "catalog:starlight",
+    "d3": "catalog:starlight",
+    "htl": "catalog:starlight",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "satteri": "catalog:starlight",
     "sharp": "catalog:starlight"
   },
   "devDependencies": {
     "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "playwright": "catalog:pinned",
     "tsdown": "catalog:",
     "typescript": "catalog:",
+    "vite": "catalog:starlight",
     "vitest": "catalog:"
   }
 }

@@ -1,0 +1,107 @@
+// biome-ignore-all lint/suspicious/noTemplateCurlyInString: these strings are Markdown prose holding `${…}` expressions
+import { describe, expect, it } from "vitest";
+import { isCellFence, PageCells } from "../src/cells/compile.ts";
+import { splitExpressions } from "../src/cells/scan.ts";
+import { esmShPackage } from "../src/cells/vite.ts";
+
+describe("cell fences", () => {
+  it("are fences of js, ts or tsx whose info string has `cell`", () => {
+    expect(isCellFence({ lang: "js", meta: "cell" })).toBe(true);
+    expect(isCellFence({ lang: "tsx", meta: "cell echo" })).toBe(true);
+    expect(isCellFence({ lang: "js", meta: null })).toBe(false);
+    expect(isCellFence({ lang: "js", meta: "title=x" })).toBe(false);
+    expect(isCellFence({ lang: "python", meta: "cell" })).toBe(false);
+  });
+
+  it("plan an echoed block without the cell words, and hidden outputs", () => {
+    const page = new PageCells("/s/content/a.md");
+    expect(page.add({ lang: "js", meta: "cell echo title=x", value: "1 + 1", line: 3 })).toEqual({
+      echo: true,
+      staticMeta: "title=x",
+      html: '<div class="sw-cell" data-cell="1"></div>',
+    });
+    expect(page.add({ lang: "js", meta: "cell hidden", value: "2", line: 9 })?.html).toContain(
+      " hidden",
+    );
+    expect(page.add({ lang: "js", meta: "", value: "3", line: 12 })).toBeUndefined();
+  });
+});
+
+describe("a page's module", () => {
+  const source = (code: string) => code.split("\n");
+
+  it("keeps each cell's source on its Markdown line", () => {
+    const page = new PageCells("/s/content/a.md");
+    // Fence opens on line 5: its source is on lines 6 and 7.
+    page.add({ lang: "js", meta: "cell", value: "const a = 1;\nthrow new Error('x');", line: 5 });
+    // An inline expression on line 12, an expression cell on line 20.
+    page.addInline("a + 1", 12);
+    page.add({ lang: "js", meta: "cell", value: "a * 2", line: 19 });
+    const lines = source(page.module("/kit/client.ts", "content/a.md").code);
+    expect(lines[5]).toBe("const a = 1;");
+    expect(lines[6]).toBe("throw new Error('x');");
+    expect(lines[11]).toBe("a + 1");
+    expect(lines[19]).toBe("a * 2");
+  });
+
+  it("maps every line to the same line of the Markdown file", () => {
+    const page = new PageCells("/s/content/a.md");
+    page.add({ lang: "js", meta: "cell", value: "1", line: 1 });
+    const { code, map } = page.module("/kit/client.ts", "content/a.md", "# md");
+    expect(map.sources).toEqual(["/s/content/a.md"]);
+    expect(map.sourcesContent).toEqual(["# md"]);
+    expect(map.mappings.split(";")).toHaveLength(code.split("\n").length);
+    expect(map.mappings.split(";").slice(0, 3)).toEqual(["AAAA", "AACA", "AACA"]);
+  });
+
+  it("resolves npm: imports to packages and relative imports from the Markdown folder", () => {
+    const page = new PageCells("/s/content/guides/a.md");
+    page.add({
+      lang: "js",
+      meta: "cell",
+      value: 'import * as d3 from "npm:d3";\nimport { x } from "../lib/x.ts";',
+      line: 1,
+    });
+    const { code } = page.module("/kit/client.ts", "content/guides/a.md");
+    expect(code).toContain('import("d3")');
+    expect(code).toContain('import("/s/content/lib/x.ts")');
+  });
+
+  it("keeps a cell the transpiler refuses, with its message", () => {
+    const page = new PageCells("/s/content/a.md");
+    page.add({ lang: "js", meta: "cell", value: "const = ;", line: 3 });
+    expect(page.module("/kit/client.ts", "content/a.md").code).toMatch(/line: 4, error: "/);
+  });
+});
+
+describe("${…} in prose", () => {
+  it("allows } inside the expression: objects, strings, templates, comments", () => {
+    const parts = splitExpressions('a ${ {x: "}"}.x } b ${`t${1}}`} c ${f(/* } */ 1)} d');
+    expect(parts?.filter((p) => "expr" in p).map((p) => ("expr" in p ? p.expr : ""))).toEqual([
+      '{x: "}"}.x',
+      "`t${1}}`",
+      "f(/* } */ 1)",
+    ]);
+    expect(parts?.filter((p) => "text" in p).map((p) => ("text" in p ? p.text : ""))).toEqual([
+      "a ",
+      " b ",
+      " c ",
+      " d",
+    ]);
+  });
+
+  it("leaves text without a closed expression alone", () => {
+    expect(splitExpressions("no expression")).toBeUndefined();
+    expect(splitExpressions("an open ${ never closed")).toBeUndefined();
+    expect(splitExpressions("an empty ${ } one")).toBeUndefined();
+  });
+});
+
+describe("esm.sh imports", () => {
+  it("name the installed package and path", () => {
+    expect(esmShPackage("https://esm.sh/d3@7.9.0")).toBe("d3");
+    expect(esmShPackage("https://esm.sh/@observablehq/plot@0.6/dist/x.js?bundle")).toBe(
+      "@observablehq/plot/dist/x.js",
+    );
+  });
+});

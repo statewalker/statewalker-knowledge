@@ -92,13 +92,25 @@ export function designContractPlugin(designName: string): StarlightPlugin {
   };
 }
 
-/** Behaviour every site gets, whatever its design: `kind: landing` front matter. */
-export function contentPlugin(landingEntrypoint: string): StarlightPlugin {
+/**
+ * Behaviour every site gets, whatever its design: per-page edit links and `kind: landing` (the
+ * route middleware), and the cells (the reserved `MarkdownContent` that boots them, their CSS).
+ * Runs after the design's plugin and its contract check.
+ */
+export function contentPlugin(options: {
+  landingEntrypoint: string;
+  markdownContent: string;
+  css: string[];
+}): StarlightPlugin {
   return {
     name: "@statewalker/site-astro/content",
     hooks: {
-      "config:setup"({ addRouteMiddleware }) {
-        addRouteMiddleware({ entrypoint: landingEntrypoint, order: "pre" });
+      "config:setup"({ addRouteMiddleware, updateConfig, config }) {
+        addRouteMiddleware({ entrypoint: options.landingEntrypoint, order: "pre" });
+        updateConfig({
+          components: { ...config.components, MarkdownContent: options.markdownContent },
+          customCss: [...options.css, ...(config.customCss ?? [])],
+        });
       },
     },
   };
