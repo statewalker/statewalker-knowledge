@@ -1,5 +1,11 @@
 # @statewalker/site-astro
 
+## 0.2.1
+
+### Patch Changes
+
+- 4153b2a: `sw-site check` serves `_redirects` before files, as the httpeers sites host does, and reports a page a redirect covers as `redirected` (statewalker/statewalker-knowledge#95).
+
 ## 0.2.0
 
 ### Minor Changes
