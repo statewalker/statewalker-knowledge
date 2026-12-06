@@ -4,6 +4,30 @@ import { isCellFence, PageCells } from "../src/cells/compile.ts";
 import { splitExpressions } from "../src/cells/scan.ts";
 import { esmShPackage } from "../src/cells/vite.ts";
 
+const B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+/** The source line (0-based) each generated line of a source map's `mappings` maps to. */
+function decodeLines(mappings: string): number[] {
+  let line = 0;
+  return mappings.split(";").map((segment) => {
+    const values: number[] = [];
+    let value = 0;
+    let shift = 0;
+    for (const ch of segment.split(",")[0] ?? "") {
+      const digit = B64.indexOf(ch);
+      value += (digit & 31) << shift;
+      if (digit & 32) shift += 5;
+      else {
+        values.push(value & 1 ? -(value >> 1) : value >> 1);
+        value = 0;
+        shift = 0;
+      }
+    }
+    line += values[2] ?? 0;
+    return line;
+  });
+}
+
 describe("cell fences", () => {
   it("are fences of js, ts or tsx whose info string has `cell`", () => {
     expect(isCellFence({ lang: "js", meta: "cell" })).toBe(true);
@@ -38,15 +62,45 @@ describe("a page's module", () => {
     page.addInline("a + 1", 12);
     page.add({ lang: "js", meta: "cell", value: "a * 2", line: 19 });
     const lines = source(page.module("/kit/client.ts", "content/a.md").code);
-    expect(lines[5]).toBe("const a = 1;");
-    expect(lines[6]).toBe("throw new Error('x');");
-    expect(lines[11]).toBe("a + 1");
-    expect(lines[19]).toBe("a * 2");
+    expect(lines[5]).toContain("const a = 1;");
+    expect(lines[6]).toContain("throw new Error('x');");
+    expect(lines[11]).toContain("a + 1");
+    expect(lines[19]).toContain("a * 2");
+  });
+
+  it("keeps cells on their lines when they sit close together", () => {
+    const page = new PageCells("/s/content/a.md");
+    // Fences back to back: lines 1-3 and 4-6, the second throwing on line 5.
+    page.add({ lang: "js", meta: "cell", value: "const a = 1;", line: 1 });
+    page.add({ lang: "js", meta: "cell", value: "throw new Error(a);", line: 4 });
+    // Two inline expressions on line 8, one on line 9.
+    page.addInline("a", 8);
+    page.addInline("a + 1", 8);
+    page.addInline("a * 2", 9);
+    const { code, map } = page.module("/kit/client.ts", "content/a.md");
+    const lines = source(code);
+    expect(lines[1]).toContain("const a = 1;");
+    expect(lines[4]).toContain("throw new Error(a);");
+    expect(lines[7]).toMatch(/\ba\b.*\ba \+ 1\b/);
+    expect(lines[8]).toContain("a * 2");
+    // Every generated line maps to the Markdown line it stands on.
+    expect(decodeLines(map.mappings).slice(0, 9)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8]);
+  });
+
+  it("maps a cell that cannot reach its line to its Markdown line", () => {
+    const page = new PageCells("/s/content/a.md");
+    // The comment sends the first cell's end to line 4, so the second cannot join line 3.
+    page.addInline("x // y", 3);
+    page.addInline("zz", 3);
+    const { code, map } = page.module("/kit/client.ts", "content/a.md");
+    const at = source(code).findIndex((l) => l.includes("zz"));
+    expect(at).toBeGreaterThan(2);
+    expect(decodeLines(map.mappings)[at]).toBe(2);
   });
 
   it("maps every line to the same line of the Markdown file", () => {
     const page = new PageCells("/s/content/a.md");
-    page.add({ lang: "js", meta: "cell", value: "1", line: 1 });
+    page.add({ lang: "js", meta: "cell", value: "1", line: 4 });
     const { code, map } = page.module("/kit/client.ts", "content/a.md", "# md");
     expect(map.sources).toEqual(["/s/content/a.md"]);
     expect(map.sourcesContent).toEqual(["# md"]);
