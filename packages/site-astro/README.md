@@ -160,6 +160,8 @@ The size is ${size}.
   (d3, Plot, Inputs, htl, React); the site's code by a relative path or `@site/...`; TS and TSX
   compiled by Vite. Notebook-kit's standard library is served from the installed packages, never
   from a CDN. Cells may start module Workers (`new Worker(new URL(...), { type: "module" })`).
+  htl, under Inputs, sets event handlers as element properties, so Inputs run under the site's
+  policy, which refuses inline handlers.
 - Errors show in place and in the console. Each page's cells are one module that keeps every
   cell on its Markdown line, so in `sw-site dev` an error's stack names the page and line
   (`content/guide.md.js:7`); a source map maps it in devtools and in builds.
@@ -226,7 +228,8 @@ Modules run in Node: a `.ts` file has its types stripped.
 
 `apiReference()` is a ready-made generator. It writes the reference of a repository's packages
 from their TypeScript exports:
-- one page per package, introduced by its README;
+- one page per package, introduced by its README, whose relative links go where they go in the
+  repository's own Markdown (a page, else the file on GitHub);
 - one page per exported class, interface, type, function and variable.
 
 ```ts
@@ -276,7 +279,8 @@ so a design's own inline scripts are covered too). WebAssembly may compile (`'wa
 Pagefind's search, and git's SHA-1 collision detection in the cells); `eval` and `new Function`
 may not. Styles may be inline, images and fonts may be `data:` URLs, workers `blob:` ones. A
 site that loads something from elsewhere names its host in `csp` (`https://` or `wss://`, no
-wildcard; keywords, nonces and bare schemes are refused). `headers` may not set the headers the
+wildcard; keywords, nonces and bare schemes are refused). `script-src` also takes `blob:`, for a
+site whose own code builds modules and imports them (a runtime loading a project's files). `headers` may not set the headers the
 kit sets (the policy, `X-Robots-Tag` and the other security headers).
 
 **Previews.** `sw-site build --preview` (and `check --preview`) builds a pull request's preview:
@@ -304,7 +308,7 @@ It reports these problems:
 | `cell` | a cell failed (`content/guide.md:12: Error: ...`, the line of the cell's first source line) |
 | `console` | a `console.error` that is not a cell's own error |
 | `csp` | the Content Security Policy refused something (`script-src refused eval at ...`) |
-| `privacy` | the site has a `privacy` page and this page does not link to it |
+| `privacy` | the site has a `privacy` page and this page does not link to it (not for HTML files served from `public/` or by a generator) |
 | `page-error` | an uncaught error, or a page that did not open |
 | `outside-request` | a request that leaves the site (refused, so the check never needs a network); the statistics script gets an empty script instead |
 | `failed-request` | a request to the site that failed or answered 400 or more |

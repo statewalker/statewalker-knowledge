@@ -8,6 +8,7 @@ import { createServer, type Server } from "node:http";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { Browser, BrowserContext, Page } from "playwright";
+import { generatedPublicDir } from "../generators.ts";
 import { buildSite, type SiteOptions } from "../index.ts";
 import { contentType } from "../mime.ts";
 import { readSiteConfig } from "../site-config.ts";
@@ -108,6 +109,11 @@ interface PageChecks {
   statistics?: string;
   /** The privacy page every page must link to. */
   privacy?: string;
+  /**
+   * HTML files the site serves as they are (its `public/` folder, its generators' served files):
+   * not the site's pages, so they need no privacy link.
+   */
+  served: Set<string>;
 }
 
 /** Opens one page and reports what went wrong on it. */
@@ -115,7 +121,7 @@ async function checkPage(
   context: BrowserContext,
   origin: string,
   path: string,
-  { hook, timeout, statistics, privacy }: PageChecks,
+  { hook, timeout, statistics, privacy, served }: PageChecks,
 ): Promise<Problem[]> {
   const problems: Problem[] = [];
   const add = (kind: Problem["kind"], message: string) =>
@@ -189,7 +195,7 @@ async function checkPage(
     );
     for (const e of cellErrors)
       add("cell", e.text.startsWith(e.at) || !e.at ? e.text : `${e.at}: ${e.text}`);
-    if (privacy) {
+    if (privacy && !served.has(path)) {
       const linked = await page.$$eval(
         "a[href]",
         (links, href) => links.some((a) => a.getAttribute("href") === href),
@@ -247,6 +253,11 @@ export async function checkSite(options: CheckOptions): Promise<CheckReport> {
     timeout,
     statistics: analyticsSrc(site, isPreviewBuild(rules)),
     privacy: site.privacy,
+    served: new Set(
+      [join(siteDir, "public"), generatedPublicDir(siteDir)].flatMap((dir) =>
+        existsSync(dir) ? htmlPages(dir) : [],
+      ),
+    ),
   };
   const { origin, server } = await serveStatic(outDir, rules);
   const browser = await launchChromium().catch((error) => {

@@ -3,7 +3,7 @@
 // `@statewalker/site-api-reference` turns its JSON into pages; TypeDoc runs on its own
 // TypeScript 6, kept in that package, never the projects' TypeScript.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { join, relative, resolve, sep } from "node:path";
 import type { GenerateContext, GenerateResult, Generator } from "../generators.ts";
 import type { NavItem } from "../site-config.ts";
 
@@ -54,9 +54,16 @@ export function apiReference(options: ApiReferenceOptions): Generator {
       const dir = resolve(repoRoot, path);
       const name: string = JSON.parse(readFileSync(join(dir, "package.json"), "utf8")).name;
       const slug = `${base}/${name.replace(/^@[^/]+\//, "")}`;
-      const pages = apiPages(await runTypedoc(dir), { base: slug });
+      const folderOf = (page: string) => join(contentDir, ...page.split("/"));
+      const pages = apiPages(await runTypedoc(dir), {
+        base: slug,
+        // A link to a package file, made relative to the page written here: the site's links
+        // then take it where the same link in the repository's Markdown goes.
+        fileLink: (file, page) =>
+          relative(folderOf(page), resolve(dir, file)).split(sep).map(encodeURIComponent).join("/"),
+      });
       for (const page of pages) {
-        const folder = join(contentDir, ...page.slug.split("/"));
+        const folder = folderOf(page.slug);
         mkdirSync(folder, { recursive: true });
         writeFileSync(
           join(folder, "index.md"),

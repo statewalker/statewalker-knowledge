@@ -97,11 +97,19 @@ export const CSP_DIRECTIVES = [
  * wildcard. Keywords (`'unsafe-inline'`, nonces), schemes (`https:`, `data:`) and `*` would undo
  * what the policy is for.
  */
+const HOST_SOURCE = /^(https|wss):\/\/[a-z0-9-]+(\.[a-z0-9-]+)+(:\d+)?(\/[^\s;,*'"]*)?$/i;
 const cspSource = z
   .string()
-  .regex(
-    /^(https|wss):\/\/[a-z0-9-]+(\.[a-z0-9-]+)+(:\d+)?(\/[^\s;,*'"]*)?$/i,
-    "expected an https:// or wss:// host, without a wildcard",
+  .regex(HOST_SOURCE, "expected an https:// or wss:// host, without a wildcard");
+/**
+ * Scripts may also come from `blob:` URLs: modules the site's own code builds and imports (a
+ * runtime loading a project's files). Only the page's own scripts can make one.
+ */
+const scriptSource = z
+  .string()
+  .refine(
+    (source) => source === "blob:" || HOST_SOURCE.test(source),
+    "expected blob:, or an https:// or wss:// host without a wildcard",
   );
 
 /** Headers the kit sets on every path (standard.ts): a site changes them through `csp`, never `headers`. */
@@ -228,7 +236,17 @@ export const siteConfigSchema = z
       )
       .optional(),
     /** Sources added to the Content Security Policy, by directive. */
-    csp: z.partialRecord(z.enum(CSP_DIRECTIVES), z.array(cspSource)).optional(),
+    csp: z
+      .object(
+        Object.fromEntries(
+          CSP_DIRECTIVES.map((name) => [
+            name,
+            z.array(name === "script-src" ? scriptSource : cspSource).optional(),
+          ]),
+        ) as Record<(typeof CSP_DIRECTIVES)[number], z.ZodOptional<z.ZodArray<z.ZodString>>>,
+      )
+      .strict()
+      .optional(),
     /** The site's social card: a file in `public/` (`card.png`) or an absolute URL. */
     image: z.string().min(1).optional(),
     /** Cookieless statistics from Umami: the site's website id; `src`, the script's URL. */
