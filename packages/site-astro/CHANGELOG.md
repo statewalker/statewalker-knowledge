@@ -1,5 +1,11 @@
 # @statewalker/site-astro
 
+## 0.2.2
+
+### Patch Changes
+
+- 00fffb9: A site that installs a package notebook-kit's standard library loads from esm.sh (jszip) builds again: what notebook-kit's folder cannot resolve comes from the site (statewalker/statewalker-knowledge#81).
+
 ## 0.2.1
 
 ### Patch Changes
