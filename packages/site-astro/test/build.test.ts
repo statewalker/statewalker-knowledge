@@ -144,6 +144,8 @@ describe("designs", () => {
       expect(html).toMatch(/<td data-label="Entry point"><code[^>]*>@x\/browser<\/code><\/td>/);
       // The phone layout ships with every design, not only the base one.
       expect(builtCss(out)).toContain("td[data-label]");
+      // Room for Expressive Code's always-visible copy button on touch screens.
+      expect(builtCss(out)).toMatch(/hover:\s*none[\s\S]*is-terminal/);
     } finally {
       site.done();
     }

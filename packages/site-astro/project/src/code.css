@@ -1,0 +1,11 @@
+/*
+ * Code blocks on touch screens (statewalker/statewalker-root#600). Expressive Code keeps its copy
+ * button always visible where there is no hover, 2.5rem square over the block's top right corner:
+ * in a block without a title bar it covers the end of the first two lines. Give such blocks room
+ * above the code for it. Blocks with a title or a terminal bar already hold it in the bar.
+ */
+@media (hover: none) {
+  .expressive-code .frame:not(.has-title):not(.is-terminal) pre {
+    padding-top: 2.5rem;
+  }
+}
