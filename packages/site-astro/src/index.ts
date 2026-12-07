@@ -45,6 +45,7 @@ const footer = join(projectDir, "src", "components", "Footer.astro");
 const cellsClient = join(projectDir, "src", "cells", "client.ts");
 const cellsCss = join(projectDir, "src", "cells", "cells.css");
 const tablesCss = join(projectDir, "src", "tables.css");
+const codeCss = join(projectDir, "src", "code.css");
 const markdownContent = join(projectDir, "src", "components", "MarkdownContent.astro");
 /** The same with starlight-blog's post parts: only for a site with a blog. */
 const blogMarkdownContent = join(projectDir, "src", "components", "BlogMarkdownContent.astro");
@@ -167,7 +168,7 @@ export async function siteAstroConfig() {
             seoEntrypoint,
             markdownContent: site.blog ? blogMarkdownContent : markdownContent,
             footer,
-            css: [cellsCss, tablesCss],
+            css: [cellsCss, tablesCss, codeCss],
           }),
           // After the kit's plugin: starlight-blog finds the kit's MarkdownContent and keeps it.
           ...(site.blog ? [blogPlugin(site.blog)] : []),
