@@ -98,7 +98,9 @@ describe("sw-site check", () => {
       expect(message("missing-anchor")).toContain("/live/#nowhere");
       expect(message("check-hook")).toContain("counted 6, not 3");
       expect(message("a11y")).toMatch(/^image-alt \(critical\): .*img/);
-      expect(message("phone-width")).toMatch(/^\d+px wide on a 360px screen: div\.wide-on-purpose$/);
+      expect(message("phone-width")).toMatch(
+        /^\d+px wide on a 360px screen: div\.wide-on-purpose$/,
+      );
       expect(message("redirected")).toBe("never served: _redirects sends it to /live/ (301)");
       // One line per problem on stdout: page, reason, message.
       expect(r.stdout).toMatch(/^\/throws\/ cell: .*boom on purpose/m);
