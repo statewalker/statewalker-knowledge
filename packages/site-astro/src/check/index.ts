@@ -267,7 +267,6 @@ async function checkPage(
 const isPreviewBuild = (rules: HostRules) =>
   /noindex/.test(rules.headersFor("/")["x-robots-tag"] ?? "");
 
-/** Builds (unless `build: false`), then checks every page of the site. */
 /**
  * Pages to open at once: two per core, at least four. A page mostly waits on its cells and on
  * the browser, so one per core leaves the cores idle (cellb.dev's 395 pages: 238 s with 4 lanes,
@@ -277,6 +276,7 @@ export function defaultConcurrency(cores = availableParallelism()): number {
   return Math.max(4, 2 * cores);
 }
 
+/** Builds (unless `build: false`), then checks every page of the site. */
 export async function checkSite(options: CheckOptions): Promise<CheckReport> {
   const siteDir = resolve(options.siteDir);
   const site = readSiteConfig(siteDir);
