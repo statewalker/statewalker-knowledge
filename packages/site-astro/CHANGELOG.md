@@ -1,5 +1,12 @@
 # @statewalker/site-astro
 
+## 0.2.4
+
+### Patch Changes
+
+- 04fd1de: Code blocks on touch screens leave room above the code for the copy button, which no longer covers the first lines.
+- 31abb56: Tables read on phones: below 40rem each row is a block, each cell under its column's header, under every design.
+
 ## 0.2.3
 
 ### Patch Changes
