@@ -282,7 +282,8 @@ SEO and privacy) without any page asking for it.
   `Referrer-Policy`, `Cross-Origin-Opener-Policy`, `Permissions-Policy`), Astro's bundles a
   year-long cache, then the site's own `headers`.
 - **`_redirects`** from `redirects`.
-- **Statistics.** With `analytics`, every page loads Umami's script (no cookies, no banner), and
+- **Statistics.** With `analytics`, every page loads Umami's script (no cookies, no banner;
+  with `url`, Umami counts visits on that host only, so a dev server or a copy counts none), and
   every footer links to `privacy`. A design that replaces Starlight's `Footer` renders that link
   itself: `sw-site check` fails a page without it.
 
