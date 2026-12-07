@@ -174,10 +174,10 @@ The size is ${size}.
 
 A Markdown table with a header reads on every screen, whatever the design. Below 40rem each row
 becomes a bordered block, each cell under its column's header (the kit labels every body cell
-with its header, `data-label`). On wider screens the table fits the column, cells wrap between
-words, and the header row sticks below the top bar while the table's body is in view. A table
-without header text keeps Starlight's layout, a box that scrolls sideways, which a keyboard can
-reach (`tabindex="0"`).
+with its header, `data-label`). From 64rem the table fits the column, cells wrap between words,
+and the header row sticks below the top bar while the table's body is in view. In between, and
+for a table without header text, it keeps Starlight's layout: a box that scrolls sideways, which
+a keyboard can reach (`tabindex="0"`).
 
 ## Repository files
 

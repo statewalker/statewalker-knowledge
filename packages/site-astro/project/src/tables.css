@@ -44,11 +44,13 @@
 }
 
 /*
- * Wider screens: a table with a header is part of the page, not a scroll box of its own (Starlight
+ * Wide screens: a table with a header is part of the page, not a scroll box of its own (Starlight
  * makes every table `display: block; overflow: auto`), so its header row sticks below the site's
- * top bar while the table's body is in view. Its cells wrap between words to fit the column.
+ * top bar while the table's body is in view; its cells wrap between words. Between phones and
+ * 64rem the column is too narrow to be sure the longest words fit, so the table stays Starlight's
+ * box, scrolled sideways (`tabindex="0"`: src/tables.ts).
  */
-@media (min-width: 40.0625rem) {
+@media (min-width: 64rem) {
   .sl-markdown-content table:has(td[data-label]) {
     display: table;
     width: 100%;

@@ -141,10 +141,8 @@ describe("designs", () => {
       ).outDir;
       const html = read(join(out, "tables/index.html"));
       expect(html).toContain('<td data-label="Host">browser</td>');
-      // A labelled table fits the column (no scroll box); one without header text scrolls in its
-      // own box, which the keyboard reaches.
-      expect(html).toMatch(/<table>\s*<thead>\s*<tr>\s*<th>Host/);
-      expect(html.match(/<table tabindex="0">/g)?.length).toBe(1);
+      // Below 64rem every table may scroll sideways in its box: the keyboard reaches each.
+      expect(html.match(/<table tabindex="0">/g)?.length).toBe(2);
       expect(html).toMatch(/<td data-label="Entry point"><code[^>]*>@x\/browser<\/code><\/td>/);
       // The phone layout ships with every design, not only the base one.
       expect(builtCss(out)).toContain("td[data-label]");
