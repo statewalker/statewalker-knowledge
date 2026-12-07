@@ -170,11 +170,14 @@ The size is ${size}.
   cell on its Markdown line, so in `sw-site dev` an error's stack names the page and line
   (`content/guide.md.js:7`); a source map maps it in devtools and in builds.
 
-## Tables on phones
+## Tables
 
-Below 40rem a Markdown table becomes one bordered block per row, each cell under its column's
-header: the kit labels every body cell with its header (`data-label`) and loads the layout on every
-page, whatever the design. A table without header text keeps its normal layout.
+A Markdown table with a header reads on every screen, whatever the design. Below 40rem each row
+becomes a bordered block, each cell under its column's header (the kit labels every body cell
+with its header, `data-label`). On wider screens the table fits the column, cells wrap between
+words, and the header row sticks below the top bar while the table's body is in view. A table
+without header text keeps Starlight's layout, a box that scrolls sideways, which a keyboard can
+reach (`tabindex="0"`).
 
 ## Repository files
 

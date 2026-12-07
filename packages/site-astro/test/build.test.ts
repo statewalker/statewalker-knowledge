@@ -130,7 +130,7 @@ describe("designs", () => {
     try {
       writeFileSync(
         join(site.dir, "content", "tables.md"),
-        "# Tables\n\n| Host | Entry point |\n|---|---|\n| browser | `@x/browser` |\n",
+        "# Tables\n\n| Host | Entry point |\n|---|---|\n| browser | `@x/browser` |\n\n|  |  |\n|---|---|\n| a | b |\n",
       );
       const out = (
         await buildSite({
@@ -141,8 +141,10 @@ describe("designs", () => {
       ).outDir;
       const html = read(join(out, "tables/index.html"));
       expect(html).toContain('<td data-label="Host">browser</td>');
-      // A wide table scrolls in its own box: the keyboard reaches it.
-      expect(html).toMatch(/<table tabindex="0">/);
+      // A labelled table fits the column (no scroll box); one without header text scrolls in its
+      // own box, which the keyboard reaches.
+      expect(html).toMatch(/<table>\s*<thead>\s*<tr>\s*<th>Host/);
+      expect(html.match(/<table tabindex="0">/g)?.length).toBe(1);
       expect(html).toMatch(/<td data-label="Entry point"><code[^>]*>@x\/browser<\/code><\/td>/);
       // The phone layout ships with every design, not only the base one.
       expect(builtCss(out)).toContain("td[data-label]");

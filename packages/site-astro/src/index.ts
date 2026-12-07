@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import starlight from "@astrojs/starlight";
 import type { AstroInlineConfig } from "astro";
 import { blogPlugin, blogPostsById, blogPrefix } from "./blog.ts";
+import { freshCache, renderFingerprint } from "./cache.ts";
 import { observableCells } from "./cells/index.ts";
 import { BASE_DESIGN, loadDesign, resolveDesign } from "./design.ts";
 import { generatedPublic } from "./generated-public.ts";
@@ -97,6 +98,10 @@ function envOptions(): SiteOptions {
 }
 
 /** The Astro configuration of the site named by `SITE_DIR`: the kit's `astro.config.mjs`. */
+/** The kit's own version, from its package.json (beside `src/` and `dist/`). */
+const kitVersion = () =>
+  JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version as string;
+
 export async function siteAstroConfig() {
   const { siteDir, design: override, outDir, preview = false } = envOptions();
   const config = readSiteConfig(siteDir);
@@ -128,6 +133,10 @@ export async function siteAstroConfig() {
   process.env.SITE_BLOG_PREFIX = site.blog ? blogPrefix(site.blog) : "";
   // A blog's pages render differently (its schema, the cells' code kept for the feed).
   const cacheDir = join(siteDir, ".cache", `astro-${design.key}${site.blog ? "-blog" : ""}`);
+  freshCache(
+    cacheDir,
+    renderFingerprint(kitVersion(), design.path === BASE_DESIGN ? undefined : design.path),
+  );
   return {
     site: site.url,
     // The site's own files; the generators' are served beside them (generatedPublic).

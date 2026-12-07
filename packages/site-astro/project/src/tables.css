@@ -42,3 +42,27 @@
     font-weight: 600;
   }
 }
+
+/*
+ * Wider screens: a table with a header is part of the page, not a scroll box of its own (Starlight
+ * makes every table `display: block; overflow: auto`), so its header row sticks below the site's
+ * top bar while the table's body is in view. Its cells wrap between words to fit the column.
+ */
+@media (min-width: 40.0625rem) {
+  .sl-markdown-content table:has(td[data-label]) {
+    display: table;
+    width: 100%;
+    overflow: visible;
+  }
+  .sl-markdown-content table:has(td[data-label]) th {
+    position: sticky;
+    top: var(--sl-nav-height, 3.5rem);
+    z-index: 1;
+    background: var(--background, var(--sl-color-bg));
+  }
+  /* A column keeps its longest word (`break-word`, not `anywhere`, which lets the table squeeze a
+     column until names break mid-word). */
+  .sl-markdown-content table:has(td[data-label]) :is(td, td code) {
+    overflow-wrap: break-word;
+  }
+}
