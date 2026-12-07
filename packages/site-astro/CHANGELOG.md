@@ -1,5 +1,11 @@
 # @statewalker/site-astro
 
+## 0.3.1
+
+### Patch Changes
+
+- ffaa882: The Umami script names the site's host (`data-domains`, from `url`), so visits are counted on the published site only: a dev server, a local build or a copy of the site counts none.
+
 ## 0.3.0
 
 ### Minor Changes
