@@ -340,7 +340,8 @@ It prints one line per problem (`/guide/ cell: content/guide.md:12: Error: boom`
 if there is any. `--report <file>` writes the report as JSON:
 `{ ok, pages: ["/", ...], problems: [{ page, kind, message }] }`. `--no-build` checks what
 `--out` already holds, `--preview` builds and checks a preview, `--no-a11y` skips the
-accessibility and phone-width checks, and `--timeout <ms>` bounds each page (default 30 s). The
+accessibility and phone-width checks, `--timeout <ms>` bounds each page (default 30 s), and `--concurrency <n>` sets how many
+pages are checked at once (default two per core, at least 4: pages mostly wait on their cells). The
 axe-core version is pinned: a newer one may find more, so it moves in a release of its own. HTML
 files served as they are (from `public/` or a generator) are a project's own pages and get no
 accessibility check.

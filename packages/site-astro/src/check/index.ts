@@ -6,6 +6,7 @@
 // rules, light and dark) and whether it fits a phone's width.
 import { createReadStream, existsSync } from "node:fs";
 import { createServer, type Server } from "node:http";
+import { availableParallelism } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { Browser, BrowserContext, Page } from "playwright";
@@ -53,7 +54,7 @@ export interface CheckOptions
   build?: boolean;
   /** How long a page may take to load and run its cells, in ms (default 30 000). */
   timeout?: number;
-  /** Pages open at once (default 4). */
+  /** Pages open at once (default: two per core, at least four; `defaultConcurrency`). */
   concurrency?: number;
   /** Check each page's accessibility and phone width (default `true`). */
   a11y?: boolean;
@@ -267,11 +268,23 @@ const isPreviewBuild = (rules: HostRules) =>
   /noindex/.test(rules.headersFor("/")["x-robots-tag"] ?? "");
 
 /** Builds (unless `build: false`), then checks every page of the site. */
+/**
+ * Pages to open at once: two per core, at least four. A page mostly waits on its cells and on
+ * the browser, so one per core leaves the cores idle (cellb.dev's 395 pages: 238 s with 4 lanes,
+ * 182 s with 8 on 4 cores, no faster with more).
+ */
+export function defaultConcurrency(cores = availableParallelism()): number {
+  return Math.max(4, 2 * cores);
+}
+
 export async function checkSite(options: CheckOptions): Promise<CheckReport> {
   const siteDir = resolve(options.siteDir);
   const site = readSiteConfig(siteDir);
   const timeout = options.timeout ?? 30_000;
   if (!(timeout > 0)) throw new CheckError("--timeout must be a positive number of milliseconds");
+  const concurrency = options.concurrency ?? defaultConcurrency();
+  if (!(Number.isInteger(concurrency) && concurrency > 0))
+    throw new CheckError("--concurrency must be a positive whole number");
   let outDir = options.outDir ? resolve(options.outDir) : join(siteDir, "dist");
   if (options.build !== false) outDir = (await buildSite({ ...options, siteDir })).outDir;
   else if (!existsSync(outDir))
@@ -324,7 +337,7 @@ export async function checkSite(options: CheckOptions): Promise<CheckReport> {
         options.onPage?.(path, found);
       }
     };
-    await Promise.all(Array.from({ length: Math.max(1, options.concurrency ?? 4) }, lane));
+    await Promise.all(Array.from({ length: concurrency }, lane));
   } finally {
     await browser.close();
     server.close();
