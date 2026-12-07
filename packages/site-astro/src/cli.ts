@@ -17,6 +17,7 @@ check: builds, then opens every page in Chromium; exits 1 on any problem.
   --no-a11y             skip the accessibility and phone-width checks
   --report <file>       write the report as JSON
   --timeout <ms>        how long a page may take to run its cells (default 30000)
+  --concurrency <n>     pages checked at once (default: two per core, at least 4)
 `;
 
 const { positionals, values } = parseArgs({
@@ -31,6 +32,7 @@ const { positionals, values } = parseArgs({
     a11y: { type: "boolean", default: true },
     report: { type: "string" },
     timeout: { type: "string" },
+    concurrency: { type: "string" },
     preview: { type: "boolean" },
   },
   allowNegative: true,
@@ -49,6 +51,7 @@ async function check(options: {
     build: values.build,
     a11y: values.a11y,
     timeout: values.timeout ? Number(values.timeout) : undefined,
+    concurrency: values.concurrency ? Number(values.concurrency) : undefined,
   });
   if (values.report) writeFileSync(values.report, `${JSON.stringify(report, null, 2)}\n`);
   for (const p of report.problems) console.log(`${p.page || "(site)"} ${p.kind}: ${p.message}`);
