@@ -1,7 +1,9 @@
 // Tables on phones (statewalker/statewalker-root#600): a wide Markdown table squeezes its last
 // columns to a sliver at 390 px. This Sätteri hast plugin gives every body cell its column's
 // header as `data-label`; the design's CSS stacks each row on narrow screens and shows the label
-// before each cell, so the table reads as one labelled block per row.
+// before each cell, so the table reads as one labelled block per row. Wider screens scroll a wide
+// table inside its own box (Starlight's `overflow: auto`): `tabindex="0"` lets a keyboard reach and
+// scroll it (WCAG 2.1.1, axe's scrollable-region-focusable).
 import { isSatteriProcessor } from "@astrojs/markdown-satteri";
 import type { AstroIntegration } from "astro";
 import type { HastPluginEntry, HastVisitorContext } from "satteri";
@@ -35,7 +37,10 @@ export const tableLabels: HastPluginEntry = () => ({
   name: "@statewalker/site-astro/tables",
   element: {
     filter: ["table"],
-    visit: (node, ctx) => labelTableCells(node as unknown as Element, ctx),
+    visit: (node, ctx) => {
+      ctx.setProperty(node, "tabIndex", 0);
+      labelTableCells(node as unknown as Element, ctx);
+    },
   },
 });
 

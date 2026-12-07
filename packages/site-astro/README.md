@@ -310,7 +310,10 @@ build fails naming the `site.json` field to use instead.
   Policy included, on every answer, and its `_redirects` before any file), opens every page in Chromium, waits
   for its cells, then runs the site's own `check` module, if `site.json` names one. Each page
   opens in a browser context of its own, as a first visit: no storage, OPFS files or service
-  workers another page left.
+  workers another page left;
+- once the page's actions ran, checks it with [axe-core](https://github.com/dequelabs/axe-core)'s
+  WCAG 2.2 A and AA rules in its light and its dark color scheme, then checks it fits a 360px
+  phone screen.
 
 It reports these problems:
 
@@ -326,12 +329,17 @@ It reports these problems:
 | `failed-request` | a request to the site that failed or answered 400 or more |
 | `check-hook` | the site's `check` module threw on the page |
 | `redirected` | a `redirects` pattern covers the page, so the host never serves it (the page is not opened) |
+| `a11y` | an axe rule fails: once per rule and page, with its first elements, the schemes it fails in and axe's explanation (`color-contrast (serious, dark only): ...: form > button (... contrast of 3.02 ...)`) |
+| `phone-width` | the page is wider than a 360px screen, with the outermost elements past its edge that no scrolling box holds |
 
 It prints one line per problem (`/guide/ cell: content/guide.md:12: Error: boom`) and exits 1
 if there is any. `--report <file>` writes the report as JSON:
 `{ ok, pages: ["/", ...], problems: [{ page, kind, message }] }`. `--no-build` checks what
-`--out` already holds, `--preview` builds and checks a preview, and `--timeout <ms>` bounds each
-page (default 30 s).
+`--out` already holds, `--preview` builds and checks a preview, `--no-a11y` skips the
+accessibility and phone-width checks, and `--timeout <ms>` bounds each page (default 30 s). The
+axe-core version is pinned: a newer one may find more, so it moves in a release of its own. HTML
+files served as they are (from `public/` or a generator) are a project's own pages and get no
+accessibility check.
 
 A site's `check` module does what its pages ask a reader to do, such as pressing a page's own
 buttons (the `run` cells' Run buttons the check presses itself).
@@ -350,7 +358,9 @@ export default async function check({ page, path }: CheckContext) {
 
 A page that fails on purpose (an example that aborts a worker) says so from the module:
 `expect("console", /aborted its isolate/)` or `expect("page-error", "self-destruct")` (a RegExp,
-or text the message contains) drops those problems for that page, and only those.
+or text the message contains) drops those problems for that page, and only those. A known
+accessibility finding the site cannot fix yet is declared the same way, as `a11y` or
+`phone-width`, best with its issue's link beside it.
 
 The module runs in Node (a `.ts` file has its types stripped). Chromium comes from Playwright:
 `npx playwright install chromium` once per machine; CI runs

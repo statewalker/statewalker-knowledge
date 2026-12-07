@@ -141,6 +141,8 @@ describe("designs", () => {
       ).outDir;
       const html = read(join(out, "tables/index.html"));
       expect(html).toContain('<td data-label="Host">browser</td>');
+      // A wide table scrolls in its own box: the keyboard reaches it.
+      expect(html).toMatch(/<table tabindex="0">/);
       expect(html).toMatch(/<td data-label="Entry point"><code[^>]*>@x\/browser<\/code><\/td>/);
       // The phone layout ships with every design, not only the base one.
       expect(builtCss(out)).toContain("td[data-label]");

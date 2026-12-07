@@ -9,3 +9,11 @@
     padding-top: 2.5rem;
   }
 }
+
+/*
+ * Inline code holds long unbroken names (API types, paths): it wraps anywhere rather than widen
+ * the page past a phone's screen (statewalker/statewalker-root#600).
+ */
+.sl-markdown-content :not(pre) > code {
+  overflow-wrap: anywhere;
+}

@@ -14,6 +14,7 @@ const USAGE = `Usage: sw-site <dev|build|check|preview> [site folder] [options]
 
 check: builds, then opens every page in Chromium; exits 1 on any problem.
   --no-build            check what --out already holds
+  --no-a11y             skip the accessibility and phone-width checks
   --report <file>       write the report as JSON
   --timeout <ms>        how long a page may take to run its cells (default 30000)
 `;
@@ -27,6 +28,7 @@ const { positionals, values } = parseArgs({
     host: { type: "string" },
     help: { type: "boolean", short: "h" },
     build: { type: "boolean", default: true },
+    a11y: { type: "boolean", default: true },
     report: { type: "string" },
     timeout: { type: "string" },
     preview: { type: "boolean" },
@@ -45,6 +47,7 @@ async function check(options: {
   const report = await checkSite({
     ...options,
     build: values.build,
+    a11y: values.a11y,
     timeout: values.timeout ? Number(values.timeout) : undefined,
   });
   if (values.report) writeFileSync(values.report, `${JSON.stringify(report, null, 2)}\n`);

@@ -33,3 +33,11 @@
   cursor: default;
   opacity: 0.7;
 }
+/*
+ * Observable Inputs' buttons inherit the page's text color (`color: inherit`) on the browser's own
+ * button face: light text on a mid-gray face in dark pages (3:1). The system pair reads in both
+ * schemes; a design that styles the buttons overrides it (statewalker/statewalker-root#600).
+ */
+.sw-cell form button {
+  color: ButtonText;
+}
