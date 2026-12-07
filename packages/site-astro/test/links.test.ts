@@ -80,7 +80,16 @@ describe("relative links in raw HTML", () => {
 describe("an API page's HTML in Markdown", () => {
   it("is one line, with code blocks' newlines kept as character references", () => {
     expect(oneLineHtml("<h2>A</h2>\n\n<p>b\nc</p>\n<pre><code>x\n\ny</code></pre>\n")).toBe(
-      "<h2>A</h2> <p>b c</p> <pre><code>x&#10;&#10;y</code></pre>",
+      '<h2>A</h2> <p>b c</p> <pre tabindex="0"><code>x&#10;&#10;y</code></pre>',
+    );
+  });
+
+  it("lets a keyboard reach each code block, which scrolls (statewalker/statewalker-root#600)", () => {
+    expect(oneLineHtml('<pre class="api-signature"><code>a</code></pre>')).toBe(
+      '<pre tabindex="0" class="api-signature"><code>a</code></pre>',
+    );
+    expect(oneLineHtml('<pre tabindex="-1"><code>a</code></pre>')).toBe(
+      '<pre tabindex="-1"><code>a</code></pre>',
     );
   });
 });

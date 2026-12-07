@@ -17,3 +17,8 @@
 .sl-markdown-content :not(pre) > code {
   overflow-wrap: anywhere;
 }
+
+/* A `<pre>` Expressive Code does not frame (API signatures, generated READMEs) scrolls in its box. */
+.sl-markdown-content pre {
+  overflow-x: auto;
+}
