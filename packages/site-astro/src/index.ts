@@ -21,6 +21,7 @@ import { pageSources, pageUrl, sitePages } from "./pages.ts";
 import { readSiteConfig } from "./site-config.ts";
 import { checkKitFiles, imageUrl, standardOutputs } from "./standard.ts";
 import { contentPlugin, designContractPlugin, editBaseUrl, starlightOptions } from "./starlight.ts";
+import { phoneTables } from "./tables.ts";
 
 export * from "./blog.ts";
 export * from "./cells/index.ts";
@@ -43,6 +44,7 @@ const footer = join(projectDir, "src", "components", "Footer.astro");
 /** The cells' browser side: compiled by Vite with the site. */
 const cellsClient = join(projectDir, "src", "cells", "client.ts");
 const cellsCss = join(projectDir, "src", "cells", "cells.css");
+const tablesCss = join(projectDir, "src", "tables.css");
 const markdownContent = join(projectDir, "src", "components", "MarkdownContent.astro");
 /** The same with starlight-blog's post parts: only for a site with a blog. */
 const blogMarkdownContent = join(projectDir, "src", "components", "BlogMarkdownContent.astro");
@@ -165,7 +167,7 @@ export async function siteAstroConfig() {
             seoEntrypoint,
             markdownContent: site.blog ? blogMarkdownContent : markdownContent,
             footer,
-            css: [cellsCss],
+            css: [cellsCss, tablesCss],
           }),
           // After the kit's plugin: starlight-blog finds the kit's MarkdownContent and keeps it.
           ...(site.blog ? [blogPlugin(site.blog)] : []),
@@ -181,6 +183,7 @@ export async function siteAstroConfig() {
         repoRoot,
       }),
       generatedPublic({ siteDir, dir: generatedPublicDir(siteDir) }),
+      phoneTables(),
       repoLinks({
         pages: new Map([...pages.values()].map((p) => [p.file, pageUrl(p.id)])),
         repoRoot,

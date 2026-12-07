@@ -170,6 +170,12 @@ The size is ${size}.
   cell on its Markdown line, so in `sw-site dev` an error's stack names the page and line
   (`content/guide.md.js:7`); a source map maps it in devtools and in builds.
 
+## Tables on phones
+
+Below 40rem a Markdown table becomes one bordered block per row, each cell under its column's
+header: the kit labels every body cell with its header (`data-label`) and loads the layout on every
+page, whatever the design. A table without header text keeps its normal layout.
+
 ## Repository files
 
 `files` and `sources` render Markdown that lives elsewhere in the repository, in place: it is

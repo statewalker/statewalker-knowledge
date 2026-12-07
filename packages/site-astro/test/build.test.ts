@@ -125,6 +125,30 @@ describe("designs", () => {
     }
   });
 
+  it("labels table cells for phones, under any design (statewalker/statewalker-root#600)", async () => {
+    const site = copyFixture("basic");
+    try {
+      writeFileSync(
+        join(site.dir, "content", "tables.md"),
+        "# Tables\n\n| Host | Entry point |\n|---|---|\n| browser | `@x/browser` |\n",
+      );
+      const out = (
+        await buildSite({
+          siteDir: site.dir,
+          design: join(fixtures, "designs/stripes"),
+          logLevel: "error",
+        })
+      ).outDir;
+      const html = read(join(out, "tables/index.html"));
+      expect(html).toContain('<td data-label="Host">browser</td>');
+      expect(html).toMatch(/<td data-label="Entry point"><code[^>]*>@x\/browser<\/code><\/td>/);
+      // The phone layout ships with every design, not only the base one.
+      expect(builtCss(out)).toContain("td[data-label]");
+    } finally {
+      site.done();
+    }
+  });
+
   it("uses the site's own design/ folder when site.json names none", async () => {
     const site = copyFixture("basic");
     try {
