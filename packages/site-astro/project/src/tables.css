@@ -48,15 +48,16 @@
  * makes every table `display: block; overflow: auto`), so its header row sticks below the site's
  * top bar while the table's body is in view; its cells wrap between words. Between phones and
  * 64rem the column is too narrow to be sure the longest words fit, so the table stays Starlight's
- * box, scrolled sideways (`tabindex="0"`: src/tables.ts).
+ * box, scrolled sideways (`tabindex="0"`: src/tables.ts), and so does a wider table whose longest
+ * words do not fit the column (`sw-table-overflows`, set by the page script in src/tables.ts).
  */
 @media (min-width: 64rem) {
-  .sl-markdown-content table:has(td[data-label]) {
+  .sl-markdown-content table:has(td[data-label]):not(.sw-table-overflows) {
     display: table;
     width: 100%;
     overflow: visible;
   }
-  .sl-markdown-content table:has(td[data-label]) th {
+  .sl-markdown-content table:has(td[data-label]):not(.sw-table-overflows) th {
     position: sticky;
     top: var(--sl-nav-height, 3.5rem);
     z-index: 1;
@@ -64,7 +65,7 @@
   }
   /* A column keeps its longest word (`break-word`, not `anywhere`, which lets the table squeeze a
      column until names break mid-word). */
-  .sl-markdown-content table:has(td[data-label]) :is(td, td code) {
+  .sl-markdown-content table:has(td[data-label]):not(.sw-table-overflows) :is(td, td code) {
     overflow-wrap: break-word;
   }
 }

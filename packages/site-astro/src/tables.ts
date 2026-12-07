@@ -34,6 +34,23 @@ export function labelTableCells(table: Readonly<Element>, ctx: HastVisitorContex
       });
 }
 
+/**
+ * Wide screens: a labelled table fits the column (tables.css) only if its longest words do; CSS
+ * cannot tell, so this page script marks one that does not (`sw-table-overflows`), and it stays a
+ * box that scrolls sideways. Run at load, once fonts are in, and on resize.
+ */
+export const TABLE_FIT_SCRIPT = `(() => {
+  const fit = () => {
+    for (const t of document.querySelectorAll(".sl-markdown-content table")) {
+      t.classList.remove("sw-table-overflows");
+      if (t.scrollWidth > t.parentElement.clientWidth + 1) t.classList.add("sw-table-overflows");
+    }
+  };
+  addEventListener("DOMContentLoaded", fit);
+  addEventListener("resize", fit);
+  document.fonts?.ready.then(fit);
+})();`;
+
 export const tableLabels: HastPluginEntry = () => ({
   name: "@statewalker/site-astro/tables",
   element: {

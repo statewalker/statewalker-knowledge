@@ -4,6 +4,7 @@ import type { StarlightPlugin, StarlightUserConfig } from "@astrojs/starlight/ty
 import { pageId } from "./pages.ts";
 import type { NavItem, SiteConfig } from "./site-config.ts";
 import { standardHead } from "./standard.ts";
+import { TABLE_FIT_SCRIPT } from "./tables.ts";
 
 type SidebarItem = NonNullable<StarlightUserConfig["sidebar"]>[number];
 
@@ -63,7 +64,7 @@ export function starlightOptions(
   return {
     title: site.title,
     description: site.description,
-    head: standardHead(site, preview),
+    head: [...standardHead(site, preview), { tag: "script", content: TABLE_FIT_SCRIPT }],
     ...(site.repo
       ? {
           social: [{ icon: "github", label: "GitHub", href: `https://github.com/${site.repo}` }],

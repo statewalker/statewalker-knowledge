@@ -143,6 +143,8 @@ describe("designs", () => {
       expect(html).toContain('<td data-label="Host">browser</td>');
       // Below 64rem every table may scroll sideways in its box: the keyboard reaches each.
       expect(html.match(/<table tabindex="0">/g)?.length).toBe(2);
+      // A wide table whose words do not fit is marked by the page script, and stays a scroll box.
+      expect(html).toContain("sw-table-overflows");
       expect(html).toMatch(/<td data-label="Entry point"><code[^>]*>@x\/browser<\/code><\/td>/);
       // The phone layout ships with every design, not only the base one.
       expect(builtCss(out)).toContain("td[data-label]");
