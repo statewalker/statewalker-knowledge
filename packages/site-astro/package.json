@@ -1,6 +1,6 @@
 {
   "name": "@statewalker/site-astro",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "private": false,
   "type": "module",
   "description": "Builds a project's site folder (site.json and Markdown) into a static site with Astro + Starlight, under the site's own design.",
