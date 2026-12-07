@@ -17,7 +17,9 @@ export interface Problem {
     | "check-hook"
     | "csp"
     | "privacy"
-    | "redirected";
+    | "redirected"
+    | "a11y"
+    | "phone-width";
   message: string;
 }
 

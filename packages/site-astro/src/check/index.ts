@@ -2,7 +2,8 @@
 // serves it (`_headers`, its Content Security Policy included, and `_redirects`), wait for its
 // cells, run the site's own page actions (`site.json` `check`), and report each cell error,
 // console error, CSP violation, uncaught error, request that leaves the site or fails, hook
-// failure, and page without the privacy link.
+// failure, and page without the privacy link; then its accessibility (axe-core's WCAG A and AA
+// rules, light and dark) and whether it fits a phone's width.
 import { createReadStream, existsSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { join, resolve } from "node:path";
@@ -13,6 +14,7 @@ import { buildSite, type SiteOptions } from "../index.ts";
 import { contentType } from "../mime.ts";
 import { readSiteConfig } from "../site-config.ts";
 import { analyticsSrc } from "../standard.ts";
+import { checkAccessibility } from "./a11y.ts";
 import { answerFor, type HostRules, hostRules } from "./host.ts";
 import { checkLinks, fileOf, htmlPages, type Problem } from "./links.ts";
 
@@ -34,14 +36,14 @@ export interface CheckContext {
   url: string;
   /**
    * Declares a problem this page has on purpose (an example that aborts a worker): a `console`
-   * error or an uncaught `page-error` whose message contains `message` (a string) or matches it
-   * (a RegExp) is not reported.
+   * error, an uncaught `page-error`, an `a11y` finding or a `phone-width` one whose message
+   * contains `message` (a string) or matches it (a RegExp) is not reported.
    */
   expect(kind: ExpectedKind, message: string | RegExp): void;
 }
 
 /** The problems a page may declare it has on purpose. */
-export type ExpectedKind = "console" | "page-error";
+export type ExpectedKind = "console" | "page-error" | "a11y" | "phone-width";
 
 export type CheckHook = (context: CheckContext) => unknown;
 
@@ -53,6 +55,8 @@ export interface CheckOptions
   timeout?: number;
   /** Pages open at once (default 4). */
   concurrency?: number;
+  /** Check each page's accessibility and phone width (default `true`). */
+  a11y?: boolean;
   /** Called with each page as it is checked. */
   onPage?: (path: string, problems: Problem[]) => void;
 }
@@ -122,6 +126,7 @@ interface PageChecks {
    * not the site's pages, so they need no privacy link.
    */
   served: Set<string>;
+  a11y: boolean;
 }
 
 /**
@@ -132,7 +137,7 @@ async function checkPage(
   browser: Browser,
   origin: string,
   path: string,
-  { hook, timeout, statistics, privacy, served }: PageChecks,
+  { hook, timeout, statistics, privacy, served, a11y }: PageChecks,
 ): Promise<Problem[]> {
   const problems: Problem[] = [];
   const add = (kind: Problem["kind"], message: string) =>
@@ -237,6 +242,8 @@ async function checkPage(
         add("check-hook", String((error as Error)?.message ?? error));
       }
     }
+    // Files the site serves as they are are a project's own pages, not the site's.
+    if (a11y && !served.has(path)) problems.push(...(await checkAccessibility(page, path)));
     // A cell's error is reported once, as the cell's, not again as the console message it logs.
     for (const text of consoleErrors)
       if (!cellErrors.some((e) => e.text && (text.includes(e.text) || e.text.includes(text))))
@@ -296,6 +303,7 @@ export async function checkSite(options: CheckOptions): Promise<CheckReport> {
     timeout,
     statistics: analyticsSrc(site, isPreviewBuild(rules)),
     privacy: site.privacy,
+    a11y: options.a11y !== false,
     served: new Set(
       [join(siteDir, "public"), generatedPublicDir(siteDir)].flatMap((dir) =>
         existsSync(dir) ? htmlPages(dir) : [],

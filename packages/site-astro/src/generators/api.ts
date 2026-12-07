@@ -22,12 +22,20 @@ export interface ApiReferenceOptions {
 
 /**
  * Raw HTML in Markdown ends at a blank line, so a page's HTML goes in as one line: newlines in
- * `<pre>` become character references, the others spaces.
+ * `<pre>` become character references, the others spaces. A long signature scrolls in its `<pre>`
+ * box, so each `<pre>` takes `tabindex="0"`: a keyboard reaches and scrolls it (WCAG 2.1.1,
+ * statewalker/statewalker-root#600).
  */
 export function oneLineHtml(html: string): string {
   return html
     .split(/(<pre\b[\s\S]*?<\/pre>)/)
-    .map((part, i) => (i % 2 ? part.replace(/\r?\n/g, "&#10;") : part.replace(/\s*\r?\n\s*/g, " ")))
+    .map((part, i) =>
+      i % 2
+        ? part
+            .replace(/\r?\n/g, "&#10;")
+            .replace(/^<pre\b(?![^>]*\btabindex=)/, '<pre tabindex="0"')
+        : part.replace(/\s*\r?\n\s*/g, " "),
+    )
     .join("")
     .trim();
 }

@@ -135,7 +135,23 @@ catalogs:
     yaml:
       specifier: ^2.9.1
       version: 2.9.1
+  peers:
+    '@statewalker/webrun-builder':
+      specifier: ^0.5.0
+      version: 0.5.0
+    '@statewalker/webrun-files':
+      specifier: ^0.12.0
+      version: 0.12.0
+    '@statewalker/webrun-modules':
+      specifier: ^0.5.0
+      version: 0.5.2
+    '@statewalker/webrun-site-builder':
+      specifier: ^0.3.0
+      version: 0.3.1
   pinned:
+    axe-core:
+      specifier: 4.14.1
+      version: 4.14.1
     playwright:
       specifier: 1.63.0
       version: 1.63.0
@@ -475,6 +491,9 @@ importers:
       astro:
         specifier: catalog:starlight
         version: 7.4.14(@astrojs/markdown-remark@7.3.10)(@types/node@26.6.4)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(yaml@2.9.1)
+      axe-core:
+        specifier: catalog:pinned
+        version: 4.14.1
       class-variance-authority:
         specifier: catalog:starlight
         version: 0.7.1
@@ -2788,6 +2807,10 @@ packages:
     peerDependenciesMeta:
       '@astrojs/markdown-remark':
         optional: true
+
+  axe-core@4.14.1:
+    resolution: {integrity: sha512-FHfa+lmNjQZfJz1q8wKqIDwC6DExcHt/pkjNQb09a3NPjCKg2rhu5qb2S4r76ASyFNNtuFooJpZe37OgudVGtQ==}
+    engines: {node: '>=4'}
 
   axobject-query@4.1.0:
     resolution: {integrity: sha512-qIj0G9wZbMGNLjLmg1PT6v2mE9AH2zlnADJD/2tC6E00hgmhUOfEB6greHPAfLRSufHqROIUTkw6E+M3lH0PTQ==}
@@ -6788,6 +6811,8 @@ snapshots:
       - tsx
       - uploadthing
       - yaml
+
+  axe-core@4.14.1: {}
 
   axobject-query@4.1.0: {}
 

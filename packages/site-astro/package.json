@@ -64,6 +64,7 @@
     "@observablehq/plot": "catalog:starlight",
     "@radix-ui/react-slot": "catalog:starlight",
     "@statewalker/site-api-reference": "workspace:^",
+    "axe-core": "catalog:pinned",
     "@tailwindcss/vite": "catalog:starlight",
     "astro": "catalog:starlight",
     "class-variance-authority": "catalog:starlight",

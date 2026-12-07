@@ -52,6 +52,8 @@ catalogs:
   # Chromium build its Playwright names, so `pnpm dlx` must resolve the Playwright CI installed.
   pinned:
     playwright: 1.63.0
+    # The rules sw-site check holds a site to: a new axe-core may add findings, so it moves on purpose.
+    axe-core: 4.14.1
   peers:
     react: "^19"
     react-dom: "^19"

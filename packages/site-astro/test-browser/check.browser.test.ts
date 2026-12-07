@@ -47,6 +47,10 @@ describe("sw-site check", () => {
       );
       page("shadowed", "A page a redirect covers.");
       page("links", "A [page that is gone](/gone/) and a [missing anchor](/live/#nowhere).");
+      // An image without a text alternative (axe's image-alt), and a block wider than a phone
+      // (statewalker/statewalker-root#600).
+      page("unlabelled", '<img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=">');
+      page("wide", '<div class="wide-on-purpose" style="width: 900px">wide</div>');
       // The site's own action fails: the button now counts from 5.
       const live = join(site.dir, "content", "live.md");
       writeFileSync(
@@ -76,6 +80,8 @@ describe("sw-site check", () => {
           "/shadowed/ redirected",
           "/throws/ cell",
           "/held/ cell",
+          "/unlabelled/ a11y",
+          "/wide/ phone-width",
         ].sort(),
       );
       const message = (kind: string) =>
@@ -91,6 +97,10 @@ describe("sw-site check", () => {
       expect(message("broken-link")).toContain("/gone/");
       expect(message("missing-anchor")).toContain("/live/#nowhere");
       expect(message("check-hook")).toContain("counted 6, not 3");
+      expect(message("a11y")).toMatch(/^image-alt \(critical\): .*img/);
+      expect(message("phone-width")).toMatch(
+        /^\d+px wide on a 360px screen: div\.wide-on-purpose$/,
+      );
       expect(message("redirected")).toBe("never served: _redirects sends it to /live/ (301)");
       // One line per problem on stdout: page, reason, message.
       expect(r.stdout).toMatch(/^\/throws\/ cell: .*boom on purpose/m);

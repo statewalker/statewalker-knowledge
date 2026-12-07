@@ -130,7 +130,7 @@ describe("designs", () => {
     try {
       writeFileSync(
         join(site.dir, "content", "tables.md"),
-        "# Tables\n\n| Host | Entry point |\n|---|---|\n| browser | `@x/browser` |\n",
+        "# Tables\n\n| Host | Entry point |\n|---|---|\n| browser | `@x/browser` |\n\n|  |  |\n|---|---|\n| a | b |\n",
       );
       const out = (
         await buildSite({
@@ -141,6 +141,10 @@ describe("designs", () => {
       ).outDir;
       const html = read(join(out, "tables/index.html"));
       expect(html).toContain('<td data-label="Host">browser</td>');
+      // Below 64rem every table may scroll sideways in its box: the keyboard reaches each.
+      expect(html.match(/<table tabindex="0">/g)?.length).toBe(2);
+      // A wide table whose words do not fit is marked by the page script, and stays a scroll box.
+      expect(html).toContain("sw-table-overflows");
       expect(html).toMatch(/<td data-label="Entry point"><code[^>]*>@x\/browser<\/code><\/td>/);
       // The phone layout ships with every design, not only the base one.
       expect(builtCss(out)).toContain("td[data-label]");

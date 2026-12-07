@@ -69,6 +69,8 @@ site-search button[data-open-modal]:hover {
 site-search button[data-open-modal] kbd {
   border-radius: calc(var(--radius) - 4px);
   background-color: var(--muted);
+  /* The muted foreground on the muted background is 4.3:1: below WCAG AA for small text. */
+  color: color-mix(in oklab, var(--muted-foreground) 70%, var(--foreground));
 }
 site-search dialog {
   border: 1px solid var(--border);
