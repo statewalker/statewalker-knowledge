@@ -48,7 +48,13 @@ export function standardHead(site: SiteConfig, preview: boolean): HeadEntry[] {
   if (src && site.analytics)
     head.push({
       tag: "script",
-      attrs: { defer: true, src, "data-website-id": site.analytics.websiteId },
+      attrs: {
+        defer: true,
+        src,
+        "data-website-id": site.analytics.websiteId,
+        // Umami counts visits on these hosts only: a dev server or a copy of the site counts none.
+        ...(site.url ? { "data-domains": new URL(site.url).hostname } : {}),
+      },
     });
   return head;
 }

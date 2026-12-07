@@ -120,11 +120,11 @@ describe("a published build", () => {
     });
   });
 
-  it("loads the Umami script and links the privacy page from every page", () => {
+  it("loads the Umami script, counting only the site's host, and links the privacy page from every page", () => {
     for (const path of ["/", "/guides/tagged/"]) {
       const html = page(out, path);
       expect(head(html)).toContain(
-        '<script defer src="https://stats.statewalker.com/script.js" data-website-id="0b6a4c58-3f0e-4c5b-9d7e-1f2a3b4c5d6e"></script>',
+        '<script defer src="https://stats.statewalker.com/script.js" data-website-id="0b6a4c58-3f0e-4c5b-9d7e-1f2a3b4c5d6e" data-domains="standard.example.com"></script>',
       );
       expect(html).toMatch(/<a[^>]*href="https:\/\/statewalker\.com\/privacy\/"[^>]*>Privacy<\/a>/);
     }
