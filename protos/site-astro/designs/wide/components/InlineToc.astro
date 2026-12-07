@@ -1,0 +1,10 @@
+---
+// The page outline as a short list above the content instead of a right-hand column.
+const toc = Astro.locals.starlightRoute.toc;
+const items = toc?.items.flatMap((i) => [i, ...i.children]).filter((i) => i.depth === 2) ?? [];
+---
+{items.length > 1 && (
+  <nav class="inline-toc" aria-label="On this page">
+    {items.map((i) => <a href={`#${i.slug}`}>{i.text}</a>)}
+  </nav>
+)}

@@ -1,0 +1,9 @@
+{
+  "name": "site-cellb-dev",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@statewalker/cellb": "0.21.1",
+    "@sqlite.org/sqlite-wasm": "^3.54.1-build1"
+  }
+}

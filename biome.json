@@ -48,10 +48,21 @@
         "rules": {
           "style": {
             "noNonNullAssertion": "off",
-            "noDescendingSpecificity": "off"
+            "noDescendingSpecificity": "off",
+            "useTemplate": "off"
           },
           "security": {
             "noDangerouslySetInnerHtml": "off"
+          },
+          "suspicious": {
+            "noExplicitAny": "off"
+          },
+          "complexity": {
+            "noImportantStyles": "off"
+          },
+          "correctness": {
+            "useExhaustiveDependencies": "off",
+            "noUnusedFunctionParameters": "off"
           }
         }
       }

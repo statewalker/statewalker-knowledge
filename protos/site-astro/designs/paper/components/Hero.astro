@@ -1,0 +1,14 @@
+---
+const { title, tagline, actions = [] } = Astro.locals.starlightRoute.entry.data.hero ?? {};
+---
+<header class="paper-hero">
+  <h1>{title}</h1>
+  {tagline && <p class="lede">{tagline}</p>}
+  {actions.map((a) => <a class="paper-cta" href={a.link}>{a.text} →</a>)}
+</header>
+<style>
+  .paper-hero { text-align:center; padding:4rem 1rem 2rem; border-bottom:3px double var(--sl-color-gray-5); }
+  .paper-hero h1 { font-size:3.2rem; font-style:italic; color:var(--sl-color-white); }
+  .lede { max-width:36rem; margin:1rem auto; font-size:1.25rem; }
+  .paper-cta { display:inline-block; margin-top:1rem; padding:.5rem 1.2rem; border:2px solid var(--sl-color-accent); color:var(--sl-color-accent); text-decoration:none; }
+</style>
