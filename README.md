@@ -22,8 +22,6 @@ packages/
   site-checks/      static checks of a site/ folder, runtime checks of a built site (Chromium)
 apps/
   demo/             private: builds ./notebooks and serves them on localhost:8099
-protos/
-  site-generator/   prototype of the generic site generator: the reference for the site kit
 ```
 
 How the pieces connect:
@@ -49,7 +47,6 @@ How the pieces connect:
 | [@statewalker/site-generator](packages/site-generator) | Builds a static site from a project's `site/` folder, FilesApi in and out, in Node and in a browser. | private |
 | [@statewalker/site-checks](packages/site-checks) | Checks a project's `site/` folder (parse, fences, snippets, config, tags) and the built site in Chromium; run by project CI through `pnpm dlx` and by the generator before it builds. | private |
 | [@statewalker/site-theme](packages/site-theme) | The site kit's default theme: React components rendered to static HTML, light and dark tokens. | private |
-| [site-generator prototype](protos/site-generator) | Builds and verifies a static site from the `site/` folder of any Git repository. The reference code for the site kit packages; outside the pnpm workspace; removed once the kit ships (#42). | never |
 
 ## How to run it
 

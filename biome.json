@@ -43,20 +43,6 @@
       }
     },
     {
-      "includes": ["protos/**"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noNonNullAssertion": "off",
-            "noDescendingSpecificity": "off"
-          },
-          "security": {
-            "noDangerouslySetInnerHtml": "off"
-          }
-        }
-      }
-    },
-    {
       "includes": ["**/*.astro"],
       "linter": {
         "rules": {
