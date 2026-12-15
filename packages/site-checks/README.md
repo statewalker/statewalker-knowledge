@@ -114,7 +114,7 @@ so a broken project stops before anything is built.
   bundle with no `node:*` import, and `pnpm dlx` of the packed package from a temporary project
   (needs the npm registry).
 - `pnpm test:browser`: builds the fixture with `site-generator build`, then the runtime checks
-  pass on it and fail on broken copies, the prototype's browser checks
-  (`protos/site-generator/test/verify.ts`) run, and `pnpm dlx site-checks runtime` runs on it. A
+  pass on it and fail on broken copies, the browser checks ported from the
+  removed site-generator prototype run, and `pnpm dlx site-checks runtime` runs on it. A
   prototype check that needs a feature not built yet is skipped and names its ticket (none is
   left); `ALL=1` runs such checks too.

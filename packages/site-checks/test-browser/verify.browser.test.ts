@@ -1,4 +1,4 @@
-// The prototype's browser checks (protos/site-generator/test/verify.ts, its "76 checks": 75 as
+// The removed site-generator prototype's browser checks (its test/verify.ts, "76 checks": 75 as
 // the file counts them), ported one test each, run on the kit's build of the prototype fixture.
 // A check whose feature is not built yet is skipped and names the ticket that builds it (none is
 // left); ALL=1 runs the skipped ones too.

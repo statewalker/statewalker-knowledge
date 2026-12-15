@@ -1,5 +1,5 @@
-// The prototype's fixture project (`protos/site-generator/fixtures/demo-repo`, with a declared tag
-// vocabulary added), loaded into an in-memory FilesApi, with variants built by editing its files.
+// The fixture project (`test/fixtures/demo-repo`, from the removed site-generator prototype, with a
+// declared tag vocabulary added), loaded into an in-memory FilesApi, with variants built by editing its files.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
