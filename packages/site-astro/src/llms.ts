@@ -52,7 +52,8 @@ function siteHref(site: SiteConfig, path: string): string {
 
 /** Pages in the site's default language: a page under another locale's folder is a translation. */
 function defaultLanguage(site: SiteConfig, pages: LlmsPage[]): LlmsPage[] {
-  const others = Object.keys(site.locales ?? {}).filter((key) => key !== "root");
+  const own = site.defaultLocale ?? "root";
+  const others = Object.keys(site.locales ?? {}).filter((key) => key !== "root" && key !== own);
   return pages.filter((p) => !others.some((key) => p.id === key || p.id.startsWith(`${key}/`)));
 }
 
@@ -116,8 +117,9 @@ export function llmsTxt(input: LlmsInput): string {
     `Every page's full text, in one file: [llms-full.txt](${siteHref(site, "/llms-full.txt")})`,
     "",
   );
+  // A space or a parenthesis would end the link's destination: encoded, as a URL holds them.
   const item = (label: string, href: string, about?: string) =>
-    `- [${linkText(label)}](${href})${about ? `: ${oneLine(about)}` : ""}`;
+    `- [${linkText(label)}](${href.replace(/[\s()]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0")}`)})${about ? `: ${oneLine(about)}` : ""}`;
   const all = sections(input);
   const optional = all.at(-1)?.title === "Optional" ? all.pop() : undefined;
   for (const s of all) {

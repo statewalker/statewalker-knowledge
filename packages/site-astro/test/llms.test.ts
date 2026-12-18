@@ -222,4 +222,30 @@ describe("llms-full.txt", () => {
     );
     expect(text).toContain(["```md", "[kept](./other.md)", "```"].join("\n"));
   });
+
+  it("covers the default language when it is not root", () => {
+    const { contentDir } = repo({});
+    const site = parseSiteConfig({
+      title: "T",
+      nav: [{ page: "en/guide" }],
+      locales: { en: { label: "English" }, fr: { label: "Français" } },
+      defaultLocale: "en",
+    });
+    const pages = [page("en/guide", "Guide"), page("fr/guide", "Guide (fr)")];
+    const text = llmsTxt({ site, pages, contentDir });
+    expect(text).toContain("- [Guide](/en/guide/)");
+    expect(text).not.toContain("fr/guide");
+  });
+
+  it("encodes the characters that would end or split a link", () => {
+    const { contentDir } = repo({});
+    const site = parseSiteConfig({ title: "T", nav: [{ page: "a(b)" }, { page: "my page" }] });
+    const text = llmsTxt({
+      site,
+      pages: [page("a(b)", "AB"), page("my page", "Mine")],
+      contentDir,
+    });
+    expect(text).toContain("- [AB](/a%28b%29/)");
+    expect(text).toContain("- [Mine](/my%20page/)");
+  });
 });
