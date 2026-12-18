@@ -17,10 +17,10 @@ import { readSiteConfig } from "../site-config.ts";
 import { analyticsSrc } from "../standard.ts";
 import { checkAccessibility } from "./a11y.ts";
 import { answerFor, type HostRules, hostRules } from "./host.ts";
-import { checkLinks, fileOf, htmlPages, type Problem } from "./links.ts";
+import { checkLinks, checkLlms, fileOf, htmlPages, type Problem } from "./links.ts";
 
 export type { Problem } from "./links.ts";
-export { checkLinks, htmlPages } from "./links.ts";
+export { checkLinks, checkLlms, htmlPages } from "./links.ts";
 
 /** A check that cannot start: nothing to check, or a bad option. */
 export class CheckError extends Error {
@@ -298,7 +298,7 @@ export async function checkSite(options: CheckOptions): Promise<CheckReport> {
   const pages = htmlPages(outDir);
   // Nothing checked must never pass: a wrong --out would turn CI green.
   if (pages.length === 0) throw new CheckError(`no pages in ${outDir}`);
-  const problems: Problem[] = checkLinks(outDir);
+  const problems: Problem[] = [...checkLinks(outDir), ...checkLlms(outDir, site)];
   const rules = hostRules(outDir);
   // The host answers `_redirects` before files: a page a redirect covers is never served.
   const opened = pages.filter((page) => {

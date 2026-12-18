@@ -196,6 +196,9 @@ const llms = z.union([
 
 export type LlmsConfig = z.infer<typeof llms>;
 
+/** The files the kit writes for agents (llms.ts), unless `site.json` says `llms: false`. */
+export const LLMS_FILES = ["llms.txt", "llms-full.txt"] as const;
+
 /**
  * `site.json`: what a site says about itself, the same whatever its design. Unknown fields are
  * refused, so a typo fails the build instead of being ignored.

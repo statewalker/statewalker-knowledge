@@ -9,16 +9,13 @@ import { fileURLToPath } from "node:url";
 import type { StarlightUserConfig } from "@astrojs/starlight/types";
 import type { AstroIntegration } from "astro";
 import { htmlPages } from "./check/links.ts";
-import { CSP_DIRECTIVES, type SiteConfig } from "./site-config.ts";
+import { CSP_DIRECTIVES, LLMS_FILES, type SiteConfig } from "./site-config.ts";
 
 /** Where the statistics script comes from unless `analytics.src` says otherwise. */
 export const DEFAULT_ANALYTICS_SRC = "https://stats.statewalker.com/script.js";
 
 /** The files the kit writes into every build: a site's `public/` may not hold them. */
 export const KIT_FILES = ["_headers", "_redirects", "robots.txt"] as const;
-
-/** The files the kit writes for agents (llms.ts), unless `site.json` says `llms: false`. */
-export const LLMS_FILES = ["llms.txt", "llms-full.txt"] as const;
 
 const NOINDEX = "noindex, nofollow";
 
