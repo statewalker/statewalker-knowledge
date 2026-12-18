@@ -66,7 +66,9 @@ export function leadParagraph(body: string): string | undefined {
       titled = true;
       continue;
     }
-    if (setext || /^\s{0,3}([#>*+|<!]|-|```|~~~|\d+[.)]\s)/.test(first)) return undefined;
+    // A list item needs whitespace after its marker, so `**bold**` still starts a paragraph.
+    if (setext || /^\s{0,3}([#>|<!]|[-*+](\s|$)|```|~~~|\d+[.)]\s)/.test(first)) return undefined;
+    if (/^\s{0,3}([-*_])(\s*\1){2,}\s*$/.test(first)) return undefined;
     if (/^( {4}|\t)/.test(first) || /^\s{0,3}\[[^\]]+\]:/.test(first)) return undefined;
     const text = oneLine(
       block
