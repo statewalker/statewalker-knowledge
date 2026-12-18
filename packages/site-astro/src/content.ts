@@ -16,6 +16,8 @@ const neutralFields = {
   cta: z.object({ text: z.string(), link: z.string() }).optional(),
   links: z.array(z.object({ text: z.string(), link: z.string() })).optional(),
   tags: z.array(z.string()).optional(),
+  /** What llms.txt says of the page instead of its description. */
+  agentSummary: z.string().optional(),
 };
 
 /**

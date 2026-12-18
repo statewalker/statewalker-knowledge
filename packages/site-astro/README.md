@@ -85,12 +85,14 @@ planned in [statewalker-root#564](https://github.com/statewalker/statewalker-roo
 | `headers` | headers by path pattern, `{ "/downloads/*": { "Content-Disposition": "attachment" } }`, written to `_headers` after the kit's |
 | `csp` | sources the Content Security Policy adds, by directive: `{ "img-src": ["https://images.example.org"] }` (see [The site standard](#the-site-standard)) |
 | `blog` | a blog over the posts in `content/<prefix>/`: `{ "prefix", "title", "authors", "postCount", "recentPostCount" }`, every field optional (see [A blog](#a-blog)) |
+| `llms` | `false` writes no `llms.txt` and `llms-full.txt`; `{ "sections": [...] }` adds sections of links to `llms.txt` (see [For agents](#for-agents-llmstxt)) |
 
 Unknown fields are refused, and every error names the field (`nav[1].items[0].page`).
 
 A page's front matter says what it is, never how it looks: Starlight's fields plus
-`kind: landing` (a splash page with a hero from `title`, `tagline`, `cta` and `links`). A page
-without a `title` takes its first `# heading`.
+`kind: landing` (a splash page with a hero from `title`, `tagline`, `cta` and `links`) and
+`agentSummary` (what `llms.txt` says of the page instead of its `description`). A page without a
+`title` takes its first `# heading`.
 
 ## A blog
 
@@ -301,8 +303,54 @@ kit sets (the policy, `X-Robots-Tag` and the other security headers).
 `noindex` three ways (a `robots` meta on every page, `X-Robots-Tag` in `_headers`, `Disallow: /`
 in `robots.txt`) and no statistics script.
 
-`public/` may not hold `_headers`, `_redirects` or `robots.txt`: the kit writes them, and the
-build fails naming the `site.json` field to use instead.
+`public/` may not hold `_headers`, `_redirects` or `robots.txt`, nor `llms.txt` or
+`llms-full.txt` unless `llms` is `false`: the kit writes them, and the build fails naming the
+`site.json` field to use instead.
+
+## For agents: llms.txt
+
+Every build writes [llms.txt](https://llmstxt.org) and `llms-full.txt` at the site's root, so an
+agent reads the site without its pages' HTML. Both cover the site's default language; drafts are
+left out.
+
+- **`/llms.txt`**: the site's `title` and `description`, a link to `llms-full.txt`, then one link
+  per page, grouped as the `site.json` navigation groups them: its top-level pages under
+  `## Pages`, each group (`items` or `dir`) under its label, each page once, where the navigation
+  first names it. Each link carries the page's `agentSummary`, else its `description`. Then the
+  sections `llms.sections` adds, and last, under `## Optional` (what an agent may skip), the pages
+  the navigation does not name. Links are absolute on the site's `url`, site paths without one.
+- **`/llms-full.txt`**: every page's Markdown, in that order, each headed by its title, its URL
+  and its summary. A cell keeps its code, and its output, which only a browser computes, is left
+  out; `${…}` in prose stays as written. Relative links point at the pages they became, and a
+  `src` fence holds its file.
+
+```md
+---
+title: Getting started
+description: Install the kit and build a first site.
+agentSummary: How to install the kit, write site.json and run sw-site build.
+---
+```
+
+`site.json` switches both files off with `"llms": false` (then `public/` may serve its own), or
+adds sections of links after the navigation's, a site path or a URL each:
+
+```json
+"llms": {
+  "sections": [
+    {
+      "title": "Elsewhere",
+      "links": [
+        { "link": "https://github.com/statewalker/webrun-vcs", "label": "Source", "description": "The repository." },
+        { "link": "/guides/start/#install", "label": "Install" }
+      ]
+    }
+  ]
+}
+```
+
+`sw-site check` fails a build without either file, and each link of `llms.txt` that stays on the
+site but names no page, file or anchor the build wrote.
 
 ## Checking a site
 
@@ -335,6 +383,7 @@ It reports these problems:
 | `redirected` | a `redirects` pattern covers the page, so the host never serves it (the page is not opened) |
 | `a11y` | an axe rule fails: once per rule and page, with its first elements, the schemes it fails in and axe's explanation (`color-contrast (serious, dark only): ...: form > button (... contrast of 3.02 ...)`) |
 | `phone-width` | the page is wider than a 360px screen, with the outermost elements past its edge that no scrolling box holds |
+| `llms` | `llms.txt` or `llms-full.txt` is missing (its links are checked as `broken-link` and `missing-anchor` on `/llms.txt`) |
 
 It prints one line per problem (`/guide/ cell: content/guide.md:12: Error: boom`) and exits 1
 if there is any. `--report <file>` writes the report as JSON:

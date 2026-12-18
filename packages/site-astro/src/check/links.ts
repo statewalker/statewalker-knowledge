@@ -2,6 +2,7 @@
 // must name a page or file the build wrote, and its `#fragment` an element of that page.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { LLMS_FILES, type SiteConfig } from "../site-config.ts";
 
 export interface Problem {
   /** The page the problem is on, as the path a browser asks for (`/guide/`). */
@@ -19,7 +20,8 @@ export interface Problem {
     | "privacy"
     | "redirected"
     | "a11y"
-    | "phone-width";
+    | "phone-width"
+    | "llms";
   message: string;
 }
 
@@ -122,6 +124,59 @@ export function checkLinks(outDir: string): Problem[] {
           message: `${href} (no element with that id)`,
         });
     }
+  }
+  return problems;
+}
+
+/**
+ * `/llms.txt` and `/llms-full.txt` (unless `site.json` says `llms: false`): both must exist, and
+ * every link of `/llms.txt` that stays on the site (a site path, or a URL on the site's `url`)
+ * must name a page or file the build wrote, and its `#fragment` an element of that page.
+ * `/llms-full.txt` holds the pages' own Markdown: their links are checked on the pages.
+ */
+export function checkLlms(outDir: string, site: SiteConfig): Problem[] {
+  if (site.llms === false) return [];
+  const problems: Problem[] = [];
+  for (const name of LLMS_FILES)
+    if (!fileOf(outDir, `/${name}`))
+      problems.push({
+        page: `/${name}`,
+        kind: "llms",
+        message: "missing: the build did not write it",
+      });
+  const index = fileOf(outDir, "/llms.txt");
+  if (!index) return problems;
+  const origin = site.url ? new URL(site.url).origin : undefined;
+  const local = "http://site.invalid";
+  for (const m of readFileSync(index, "utf8").matchAll(/\]\(([^)\s]+)\)/g)) {
+    const href = m[1] ?? "";
+    let url: URL;
+    try {
+      url = new URL(href, `${local}/llms.txt`);
+    } catch {
+      problems.push({ page: "/llms.txt", kind: "broken-link", message: `${href} (not a URL)` });
+      continue;
+    }
+    if (url.origin !== local && url.origin !== origin) continue; // leaves the site
+    const target = fileOf(outDir, url.pathname);
+    if (!target) {
+      problems.push({ page: "/llms.txt", kind: "broken-link", message: `${href} (no such page)` });
+      continue;
+    }
+    const fragment = url.hash.slice(1);
+    if (!fragment || !target.endsWith(".html")) continue;
+    let id: string;
+    try {
+      id = decodeURIComponent(fragment);
+    } catch {
+      id = fragment;
+    }
+    if (!idsOf(readFileSync(target, "utf8")).has(id))
+      problems.push({
+        page: "/llms.txt",
+        kind: "missing-anchor",
+        message: `${href} (no element with that id)`,
+      });
   }
   return problems;
 }

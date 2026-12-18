@@ -72,4 +72,28 @@ describe("site.json", () => {
         .sort(),
     ).toEqual(["repo", "url"]);
   });
+
+  it("takes llms: false, or sections of links for llms.txt", () => {
+    expect(parseSiteConfig({ title: "T", llms: false }).llms).toBe(false);
+    const sections = [
+      {
+        title: "Elsewhere",
+        links: [
+          { link: "https://example.com/spec", label: "Spec", description: "The format." },
+          { link: "/guides/", label: "Guides" },
+        ],
+      },
+    ];
+    expect(parseSiteConfig({ title: "T", llms: { sections } }).llms).toEqual({ sections });
+  });
+
+  it("names the field of a bad llms section", () => {
+    expect(issues({ title: "T", llms: true }).map((i) => i.path)).toEqual(["llms"]);
+    expect(
+      issues({ title: "T", llms: { sections: [{ title: "S", links: [{ link: "/a/" }] }] } }).map(
+        (i) => i.path,
+      ),
+    ).toEqual(["llms.sections[0].links[0].label"]);
+    expect(issues({ title: "T", llms: { section: [] } }).map((i) => i.path)).toEqual(["llms"]);
+  });
 });

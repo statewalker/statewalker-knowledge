@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import type { StarlightUserConfig } from "@astrojs/starlight/types";
 import type { AstroIntegration } from "astro";
 import { htmlPages } from "./check/links.ts";
-import { CSP_DIRECTIVES, type SiteConfig } from "./site-config.ts";
+import { CSP_DIRECTIVES, LLMS_FILES, type SiteConfig } from "./site-config.ts";
 
 /** Where the statistics script comes from unless `analytics.src` says otherwise. */
 export const DEFAULT_ANALYTICS_SRC = "https://stats.statewalker.com/script.js";
@@ -154,7 +154,13 @@ export function robotsTxt(site: SiteConfig, preview: boolean): string {
 }
 
 /** Fails a site whose `public/` holds a file the kit writes, naming where its content goes. */
-export function checkKitFiles(siteDir: string): void {
+export function checkKitFiles(siteDir: string, site?: SiteConfig): void {
+  if (site?.llms !== false)
+    for (const name of LLMS_FILES)
+      if (existsSync(join(siteDir, "public", name)))
+        throw new Error(
+          `public/${name}: the kit writes this file; set site.json llms to false to serve your own`,
+        );
   const instead: Record<(typeof KIT_FILES)[number], string> = {
     _headers: "use site.json headers (and csp)",
     _redirects: "use site.json redirects",

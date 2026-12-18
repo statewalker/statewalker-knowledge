@@ -18,6 +18,7 @@ import {
 } from "./generators.ts";
 import { installSiteDependencies } from "./install.ts";
 import { repoLinks } from "./links.ts";
+import { llmsRoutes } from "./llms.ts";
 import { pageSources, pageUrl, sitePages } from "./pages.ts";
 import { readSiteConfig } from "./site-config.ts";
 import { checkKitFiles, imageUrl, standardOutputs } from "./standard.ts";
@@ -30,6 +31,7 @@ export * from "./design.ts";
 export * from "./generators.ts";
 export * from "./install.ts";
 export * from "./links.ts";
+export * from "./llms.ts";
 export * from "./pages.ts";
 export * from "./site-config.ts";
 export * from "./standard.ts";
@@ -41,6 +43,7 @@ const kitDir = fileURLToPath(new URL("..", import.meta.url));
 export const projectDir = join(kitDir, "project");
 const landingEntrypoint = fileURLToPath(new URL("./landing.mjs", import.meta.url));
 const seoEntrypoint = fileURLToPath(new URL("./seo.mjs", import.meta.url));
+const llmsEntrypoint = fileURLToPath(new URL("./llms-route.mjs", import.meta.url));
 const footer = join(projectDir, "src", "components", "Footer.astro");
 /** The cells' browser side: compiled by Vite with the site. */
 const cellsClient = join(projectDir, "src", "cells", "client.ts");
@@ -201,6 +204,8 @@ export async function siteAstroConfig() {
           ? `https://github.com/${site.repo}/blob/${site.branch ?? "main"}/`
           : undefined,
       }),
+      // /llms.txt and /llms-full.txt, unless the site switches them off.
+      ...(site.llms === false ? [] : [llmsRoutes(llmsEntrypoint)]),
       // Last: it reads every page the build wrote.
       standardOutputs({ site, preview }),
     ],
@@ -227,7 +232,7 @@ async function prepare(
 ): Promise<AstroInlineConfig> {
   const siteDir = resolve(options.siteDir);
   const site = readSiteConfig(siteDir); // fail before Astro starts, naming the field
-  checkKitFiles(siteDir);
+  checkKitFiles(siteDir, site);
   installSiteDependencies(siteDir);
   if (generate) {
     // Generators write pages and sidebar entries before Astro reads either.
