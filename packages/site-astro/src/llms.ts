@@ -5,14 +5,12 @@
 // their code (they run in a browser; their output is never in the file), links point at the
 // site, and a `src` fence shows its file. Both cover the site's default language.
 
+import type { AstroIntegration } from "astro";
 import { sourceFence } from "./cells/satteri.ts";
 import { type LinkTargets, rewriteLink } from "./links.ts";
 import { pageId, pageUrl } from "./pages.ts";
 import type { NavItem, SiteConfig } from "./site-config.ts";
 import { dirItems } from "./starlight.ts";
-
-/** The files the kit writes for agents, unless `site.json` says `llms: false`. */
-export const LLMS_FILES = ["llms.txt", "llms-full.txt"] as const;
 
 /** A page as the two files see it. */
 export interface LlmsPage {
@@ -231,4 +229,16 @@ export function llmsFullTxt(input: LlmsInput & { repoRoot: string; blobBase?: st
       if (body) parts.push(body);
     }
   return `${parts.join("\n\n")}\n`;
+}
+
+/** Serves /llms.txt and /llms-full.txt from `entrypoint` (the kit's built `llms-route.mjs`). */
+export function llmsRoutes(entrypoint: string): AstroIntegration {
+  return {
+    name: "@statewalker/site-astro/llms",
+    hooks: {
+      "astro:config:setup"({ injectRoute }) {
+        injectRoute({ pattern: "/[llms].txt", entrypoint, prerender: true });
+      },
+    },
+  };
 }
