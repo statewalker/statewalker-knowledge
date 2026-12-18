@@ -75,7 +75,12 @@ export function leadParagraph(body: string): string | undefined {
         .join(" ")
         .replace(/!\[[^\]]*\]\([^)]*\)/g, "") // images
         .replace(/\[([^\]]*)\](\([^)]*\)|\[[^\]]*\])/g, "$1") // links: their text
-        .replace(/<[^>]+>/g, "") // inline HTML
+        // inline HTML: real tags only, outside code spans (`<id>.l10n` is a placeholder, not a tag)
+        .split(/(`[^`]*`)/)
+        .map((part, n) =>
+          n % 2 ? part : part.replace(/<!--[\s\S]*?-->|<\/?[a-zA-Z][\w-]*(\s[^>]*)?\/?>/g, ""),
+        )
+        .join("")
         .replace(/(\*\*|__)(.+?)\1/g, "$2"), // bold
     );
     // A line of badges (images in links) says nothing: the lead is the next block.
