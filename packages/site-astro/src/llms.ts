@@ -51,25 +51,36 @@ const linkText = (text: string) => oneLine(text).replace(/[[\]]/g, (c) => `\\${c
  * paragraph (a list, a quote, a fence, a table, HTML).
  */
 export function leadParagraph(body: string): string | undefined {
-  const lines = body.replace(/\r\n?/g, "\n").split("\n");
-  let i = lines.findIndex((l) => l.trim());
-  if (i < 0) return undefined;
-  if (/^#\s/.test(lines[i] ?? "")) {
-    i = lines.findIndex((l, n) => n > i && l.trim());
-    if (i < 0) return undefined;
+  const blocks = body
+    .replace(/\r\n?/g, "\n")
+    .split(/\n[ \t]*\n/)
+    .map((b) => b.split("\n").filter((l) => l.trim()))
+    .filter((b) => b.length > 0);
+  let titled = false;
+  for (const block of blocks) {
+    const first = block[0] ?? "";
+    // MDX imports and exports come before the content.
+    if (/^(import|export)\s/.test(first)) continue;
+    const setext = block.length === 2 && /^\s{0,3}(=+|-+)\s*$/.test(block[1] ?? "");
+    if (!titled && (/^#\s/.test(first) || setext)) {
+      titled = true;
+      continue;
+    }
+    if (setext || /^\s{0,3}([#>*+|<!]|-|```|~~~|\d+[.)]\s)/.test(first)) return undefined;
+    if (/^( {4}|\t)/.test(first) || /^\s{0,3}\[[^\]]+\]:/.test(first)) return undefined;
+    const text = oneLine(
+      block
+        .join(" ")
+        .replace(/!\[[^\]]*\]\([^)]*\)/g, "") // images
+        .replace(/\[([^\]]*)\](\([^)]*\)|\[[^\]]*\])/g, "$1") // links: their text
+        .replace(/<[^>]+>/g, "") // inline HTML
+        .replace(/(\*\*|__)(.+?)\1/g, "$2"), // bold
+    );
+    // A line of badges (images in links) says nothing: the lead is the next block.
+    if (text) return text;
+    titled = true;
   }
-  const end = lines.findIndex((l, n) => n > i && !l.trim());
-  const block = lines.slice(i, end < 0 ? undefined : end);
-  if (/^\s{0,3}([#>*+|<!]|-|```|~~~|\d+[.)]\s)/.test(block[0] ?? "")) return undefined;
-  const text = oneLine(
-    block
-      .join(" ")
-      .replace(/!\[[^\]]*\]\([^)]*\)/g, "") // images
-      .replace(/\[([^\]]*)\](\([^)]*\)|\[[^\]]*\])/g, "$1") // links: their text
-      .replace(/<[^>]+>/g, "") // inline HTML
-      .replace(/(\*\*|__)(.+?)\1/g, "$2"), // bold
-  );
-  return text || undefined;
+  return undefined;
 }
 
 /** What `llms.txt` says of a page: its `agentSummary`, else its `description`, else its lead. */

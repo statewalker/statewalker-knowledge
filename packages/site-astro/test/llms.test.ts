@@ -288,4 +288,15 @@ describe("a page's lead", () => {
     expect(leadParagraph("# T\n\n1. a list")).toBeUndefined();
     expect(leadParagraph("")).toBeUndefined();
   });
+
+  it("skips MDX imports, setext titles and a badge line", () => {
+    expect(leadParagraph("import X from './x.astro';\n\n# T\n\nLead.")).toBe("Lead.");
+    expect(leadParagraph("Title\n=====\n\nLead para.")).toBe("Lead para.");
+    expect(leadParagraph("# T\n\nSub\n---\n\nLead")).toBeUndefined();
+    expect(leadParagraph("# T\n\n[![CI](a.svg)](b) [![npm](c.svg)](d)\n\nReal lead.")).toBe(
+      "Real lead.",
+    );
+    expect(leadParagraph("# T\n\n    code block")).toBeUndefined();
+    expect(leadParagraph("# T\n\n[ref]: https://x")).toBeUndefined();
+  });
 });
