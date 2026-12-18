@@ -299,4 +299,14 @@ describe("a page's lead", () => {
     expect(leadParagraph("# T\n\n    code block")).toBeUndefined();
     expect(leadParagraph("# T\n\n[ref]: https://x")).toBeUndefined();
   });
+
+  it("takes a lead that starts with emphasis, but not a list or a rule", () => {
+    expect(leadParagraph("# T\n\n**Bold** start.")).toBe("Bold start.");
+    expect(leadParagraph("# T\n\n*Italic* start.")).toBe("*Italic* start.");
+    expect(leadParagraph("# T\n\n- item")).toBeUndefined();
+    expect(leadParagraph("# T\n\n* item")).toBeUndefined();
+    expect(leadParagraph("# T\n\n+ item")).toBeUndefined();
+    expect(leadParagraph("# T\n\n***")).toBeUndefined();
+    expect(leadParagraph("# T\n\n- - -")).toBeUndefined();
+  });
 });
