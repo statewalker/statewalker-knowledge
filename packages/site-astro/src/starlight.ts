@@ -13,7 +13,7 @@ type SidebarItem = NonNullable<StarlightUserConfig["sidebar"]>[number];
  * folders by name, a folder as a group named after it. Starlight's own `autogenerate` matches
  * pages by their path under `src/content/docs`, which a site folder's pages are not under.
  */
-function dirItems(contentDir: string, dir: string): SidebarItem[] {
+export function dirItems(contentDir: string, dir: string): SidebarItem[] {
   const root = join(contentDir, dir);
   if (!existsSync(root)) throw new Error(`site.json nav: no folder content/${dir}`);
   const names = readdirSync(root)
