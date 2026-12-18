@@ -170,6 +170,32 @@ const blog = z
 
 export type BlogConfig = z.infer<typeof blog>;
 
+/** A link of an `llms.txt` section: a site path or a URL, with its name and what it holds. */
+const llmsLink = z
+  .object({
+    link: z.string().min(1),
+    label: z.string().min(1),
+    description: z.string().min(1).optional(),
+  })
+  .strict();
+
+/**
+ * `llms.txt` and `llms-full.txt` (llmstxt.org): `false` writes neither; `sections` adds sections
+ * of links to `llms.txt` after the navigation's.
+ */
+const llms = z.union([
+  z.literal(false),
+  z
+    .object({
+      sections: z
+        .array(z.object({ title: z.string().min(1), links: z.array(llmsLink).min(1) }).strict())
+        .optional(),
+    })
+    .strict(),
+]);
+
+export type LlmsConfig = z.infer<typeof llms>;
+
 /**
  * `site.json`: what a site says about itself, the same whatever its design. Unknown fields are
  * refused, so a typo fails the build instead of being ignored.
@@ -261,6 +287,8 @@ export const siteConfigSchema = z
     privacy: z.string().min(1).optional(),
     /** A blog: a post list, tags, authors and an RSS feed over the posts in `content/<prefix>/`. */
     blog: blog.optional(),
+    /** `llms.txt` and `llms-full.txt`: written unless `false`; `sections` adds to `llms.txt`. */
+    llms: llms.optional(),
   })
   .strict()
   .superRefine((site, ctx) => {
