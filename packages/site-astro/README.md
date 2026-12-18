@@ -316,9 +316,11 @@ left out.
 - **`/llms.txt`**: the site's `title` and `description`, a link to `llms-full.txt`, then one link
   per page, grouped as the `site.json` navigation groups them: its top-level pages under
   `## Pages`, each group (`items` or `dir`) under its label, each page once, where the navigation
-  first names it. Each link carries the page's `agentSummary`, else its `description`. Then the
-  sections `llms.sections` adds, and last, under `## Optional` (what an agent may skip), the pages
-  the navigation does not name. Links are absolute on the site's `url`, site paths without one.
+  first names it. Each link carries the page's `agentSummary`, else its `description`, else its
+  first paragraph after its title (a repository README rendered through `sources` has no front
+  matter: its lead says what it is). Then the sections `llms.sections` adds, and last, under
+  `## Optional` (what an agent may skip), the pages the navigation does not name. Links are
+  absolute on the site's `url`, site paths without one.
 - **`/llms-full.txt`**: every page's Markdown, in that order, each headed by its title, its URL
   and its summary. A cell keeps its code, and its output, which only a browser computes, is left
   out; `${…}` in prose stays as written. Relative links point at the pages they became, and a

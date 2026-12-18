@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { type LlmsPage, llmsFullTxt, llmsTxt } from "../src/llms.ts";
+import { type LlmsPage, leadParagraph, llmsFullTxt, llmsTxt } from "../src/llms.ts";
 import { parseSiteConfig } from "../src/site-config.ts";
 
 let root: string | undefined;
@@ -247,5 +247,45 @@ describe("llms-full.txt", () => {
     });
     expect(text).toContain("- [AB](/a%28b%29/)");
     expect(text).toContain("- [Mine](/my%20page/)");
+  });
+});
+
+describe("a page's lead", () => {
+  it("summarizes, in llms.txt, a page with neither agentSummary nor description", () => {
+    const { contentDir } = repo({});
+    const site = parseSiteConfig({
+      title: "Fixture",
+      url: "https://fixture.example.com",
+      nav: [{ page: "modules/kernel" }, { page: "modules/plain" }],
+    });
+    const readme = [
+      "# @fixture/kernel",
+      "",
+      "The model **every** fragment builds on: see [the guide](../guide.md)",
+      "and ![a logo](logo.png)<br>its `tokens`.",
+      "",
+      "## Provides",
+    ].join("\n");
+    const pages = [
+      page("modules/kernel", "@fixture/kernel", { body: readme }),
+      page("modules/plain", "Plain", { body: "# Plain\n\n- a list first\n" }),
+    ];
+    const txt = llmsTxt({ site, pages, contentDir });
+    expect(txt).toContain(
+      "- [@fixture/kernel](https://fixture.example.com/modules/kernel/): The model every fragment builds on: see the guide and its `tokens`.",
+    );
+    expect(txt).toContain("- [Plain](https://fixture.example.com/modules/plain/)\n");
+    // llms-full.txt holds the paragraph itself, so it is not repeated as the summary.
+    const full = llmsFullTxt({ site, pages, contentDir, repoRoot: contentDir });
+    expect(full).not.toContain("> The model");
+  });
+
+  it("is the first paragraph after the title, else none", () => {
+    expect(leadParagraph("\n# T\n\nOne\ntwo.\n\nThree.")).toBe("One two.");
+    expect(leadParagraph("Untitled first.\n\nSecond.")).toBe("Untitled first.");
+    expect(leadParagraph("# T\n\n```ts\ncode\n```")).toBeUndefined();
+    expect(leadParagraph("# T\n\n<div>html</div>")).toBeUndefined();
+    expect(leadParagraph("# T\n\n1. a list")).toBeUndefined();
+    expect(leadParagraph("")).toBeUndefined();
   });
 });

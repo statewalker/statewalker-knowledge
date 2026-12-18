@@ -1,6 +1,7 @@
 // `llms.txt` and `llms-full.txt` (https://llmstxt.org): what an agent reads instead of the site's
 // pages. `llms.txt` is the site's title and description, then one link per page, grouped as the
-// `site.json` navigation groups them (pages outside it under `Optional`), then the sections
+// `site.json` navigation groups them (pages outside it under `Optional`), each with its summary
+// (`agentSummary`, `description`, else its first paragraph), then the sections
 // `site.json` `llms` adds. `llms-full.txt` is every page's Markdown in the same order: cells keep
 // their code (they run in a browser; their output is never in the file), links point at the
 // site, and a `src` fence shows its file. Both cover the site's default language.
@@ -42,6 +43,37 @@ interface Section {
 /** One line: what the files say of a page or a link. */
 const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
 const linkText = (text: string) => oneLine(text).replace(/[[\]]/g, (c) => `\\${c}`);
+
+/**
+ * The first paragraph of a page's Markdown, after its `# title`, as plain text: what the files say
+ * of a page with neither `agentSummary` nor `description`, such as a repository README rendered
+ * through `sources` (its lead says what the module is for). None when the first block is not a
+ * paragraph (a list, a quote, a fence, a table, HTML).
+ */
+export function leadParagraph(body: string): string | undefined {
+  const lines = body.replace(/\r\n?/g, "\n").split("\n");
+  let i = lines.findIndex((l) => l.trim());
+  if (i < 0) return undefined;
+  if (/^#\s/.test(lines[i] ?? "")) {
+    i = lines.findIndex((l, n) => n > i && l.trim());
+    if (i < 0) return undefined;
+  }
+  const end = lines.findIndex((l, n) => n > i && !l.trim());
+  const block = lines.slice(i, end < 0 ? undefined : end);
+  if (/^\s{0,3}([#>*+|<!]|-|```|~~~|\d+[.)]\s)/.test(block[0] ?? "")) return undefined;
+  const text = oneLine(
+    block
+      .join(" ")
+      .replace(/!\[[^\]]*\]\([^)]*\)/g, "") // images
+      .replace(/\[([^\]]*)\](\([^)]*\)|\[[^\]]*\])/g, "$1") // links: their text
+      .replace(/<[^>]+>/g, "") // inline HTML
+      .replace(/(\*\*|__)(.+?)\1/g, "$2"), // bold
+  );
+  return text || undefined;
+}
+
+/** What `llms.txt` says of a page: its `agentSummary`, else its `description`, else its lead. */
+const summaryOf = (p: LlmsPage) => p.agentSummary ?? p.description ?? leadParagraph(p.body);
 
 /** A site path as the files link it: absolute on the site's `url`, else as it is. */
 function siteHref(site: SiteConfig, path: string): string {
@@ -124,8 +156,7 @@ export function llmsTxt(input: LlmsInput): string {
   const optional = all.at(-1)?.title === "Optional" ? all.pop() : undefined;
   for (const s of all) {
     lines.push(`## ${oneLine(s.title)}`, "");
-    for (const p of s.pages)
-      lines.push(item(p.title, siteHref(site, pageUrl(p.id)), p.agentSummary ?? p.description));
+    for (const p of s.pages) lines.push(item(p.title, siteHref(site, pageUrl(p.id)), summaryOf(p)));
     lines.push("");
   }
   for (const s of site.llms ? (site.llms.sections ?? []) : []) {
@@ -136,7 +167,7 @@ export function llmsTxt(input: LlmsInput): string {
   if (optional) {
     lines.push("## Optional", "");
     for (const p of optional.pages)
-      lines.push(item(p.title, siteHref(site, pageUrl(p.id)), p.agentSummary ?? p.description));
+      lines.push(item(p.title, siteHref(site, pageUrl(p.id)), summaryOf(p)));
     lines.push("");
   }
   return lines.join("\n");
@@ -225,6 +256,7 @@ export function llmsFullTxt(input: LlmsInput & { repoRoot: string; blobBase?: st
   for (const s of sections(input))
     for (const p of s.pages) {
       parts.push(`# ${oneLine(p.title)}`, `URL: ${siteHref(site, pageUrl(p.id))}`);
+      // A lead is the page's own first paragraph, which follows: it is not said twice.
       if (p.agentSummary ?? p.description)
         parts.push(`> ${oneLine(p.agentSummary ?? p.description ?? "")}`);
       const body = pageMarkdown(site, p, targets);
