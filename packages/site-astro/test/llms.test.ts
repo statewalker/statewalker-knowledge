@@ -291,6 +291,7 @@ describe("a page's lead", () => {
     expect(
       leadParagraph("# T\n\nThe sidecar `<id>.l10n` at `/peers/<peer>/`,<br/> <em>here</em>."),
     ).toBe("The sidecar `<id>.l10n` at `/peers/<peer>/`, here.");
+    expect(leadParagraph("# T\n\nA lead <!-- a note --> ends.")).toBe("A lead ends.");
   });
 
   it("skips MDX imports, setext titles and a badge line", () => {

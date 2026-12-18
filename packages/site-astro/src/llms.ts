@@ -77,7 +77,9 @@ export function leadParagraph(body: string): string | undefined {
         .replace(/\[([^\]]*)\](\([^)]*\)|\[[^\]]*\])/g, "$1") // links: their text
         // inline HTML: real tags only, outside code spans (`<id>.l10n` is a placeholder, not a tag)
         .split(/(`[^`]*`)/)
-        .map((part, n) => (n % 2 ? part : part.replace(/<\/?[a-zA-Z][\w-]*(\s[^>]*)?\/?>/g, "")))
+        .map((part, n) =>
+          n % 2 ? part : part.replace(/<!--[\s\S]*?-->|<\/?[a-zA-Z][\w-]*(\s[^>]*)?\/?>/g, ""),
+        )
         .join("")
         .replace(/(\*\*|__)(.+?)\1/g, "$2"), // bold
     );
