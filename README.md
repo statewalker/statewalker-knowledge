@@ -10,6 +10,16 @@ database, and `@statewalker/notebook-site` serves the built site from one fetch 
 storage goes through `FilesApi` (`@statewalker/webrun-files`), so the same code runs under
 Node, in a Worker and behind a ServiceWorker.
 
+## Used by the platform
+
+No [statewalker-platform](https://github.com/statewalker/statewalker-platform) app uses these
+packages yet. Two parts of the platform do:
+
+| Platform part | Package | What it shows |
+| --- | --- | --- |
+| [`org.statewalker.build-notebooks`](https://github.com/statewalker/statewalker-platform/tree/main/fragments/org.statewalker.build-notebooks) fragment | `@statewalker/notebook-build` | A project's Markdown and Observable Notebook Kit notebooks built into pages that run their cells in the browser, as a builder of `org.statewalker.build`. No app includes it yet. |
+| The platform's [site](https://github.com/statewalker/statewalker-platform/tree/main/site) | `@statewalker/site-astro` (`sw-site`) | The concept pages, the modules' READMEs, the API reference and the live demos, built and checked by the site kit. |
+
 ## The shape
 
 ```

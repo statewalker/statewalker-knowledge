@@ -1,5 +1,9 @@
 # @statewalker/notebook-demo
 
+## Used by the platform
+
+No platform app builds notebooks yet. In statewalker-platform, the [`org.statewalker.build-notebooks`](https://github.com/statewalker/statewalker-platform/tree/main/fragments/org.statewalker.build-notebooks) fragment uses `@statewalker/notebook-build` to turn a project's notebooks into pages that run in the browser, as this demo does, but no app includes it; see the [root README](../../README.md#used-by-the-platform).
+
 ## What it is
 
 A private app, not published. `serve.mjs` builds every notebook in `./notebooks` with
