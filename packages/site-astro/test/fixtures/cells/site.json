@@ -1,4 +1,17 @@
 {
   "title": "Cells Fixture",
-  "nav": [{ "page": "live" }, { "page": "static" }, { "page": "broken" }]
+  "nav": [
+    {
+      "page": "live"
+    },
+    {
+      "page": "static"
+    },
+    {
+      "page": "broken"
+    },
+    {
+      "page": "inputs"
+    }
+  ]
 }

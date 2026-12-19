@@ -1,0 +1,160 @@
+/*
+ * The kit's Inputs (statewalker/statewalker-root#601), drawn as shadcn/ui draws its controls and
+ * coloured by the site's tokens: shadcn's variables in the base design, Starlight's in a design
+ * that defines no shadcn ones, plain colours last. A design restyles them through `.sw-input`.
+ */
+.sw-input {
+  --sw-input-primary: var(--primary, var(--sl-color-text-accent, #2563eb));
+  --sw-input-primary-foreground: var(--primary-foreground, var(--sl-color-black, #fff));
+  --sw-input-border: var(--input, var(--border, var(--sl-color-gray-4, #a1a1aa)));
+  --sw-input-background: var(--background, var(--sl-color-bg, Canvas));
+  --sw-input-accent: var(--accent, var(--sl-color-gray-6, #f4f4f5));
+  --sw-input-ring: var(--ring, var(--sl-color-text-accent, #2563eb));
+  --sw-input-radius: var(--radius, 0.5rem);
+
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem 0.75rem;
+  margin-block: 0.375rem;
+  font: inherit;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  color: inherit;
+}
+.sw-input-label {
+  flex: 0 0 auto;
+  min-width: 7.5rem;
+  font-weight: 500;
+}
+.sw-input-options,
+.sw-input-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem 1rem;
+}
+.sw-input-buttons {
+  gap: 0.5rem;
+}
+.sw-input-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  cursor: pointer;
+}
+.sw-input .sw-input-control:focus-visible {
+  outline: 2px solid var(--sw-input-ring);
+  outline-offset: 2px;
+}
+.sw-input .sw-input-control:disabled,
+.sw-input-option:has(:disabled) {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+/* shadcn's default Button: the primary colour, its foreground on it. */
+.sw-input button.sw-input-control {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 2.25rem;
+  padding: 0.5rem 1rem;
+  border: 0;
+  border-radius: calc(var(--sw-input-radius) - 2px);
+  background: var(--sw-input-primary);
+  color: var(--sw-input-primary-foreground);
+  font: inherit;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.05);
+  transition: background-color 0.15s;
+}
+.sw-input button.sw-input-control:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--sw-input-primary) 90%, transparent);
+}
+
+/* shadcn's Checkbox and RadioGroup items: a bordered box, filled with the primary colour when on. */
+.sw-input input.sw-input-control {
+  appearance: none;
+  flex: none;
+  display: inline-grid;
+  place-content: center;
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
+  border: 1px solid var(--sw-input-border);
+  background: var(--sw-input-background);
+  color: var(--sw-input-primary-foreground);
+  cursor: pointer;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.05);
+}
+.sw-input input[type="checkbox"].sw-input-control:not(.sw-input-switch) {
+  border-radius: 4px;
+}
+.sw-input input[type="checkbox"].sw-input-control:not(.sw-input-switch):checked {
+  border-color: var(--sw-input-primary);
+  background: var(--sw-input-primary);
+}
+/* The tick: a rotated corner in the foreground colour. */
+.sw-input input[type="checkbox"].sw-input-control:not(.sw-input-switch):checked::before {
+  content: "";
+  width: 0.3rem;
+  height: 0.55rem;
+  margin-top: -0.1rem;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.sw-input input[type="radio"].sw-input-control {
+  border-radius: 50%;
+}
+.sw-input input[type="radio"].sw-input-control:checked {
+  border-color: var(--sw-input-primary);
+}
+.sw-input input[type="radio"].sw-input-control:checked::before {
+  content: "";
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--sw-input-primary);
+}
+
+/* shadcn's Switch: a pill track and a round thumb that slides right when on. */
+.sw-input input.sw-input-switch {
+  display: inline-flex;
+  place-content: normal;
+  align-items: center;
+  width: 2rem;
+  height: 1.15rem;
+  padding: 1px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: var(--sw-input-border);
+  transition: background-color 0.15s;
+}
+.sw-input input.sw-input-switch::before {
+  content: "";
+  width: 0.875rem;
+  height: 0.875rem;
+  border-radius: 50%;
+  background: var(--sw-input-background);
+  transition: transform 0.15s;
+}
+.sw-input input.sw-input-switch:checked {
+  background: var(--sw-input-primary);
+}
+.sw-input input.sw-input-switch:checked::before {
+  transform: translateX(calc(2rem - 2px - 2px - 0.875rem));
+  background: var(--sw-input-primary-foreground);
+}
+@media (forced-colors: active) {
+  .sw-input input.sw-input-control {
+    appearance: auto;
+  }
+  .sw-input input.sw-input-control::before {
+    display: none;
+  }
+}
