@@ -1,5 +1,18 @@
 # @statewalker/site-astro
 
+## 0.4.0
+
+### Minor Changes
+
+- 81c78cc: Every build writes `/llms.txt` and `/llms-full.txt` (llmstxt.org): the site's pages grouped by its navigation, each with its front matter `agentSummary` or `description`, and every page's Markdown with cells' code kept. `site.json` `llms` switches them off (`false`) or adds sections of links; `sw-site check` fails a build without them or with a link of `llms.txt` that names no page.
+
+### Patch Changes
+
+- a79b480: A page's lead paragraph in `llms.txt` may start with `**bold**` or `*italic*`: a list marker now needs whitespace after it.
+- eac2bea: Cells' `Inputs.button`, `Inputs.toggle`, `Inputs.checkbox` and `Inputs.radio` are now drawn by the kit: native controls styled as shadcn/ui draws them, in the design's colors (shadcn's variables, else Starlight's), named for assistive technology (a toggle is a switch, a group is named by its label), with Observable Inputs' API and values. The other widgets are still Observable's.
+- d7e264b: llms.txt keeps `<placeholders>` inside code spans when it summarizes a page by its lead; only real HTML tags outside code spans are removed.
+- c8d9238: llms.txt summarizes a page with neither `agentSummary` nor `description` by its first paragraph after its title, so the repository READMEs a site renders through `sources` get a summary without front matter.
+
 ## 0.3.2
 
 ### Patch Changes
