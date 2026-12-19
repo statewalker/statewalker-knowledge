@@ -124,8 +124,10 @@ function createChooser(multiple: boolean, type: "radio" | "checkbox") {
           const want = new Set(v as Iterable<unknown>);
           for (const e of inputs) e.checked = want.has(valueAt(+e.value));
         } else {
+          // A value no option has leaves the choice as it is, as Observable's does
+          // (`Inputs.form` sets its radios to undefined when given a partial value).
           const at = index.find((i) => v === valueAt(i));
-          for (const e of inputs) e.checked = at !== undefined && +e.value === at;
+          if (at !== undefined) for (const e of inputs) e.checked = +e.value === at;
         }
         read();
       },

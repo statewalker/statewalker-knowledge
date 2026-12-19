@@ -78,6 +78,15 @@ describe("Inputs drawn by the kit", () => {
         f.dispatchEvent(new Event("input", { bubbles: true }));
     });
     await expect.poll(() => state(page)).toBe("clicks 0 step 0 on false colors red,blue size 3");
+    // A value no radio has keeps the choice (Observable's, which Inputs.form relies on).
+    await page.evaluate(() => {
+      const size = document.querySelector<HTMLFormElement & { value: unknown }>(
+        "form.sw-input-radio",
+      );
+      size!.value = undefined;
+      size!.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await expect.poll(() => state(page)).toContain("size 3");
     await page.evaluate(() => {
       const red = document.querySelector<HTMLInputElement>(
         'form.sw-input-checkbox input[value="0"]',
