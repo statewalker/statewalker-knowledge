@@ -3,6 +3,15 @@
 // and logs it (with its stack, whose frame names the Markdown line in dev).
 import { library, NotebookRuntime } from "@observablehq/notebook-kit/runtime";
 
+/**
+ * The cells' `Inputs`: notebook-kit's, with the kit's own widgets in place of those it has ported
+ * (statewalker/statewalker-root#601). Both load on a cell's first use.
+ */
+const Inputs = async () => {
+  const [observable, kit] = await Promise.all([library.Inputs(), import("./inputs/index.ts")]);
+  return { ...observable, ...kit };
+};
+
 export interface CellDef {
   id: number;
   /** The Markdown line of the cell's first source line. */
@@ -107,7 +116,7 @@ const inlineObserver = (page: string, cell: CellDef) => (state: { root: HTMLElem
 });
 
 export function run(root: ParentNode, page: string, cells: CellDef[]) {
-  const notebook = new NotebookRuntime({ ...library });
+  const notebook = new NotebookRuntime({ ...library, Inputs });
   const gates: Gate[] = [];
   for (const cell of cells) {
     const el = root.querySelector<HTMLElement>(`.sw-cell[data-cell="${cell.id}"]`);
