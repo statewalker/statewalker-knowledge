@@ -79,14 +79,14 @@ describe("Inputs drawn by the kit", () => {
     });
     await expect.poll(() => state(page)).toBe("clicks 0 step 0 on false colors red,blue size 3");
     // A value no radio has keeps the choice (Observable's, which Inputs.form relies on).
-    await page.evaluate(() => {
+    const kept = await page.evaluate(() => {
       const size = document.querySelector<HTMLFormElement & { value: unknown }>(
         "form.sw-input-radio",
       );
       size!.value = undefined;
-      size!.dispatchEvent(new Event("input", { bubbles: true }));
+      return size!.value;
     });
-    await expect.poll(() => state(page)).toContain("size 3");
+    expect(kept).toBe(3);
     await page.evaluate(() => {
       const red = document.querySelector<HTMLInputElement>(
         'form.sw-input-checkbox input[value="0"]',
@@ -94,7 +94,7 @@ describe("Inputs drawn by the kit", () => {
       red!.checked = false;
       red!.dispatchEvent(new Event("change", { bubbles: true }));
     });
-    await expect.poll(() => state(page)).toContain("colors blue ");
+    await expect.poll(() => state(page)).toBe("clicks 0 step 0 on false colors blue size 3");
     await page.close();
   });
 
@@ -111,6 +111,8 @@ describe("Inputs drawn by the kit", () => {
       return { primary, button: getComputedStyle(button).backgroundColor };
     });
     expect(paint.button).toBe(paint.primary);
+    // Observable's own textarea, whose submit button the ButtonText rule keeps readable in dark.
+    expect(await page.locator('.sw-cell form[class^="inputs-"] button').count()).toBe(1);
     expect(await checkAccessibility(page, "/inputs/")).toEqual([]);
     await page.close();
   });

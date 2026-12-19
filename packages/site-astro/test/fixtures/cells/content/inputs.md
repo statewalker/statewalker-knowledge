@@ -25,7 +25,7 @@ const size = view(Inputs.radio(new Map([["Small", 1], ["Medium", 2], ["Large", 3
 A widget the kit does not draw yet: Observable's own, with its submit button.
 
 ```js cell
-const note = view(Inputs.textarea({ label: "Note" }));
+const note = view(Inputs.textarea({ label: "Note", submit: true }));
 ```
 
 ```js cell

@@ -38,6 +38,7 @@
  * the page's text color on the browser's own button face: light on mid-gray in dark pages (3:1).
  * The system pair reads in both schemes (statewalker/statewalker-root#600).
  */
-.sw-cell form:not(.sw-input) button {
+/* Observable's forms only (class `inputs-<hash>`): a cell's own form keeps its design's colors. */
+.sw-cell form[class^="inputs-"] button {
   color: ButtonText;
 }
