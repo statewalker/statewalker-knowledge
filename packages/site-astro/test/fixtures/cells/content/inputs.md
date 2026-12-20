@@ -22,12 +22,6 @@ const colors = view(Inputs.checkbox(["red", "green", "blue"], { label: "Colors",
 const size = view(Inputs.radio(new Map([["Small", 1], ["Medium", 2], ["Large", 3]]), { label: "Size", key: "Medium" }));
 ```
 
-A widget the kit does not draw yet: Observable's own, with its submit button.
-
-```js cell
-const note = view(Inputs.textarea({ label: "Note", submit: true }));
-```
-
 ```js cell
 display(html`<p class="state">clicks ${clicks} step ${step} on ${on} colors ${colors.join(",")} size ${size}</p>`);
 ```

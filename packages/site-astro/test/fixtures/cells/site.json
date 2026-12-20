@@ -12,6 +12,9 @@
     },
     {
       "page": "inputs"
+    },
+    {
+      "page": "fields"
     }
   ]
 }

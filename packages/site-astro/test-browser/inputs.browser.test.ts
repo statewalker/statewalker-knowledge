@@ -111,9 +111,139 @@ describe("Inputs drawn by the kit", () => {
       return { primary, button: getComputedStyle(button).backgroundColor };
     });
     expect(paint.button).toBe(paint.primary);
-    // Observable's own textarea, whose submit button the ButtonText rule keeps readable in dark.
-    expect(await page.locator('.sw-cell form[class^="inputs-"] button').count()).toBe(1);
     expect(await checkAccessibility(page, "/inputs/")).toEqual([]);
+    await page.close();
+  });
+});
+
+describe("Fields drawn by the kit", () => {
+  let site: ReturnType<typeof copyFixture>;
+  let server: Awaited<ReturnType<typeof serve>>;
+  let browser: Browser;
+  beforeAll(async () => {
+    site = copyFixture("cells");
+    buildCli(site.dir);
+    server = await serve("preview", site.dir);
+    browser = await launch();
+  });
+  afterAll(async () => {
+    await browser?.close();
+    server?.stop();
+    site?.done();
+  });
+
+  const fields = (page: Page) => page.locator(".fields").textContent();
+  const initial =
+    "fruit banana picks y level 4 count 7 name Ada mail ada@example.com note  found alpha,beta,gamma,alphabet";
+
+  it("gives select, range, number, text, textarea and search values to the cells", async () => {
+    const { page, errors, outside } = await visit(browser, server.origin, "/fields/");
+    await page.locator(".fields").waitFor();
+    expect(await fields(page)).toBe(initial);
+    expect(await page.locator("form.sw-input").count()).toBe(9);
+    // A required field left empty is not marked as an error before the reader changes it.
+    const borders = () =>
+      page.evaluate(() =>
+        ["Blank", "Count"].map((name) => {
+          const label = [...document.querySelectorAll("label")].find((l) => l.textContent === name);
+          return getComputedStyle(document.getElementById(label!.htmlFor)!).borderColor;
+        }),
+      );
+    const [blank, count] = await borders();
+    expect(blank).toBe(count);
+
+    await page.getByRole("combobox", { name: "Fruit" }).selectOption("cherry");
+    await expect.poll(() => fields(page)).toContain("fruit cherry ");
+    await page.getByRole("listbox", { name: "Picks" }).selectOption(["x", "z"]);
+    await expect.poll(() => fields(page)).toContain("picks x,z ");
+
+    // The slider and its number field carry the label's name, and move together.
+    const slider = page.getByRole("slider", { name: "Level" });
+    await slider.focus();
+    await slider.press("ArrowRight");
+    await slider.press("ArrowRight");
+    await expect.poll(() => fields(page)).toContain("level 6 ");
+    expect(await page.getByRole("spinbutton", { name: "Level" }).inputValue()).toBe("6");
+    await page.getByRole("spinbutton", { name: "Level" }).fill("9");
+    await expect.poll(() => fields(page)).toContain("level 9 ");
+    expect(await slider.inputValue()).toBe("9");
+    // An invalid number leaves the value as it was.
+    await page.getByRole("spinbutton", { name: "Count" }).fill("500");
+    await page.waitForTimeout(200);
+    expect(await fields(page)).toContain("count 7 ");
+    expect((await borders())[1]).not.toBe(blank);
+    await page.getByRole("spinbutton", { name: "Count" }).fill("42");
+    await expect.poll(() => fields(page)).toContain("count 42 ");
+
+    await page.getByRole("textbox", { name: "Name" }).fill("Grace");
+    await expect.poll(() => fields(page)).toContain("name Grace ");
+    // An invalid email is not given to the cells.
+    await page.getByRole("textbox", { name: "Email" }).fill("not an email");
+    await page.waitForTimeout(200);
+    expect(await fields(page)).toContain("mail ada@example.com ");
+
+    // A textarea with a submit button changes on submit only.
+    const note = page.getByRole("textbox", { name: "Note" });
+    const submit = page.getByRole("button", { name: "Submit" });
+    expect(await submit.isDisabled()).toBe(true);
+    await note.fill("hello");
+    await page.waitForTimeout(200);
+    expect(await fields(page)).toContain("note  found");
+    expect(await submit.isDisabled()).toBe(false);
+    await submit.click();
+    await expect.poll(() => fields(page)).toContain("note hello found");
+    expect(await submit.isDisabled()).toBe(true);
+    await note.fill("again");
+    await note.press("Control+Enter");
+    await expect.poll(() => fields(page)).toContain("note again found");
+
+    const find = page.getByRole("searchbox", { name: "Find" });
+    await find.fill("alp");
+    await expect.poll(() => fields(page)).toContain("found alpha,alphabet");
+    expect(await page.locator("form.sw-input-search output").textContent()).toBe("2 results");
+
+    expect(errors).toEqual([]);
+    expect(outside).toEqual([]);
+    await page.close();
+  });
+
+  it("sets values from code, as Observable's do", async () => {
+    const { page } = await visit(browser, server.origin, "/fields/");
+    await page.locator(".fields").waitFor();
+    const read = await page.evaluate(() => {
+      const f = (kind: string) =>
+        document.querySelector<HTMLFormElement & { value: unknown; query?: string }>(
+          `form.sw-input-${kind}`,
+        )!;
+      f("select").value = "apple";
+      const fruit = f("select").value;
+      // A select set to a value it has not clears, as its native value does.
+      f("select").value = "durian";
+      const cleared = f("select").value;
+      f("range").value = 12; // past the extent: clamped
+      const level = f("range").value;
+      f("range").value = 2.6; // rounded to the step
+      const stepped = f("range").value;
+      f("text").value = "Linus";
+      const search = f("search");
+      search.query = "gam";
+      return { fruit, cleared, level, stepped, name: f("text").value, found: search.value };
+    });
+    expect(read).toEqual({
+      fruit: "apple",
+      cleared: null,
+      level: 10,
+      stepped: 3,
+      name: "Linus",
+      found: ["gamma"],
+    });
+    await page.close();
+  });
+
+  it("passes axe in light and dark", async () => {
+    const { page } = await visit(browser, server.origin, "/fields/");
+    await page.locator(".fields").waitFor();
+    expect(await checkAccessibility(page, "/fields/")).toEqual([]);
     await page.close();
   });
 });

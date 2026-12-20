@@ -33,12 +33,3 @@
   cursor: default;
   opacity: 0.7;
 }
-/*
- * The Observable Inputs the kit does not draw yet (a text's or textarea's submit button) inherit
- * the page's text color on the browser's own button face: light on mid-gray in dark pages (3:1).
- * The system pair reads in both schemes (statewalker/statewalker-root#600).
- */
-/* Observable's forms only (class `inputs-<hash>`): a cell's own form keeps its design's colors. */
-.sw-cell form[class^="inputs-"] button {
-  color: ButtonText;
-}
