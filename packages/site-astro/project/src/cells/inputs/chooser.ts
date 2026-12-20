@@ -108,7 +108,10 @@ export function createChooser(
     const index = keys.map(([, i]) => i);
     if (multiple === true) size = Math.max(1, Math.min(10, index.length));
     else if (size > 0) multiple = true;
-    else (multiple = false), (size = undefined);
+    else {
+      multiple = false;
+      size = undefined;
+    }
     const valueAt = (i: number) => valueof(all[i], i, all);
 
     const chosen = new Set(
