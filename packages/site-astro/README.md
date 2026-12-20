@@ -169,11 +169,13 @@ The size is ${size}.
   htl, under Inputs, sets event handlers as element properties, so Inputs run under the site's
   policy, which refuses inline handlers.
 - `Inputs` is [Observable Inputs](https://github.com/observablehq/inputs)' API. The kit draws
-  `button`, `toggle`, `checkbox` and `radio` itself, from native controls styled as shadcn/ui
-  draws them, in the design's colors: shadcn's variables (`--primary`, `--input`, `--ring`,
-  `--radius`), else Starlight's. `toggle` is a switch (`role="switch"`); a group of buttons,
-  checkboxes or radios is named by its `label`. A design restyles them through `.sw-input`. The
-  other widgets are still Observable's, until the kit draws them too
+  `button`, `toggle`, `checkbox`, `radio`, `select`, `range`, `number`, `text` (and `email`,
+  `tel`, `url`, `password`), `textarea` and `search` itself, from native controls styled as
+  shadcn/ui draws them, in the design's colors: shadcn's variables (`--primary`, `--input`,
+  `--ring`, `--radius`, `--muted`), else Starlight's. `toggle` is a switch (`role="switch"`); a
+  group of buttons, checkboxes or radios is named by its `label`, and a range's slider by its
+  label too. A design restyles them through `.sw-input`. The other widgets (`table`, `form`,
+  `date`, `color`, `file`, ...) are still Observable's, until the kit draws them too
   ([statewalker-root#601](https://github.com/statewalker/statewalker-root/issues/601)).
 - Errors show in place and in the console. Each page's cells are one module that keeps every
   cell on its Markdown line, so in `sw-site dev` an error's stack names the page and line

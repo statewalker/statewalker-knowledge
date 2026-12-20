@@ -6,3 +6,6 @@ import "./inputs.css";
 
 export { button } from "./button.ts";
 export { checkbox, radio, toggle } from "./checkbox.ts";
+export { number, range } from "./range.ts";
+export { select } from "./select.ts";
+export { email, password, search, searchFilter, tel, text, textarea, url } from "./text.ts";
