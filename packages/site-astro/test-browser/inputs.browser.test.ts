@@ -140,7 +140,17 @@ describe("Fields drawn by the kit", () => {
     const { page, errors, outside } = await visit(browser, server.origin, "/fields/");
     await page.locator(".fields").waitFor();
     expect(await fields(page)).toBe(initial);
-    expect(await page.locator("form.sw-input").count()).toBe(8);
+    expect(await page.locator("form.sw-input").count()).toBe(9);
+    // A required field left empty is not marked as an error before the reader changes it.
+    const borders = () =>
+      page.evaluate(() =>
+        ["Blank", "Count"].map((name) => {
+          const label = [...document.querySelectorAll("label")].find((l) => l.textContent === name);
+          return getComputedStyle(document.getElementById(label!.htmlFor)!).borderColor;
+        }),
+      );
+    const [blank, count] = await borders();
+    expect(blank).toBe(count);
 
     await page.getByRole("combobox", { name: "Fruit" }).selectOption("cherry");
     await expect.poll(() => fields(page)).toContain("fruit cherry ");
@@ -161,6 +171,7 @@ describe("Fields drawn by the kit", () => {
     await page.getByRole("spinbutton", { name: "Count" }).fill("500");
     await page.waitForTimeout(200);
     expect(await fields(page)).toContain("count 7 ");
+    expect((await borders())[1]).not.toBe(blank);
     await page.getByRole("spinbutton", { name: "Count" }).fill("42");
     await expect.poll(() => fields(page)).toContain("count 42 ");
 
@@ -229,7 +240,7 @@ describe("Fields drawn by the kit", () => {
     await page.close();
   });
 
-  it("paints with the theme's tokens and passes axe in light and dark", async () => {
+  it("passes axe in light and dark", async () => {
     const { page } = await visit(browser, server.origin, "/fields/");
     await page.locator(".fields").waitFor();
     expect(await checkAccessibility(page, "/fields/")).toEqual([]);

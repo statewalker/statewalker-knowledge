@@ -188,7 +188,8 @@
   border-color: var(--sw-input-ring);
   box-shadow: 0 0 0 3px color-mix(in oklab, var(--sw-input-ring) 50%, transparent);
 }
-.sw-input .sw-input-field:invalid:not(:placeholder-shown) {
+/* Only once the reader has changed the field: a required empty field is not an error on load. */
+.sw-input .sw-input-field:user-invalid {
   border-color: var(--destructive, var(--sl-color-red, #dc2626));
 }
 .sw-input textarea.sw-input-field {

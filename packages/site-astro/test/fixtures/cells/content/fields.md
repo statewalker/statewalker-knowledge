@@ -19,6 +19,10 @@ const count = view(Inputs.number([0, 100], { label: "Count", value: 7 }));
 ```
 
 ```js cell
+view(Inputs.number({ label: "Blank" }));
+```
+
+```js cell
 const name = view(Inputs.text({ label: "Name", placeholder: "Your name", value: "Ada" }));
 ```
 
