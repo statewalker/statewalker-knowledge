@@ -302,6 +302,90 @@
 .sw-input input.sw-input-slider:focus-visible::-moz-range-thumb {
   box-shadow: 0 0 0 3px color-mix(in oklab, var(--sw-input-ring) 50%, transparent);
 }
+/* shadcn's Table: small text, a muted header row that stays in view, a line between rows, the
+   selected rows tinted. The form is the box that scrolls. */
+.sw-input.sw-input-table {
+  display: block;
+  overflow: auto;
+  border: 1px solid var(--sw-input-border);
+  border-radius: var(--sw-input-radius);
+}
+.sw-input-table table {
+  width: 100%;
+  margin: 0;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+/* Many columns (Observable's "auto" layout): as wide as they need, the box scrolls sideways. */
+.sw-input-table table[style*="auto"] {
+  min-width: max-content;
+}
+.sw-input-table :is(th, td) {
+  padding: 0.375rem 0.75rem;
+  border: 0;
+  border-bottom: 1px solid var(--sw-input-border);
+  text-align: left;
+  vertical-align: middle;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sw-input-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.sw-input-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--sw-input-background);
+  color: var(--muted-foreground, var(--sl-color-gray-2, inherit));
+  font-weight: 500;
+}
+.sw-input-table .sw-input-select {
+  width: 2.25rem;
+  padding-right: 0;
+  line-height: 0;
+}
+.sw-input-table .sw-input-select input {
+  vertical-align: middle;
+}
+.sw-input-table tbody tr:hover td {
+  background: color-mix(in oklab, var(--sw-input-muted) 50%, transparent);
+}
+.sw-input-table tbody tr:has(:checked) td {
+  background: var(--sw-input-muted);
+}
+.sw-input-table .sw-input-empty {
+  font-style: italic;
+  color: var(--muted-foreground, var(--sl-color-gray-3, inherit));
+}
+/* A header is a button that sorts its column: it looks like the header's text. */
+.sw-input button.sw-input-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
+}
+.sw-input button.sw-input-sort:hover {
+  color: var(--foreground, var(--sl-color-white, inherit));
+}
+.sw-input button.sw-input-sort:focus-visible {
+  outline: 2px solid var(--sw-input-ring);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+.sw-input-order:empty {
+  display: none;
+}
 @media (forced-colors: active) {
   .sw-input input:is([type="checkbox"], [type="radio"]).sw-input-control {
     appearance: auto;

@@ -42,14 +42,14 @@ export interface RenderContext {
 }
 
 // Missing values last, as Observable's sort.js orders them.
-const defined = (x: unknown) => +(x != null && !Number.isNaN(x));
+export const defined = (x: unknown) => +(x != null && !Number.isNaN(x));
 const compare = (a: unknown, b: unknown) => {
   const x = a as number;
   const y = b as number;
   return x < y ? -1 : x > y ? 1 : x >= y ? 0 : Number.NaN;
 };
-const ascending: Sort = (a, b) => defined(b) - defined(a) || compare(a, b);
-const descending: Sort = (a, b) => defined(b) - defined(a) || compare(b, a);
+export const ascending: Sort = (a, b) => defined(b) - defined(a) || compare(a, b);
+export const descending: Sort = (a, b) => defined(b) - defined(a) || compare(b, a);
 
 function maybeSort(sort: ChooserOptions["sort"]): Sort | undefined {
   if (sort === undefined || sort === false) return undefined;
