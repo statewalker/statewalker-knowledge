@@ -8,6 +8,7 @@ import {
   form,
   h,
   length,
+  maybeColumns,
   maybeLabel,
   newId,
   stringify,
@@ -243,21 +244,6 @@ export interface SearchOptions {
   /** With no query, the value is every row (true) or none (false). */
   required?: boolean;
   width?: number | string;
-}
-
-const iterable = (x: unknown): x is Iterable<unknown> =>
-  x != null && typeof (x as Iterable<unknown>)[Symbol.iterator] === "function";
-
-function maybeColumns(data: unknown): string[] | undefined {
-  const d = data as {
-    columns?: unknown;
-    schema?: { fields?: Iterable<{ name: string }> };
-    columnNames?: () => string[];
-  };
-  if (iterable(d.columns)) return Array.from(d.columns as Iterable<string>);
-  if (d.schema && iterable(d.schema.fields)) return Array.from(d.schema.fields, (f) => f.name);
-  if (typeof d.columnNames === "function") return d.columnNames();
-  return undefined;
 }
 
 const escapeRegExp = (text: string) => text.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&");

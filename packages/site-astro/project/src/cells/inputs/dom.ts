@@ -83,3 +83,19 @@ export function formatDate(date: Date) {
 /** An iterable as an array (a Map gives its entries). */
 export const arrayify = <T>(data: Iterable<T> | ArrayLike<T>): T[] =>
   Array.isArray(data) ? data : Array.from(data as Iterable<T>);
+
+const iterable = (x: unknown): x is Iterable<unknown> =>
+  x != null && typeof (x as Iterable<unknown>)[Symbol.iterator] === "function";
+
+/** A table's column names, as d3-dsv, Apache Arrow and Arquero give them. */
+export function maybeColumns(data: unknown): string[] | undefined {
+  const d = data as {
+    columns?: unknown;
+    schema?: { fields?: Iterable<{ name: string }> };
+    columnNames?: () => string[];
+  };
+  if (iterable(d.columns)) return Array.from(d.columns as Iterable<string>);
+  if (d.schema && iterable(d.schema.fields)) return Array.from(d.schema.fields, (f) => f.name);
+  if (typeof d.columnNames === "function") return d.columnNames();
+  return undefined;
+}

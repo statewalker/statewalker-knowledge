@@ -247,3 +247,112 @@ describe("Fields drawn by the kit", () => {
     await page.close();
   });
 });
+
+describe("Tables drawn by the kit", () => {
+  let site: ReturnType<typeof copyFixture>;
+  let server: Awaited<ReturnType<typeof serve>>;
+  let browser: Browser;
+  beforeAll(async () => {
+    site = copyFixture("cells");
+    buildCli(site.dir);
+    server = await serve("preview", site.dir);
+    browser = await launch();
+  });
+  afterAll(async () => {
+    await browser?.close();
+    server?.stop();
+    site?.done();
+  });
+
+  const picked = (page: Page) => page.locator(".picked").textContent();
+  const all = "Mercury,Venus,Earth,Mars,Jupiter,Saturn,Uranus,Neptune";
+
+  it("selects rows by checkbox, shift-click and keyboard, and names every control", async () => {
+    const { page, errors, outside } = await visit(browser, server.origin, "/table/");
+    await page.locator(".picked").waitFor();
+    // Nothing selected: every row (required), the radio table's initial row, no rows (not required).
+    expect(await picked(page)).toBe(`picked ${all} one Earth many 0`);
+    const planets = page.locator("form.sw-input-table").first();
+    await planets.getByRole("checkbox", { name: "Select row 2" }).click();
+    await expect.poll(() => picked(page)).toBe("picked Venus one Earth many 0");
+    await planets.getByRole("checkbox", { name: "Select row 4" }).click({ modifiers: ["Shift"] });
+    await expect.poll(() => picked(page)).toBe("picked Venus,Earth,Mars one Earth many 0");
+    const allRows = planets.getByRole("checkbox", { name: "Select all rows" });
+    expect(await allRows.evaluate((e: HTMLInputElement) => e.indeterminate)).toBe(true);
+    await planets.getByRole("checkbox", { name: "Select row 1" }).press("Space");
+    await expect.poll(() => picked(page)).toBe("picked Venus,Earth,Mars,Mercury one Earth many 0");
+    await allRows.click(); // clears a partial selection
+    await expect.poll(() => picked(page)).toBe(`picked ${all} one Earth many 0`);
+    await allRows.click();
+    expect(await allRows.isChecked()).toBe(true);
+
+    const one = page.locator("form.sw-input-table").nth(1);
+    expect(await one.getByRole("radio", { name: "Select row 3" }).isChecked()).toBe(true);
+    await one.getByRole("radio", { name: "Select row 6" }).click();
+    await expect.poll(() => picked(page)).toContain("one Saturn ");
+
+    expect(errors).toEqual([]);
+    expect(outside).toEqual([]);
+    await page.close();
+  });
+
+  it("sorts by a header button, which tells its order", async () => {
+    const { page } = await visit(browser, server.origin, "/table/");
+    await page.locator(".picked").waitFor();
+    const planets = page.locator("form.sw-input-table").first();
+    const moons = planets.getByRole("button", { name: "moons" });
+    const firstName = () => planets.locator("tbody tr td:nth-child(2)").first().textContent();
+    await moons.click();
+    expect(await moons.locator("xpath=..").getAttribute("aria-sort")).toBe("ascending");
+    expect(await firstName()).toBe("Mercury");
+    await moons.press("Enter");
+    expect(await moons.locator("xpath=..").getAttribute("aria-sort")).toBe("descending");
+    expect(await firstName()).toBe("Saturn");
+    // Numbers are right-aligned and shown in the locale.
+    const radius = planets.locator("tbody tr").first().locator("td").nth(3);
+    expect(await radius.textContent()).toBe("58,232");
+    expect(await radius.evaluate((e) => getComputedStyle(e).textAlign)).toBe("right");
+    // The value lists the rows in the order they were selected, as Observable's does.
+    await planets.getByRole("checkbox", { name: "Select row 3" }).click();
+    await planets.getByRole("checkbox", { name: "Select row 6" }).click();
+    await expect.poll(() => picked(page)).toContain("picked Earth,Saturn ");
+    await page.close();
+  });
+
+  it("draws more rows as it scrolls, and sets the selection from code", async () => {
+    const { page } = await visit(browser, server.origin, "/table/");
+    await page.locator(".picked").waitFor();
+    const many = page.locator("form.sw-input-table").nth(2);
+    const drawn = () => many.locator("tbody tr").count();
+    const before = await drawn();
+    expect(before).toBeLessThan(200);
+    await many.evaluate((e) => e.scrollTo(0, e.scrollHeight));
+    await expect.poll(drawn).toBeGreaterThan(before);
+    const chosen = await page.evaluate(() => {
+      const [planets, one] = document.querySelectorAll<HTMLFormElement & { value: unknown }>(
+        "form.sw-input-table",
+      );
+      const rows = planets.value as { name: string }[];
+      planets.value = [rows[0], rows[7]];
+      one.value = (one.value as unknown[] | null) ?? null;
+      return {
+        names: (planets.value as { name: string }[]).map((d) => d.name),
+        boxes: [...planets.querySelectorAll<HTMLInputElement>("tbody input")]
+          .filter((b) => b.checked)
+          .map((b) => b.getAttribute("aria-label")),
+      };
+    });
+    expect(chosen).toEqual({
+      names: ["Mercury", "Neptune"],
+      boxes: ["Select row 1", "Select row 8"],
+    });
+    await page.close();
+  });
+
+  it("passes axe in light and dark", async () => {
+    const { page } = await visit(browser, server.origin, "/table/");
+    await page.locator(".picked").waitFor();
+    expect(await checkAccessibility(page, "/table/")).toEqual([]);
+    await page.close();
+  });
+});
