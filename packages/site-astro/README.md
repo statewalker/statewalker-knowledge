@@ -170,14 +170,14 @@ The size is ${size}.
   policy, which refuses inline handlers.
 - `Inputs` is [Observable Inputs](https://github.com/observablehq/inputs)' API. The kit draws
   `button`, `toggle`, `checkbox`, `radio`, `select`, `range`, `number`, `text` (and `email`,
-  `tel`, `url`, `password`), `textarea`, `search` and `table` itself, from native controls
-  styled as shadcn/ui draws them, in the design's colors: shadcn's variables (`--primary`,
-  `--input`, `--ring`, `--radius`, `--muted`), else Starlight's. `toggle` is a switch
-  (`role="switch"`); a group of buttons, checkboxes or radios is named by its `label`, and a
-  range's slider by its label too; a table's boxes are named ("Select all rows", "Select row
-  <n>") and its headers are buttons that sort, with `aria-sort`. A design restyles them through
-  `.sw-input`. The other widgets (`form`, `date`, `color`, `file`, ...) are still Observable's,
-  until the kit draws them too
+  `tel`, `url`, `password`), `textarea`, `search`, `table`, `date`, `datetime`, `color` and
+  `file` itself, from native controls styled as shadcn/ui draws them, in the design's colors:
+  shadcn's variables (`--primary`, `--input`, `--ring`, `--radius`, `--muted`), else
+  Starlight's. `toggle` is a switch (`role="switch"`); a group of buttons, checkboxes or radios
+  is named by its `label`, and a range's slider by its label too; a table's boxes are named
+  ("Select all rows", "Select row <n>") and its headers are buttons that sort, with
+  `aria-sort`. A design restyles them through `.sw-input`. `form`, `bind` and `input`, which
+  draw nothing of their own, are Observable's and work with the kit's widgets
   ([statewalker-root#601](https://github.com/statewalker/statewalker-root/issues/601)).
 - Errors show in place and in the console. Each page's cells are one module that keeps every
   cell on its Markdown line, so in `sw-site dev` an error's stack names the page and line

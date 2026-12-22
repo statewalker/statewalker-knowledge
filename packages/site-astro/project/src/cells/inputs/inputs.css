@@ -302,6 +302,47 @@
 .sw-input input.sw-input-slider:focus-visible::-moz-range-thumb {
   box-shadow: 0 0 0 3px color-mix(in oklab, var(--sw-input-ring) 50%, transparent);
 }
+/* A colour well: a bordered square showing the colour. */
+.sw-input input.sw-input-color {
+  flex: none;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0.125rem;
+  border: 1px solid var(--sw-input-border);
+  border-radius: calc(var(--sw-input-radius) - 2px);
+  background: var(--sw-input-background);
+  cursor: pointer;
+}
+.sw-input input.sw-input-color::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+.sw-input input.sw-input-color::-webkit-color-swatch {
+  border: 0;
+  border-radius: calc(var(--sw-input-radius) - 4px);
+}
+.sw-input input.sw-input-color::-moz-color-swatch {
+  border: 0;
+  border-radius: calc(var(--sw-input-radius) - 4px);
+}
+.sw-input-swatch {
+  flex: 0 1 auto;
+}
+/* A file picker: its button drawn as shadcn's secondary Button inside the field. */
+.sw-input input.sw-input-file {
+  padding-block: 0.25rem;
+  cursor: pointer;
+}
+.sw-input input.sw-input-file::file-selector-button {
+  margin-right: 0.75rem;
+  padding: 0.125rem 0.625rem;
+  border: 0;
+  border-radius: calc(var(--sw-input-radius) - 4px);
+  background: var(--sw-input-accent);
+  color: inherit;
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
 /* shadcn's Table: small text, a muted header row that stays in view, a line between rows, the
    selected rows tinted. The form is the box that scrolls. */
 .sw-input.sw-input-table {

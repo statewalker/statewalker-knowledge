@@ -6,6 +6,7 @@ import "./inputs.css";
 
 export { button } from "./button.ts";
 export { checkbox, radio, toggle } from "./checkbox.ts";
+export { color, date, datetime, file } from "./fields.ts";
 export { number, range } from "./range.ts";
 export { select } from "./select.ts";
 export { table } from "./table.ts";

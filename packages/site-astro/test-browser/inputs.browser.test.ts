@@ -356,3 +356,76 @@ describe("Tables drawn by the kit", () => {
     await page.close();
   });
 });
+
+describe("Pickers drawn by the kit", () => {
+  let site: ReturnType<typeof copyFixture>;
+  let server: Awaited<ReturnType<typeof serve>>;
+  let browser: Browser;
+  beforeAll(async () => {
+    site = copyFixture("cells");
+    buildCli(site.dir);
+    server = await serve("preview", site.dir);
+    browser = await launch();
+  });
+  afterAll(async () => {
+    await browser?.close();
+    server?.stop();
+    site?.done();
+  });
+
+  const pickers = (page: Page) => page.locator(".pickers").textContent();
+
+  it("gives date, datetime, color and file values to the cells, and works in Inputs.form", async () => {
+    const { page, errors, outside } = await visit(browser, server.origin, "/pickers/");
+    await page.locator(".pickers").waitFor();
+    expect(await pickers(page)).toBe(
+      "day 2026-12-24 when 18:30 tint #4682b4 upload  a 2 b false",
+    );
+    expect(await page.locator("form.sw-input").count()).toBe(6); // two inside Inputs.form
+
+    await page.getByLabel("Day").fill("2027-01-05");
+    await expect.poll(() => pickers(page)).toContain("day 2027-01-05 ");
+    await page.getByLabel("When").fill("2027-01-05T09:15");
+    await expect.poll(() => pickers(page)).toContain("when 9:15 ");
+    await page.getByLabel("Tint").fill("#ff0000");
+    await expect.poll(() => pickers(page)).toContain("tint #ff0000 ");
+    expect(await page.locator("form.sw-input-color output").textContent()).toBe("#ff0000");
+    await page.getByLabel("Upload").setInputFiles({
+      name: "notes.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from("hi"),
+    });
+    await expect.poll(() => pickers(page)).toContain("upload notes.txt ");
+
+    await page.getByRole("slider", { name: "A" }).press("ArrowRight");
+    await expect.poll(() => pickers(page)).toContain("a 3 ");
+    await page.getByRole("switch", { name: "B" }).press("Space");
+    await expect.poll(() => pickers(page)).toContain("b true");
+
+    expect(errors).toEqual([]);
+    expect(outside).toEqual([]);
+    await page.close();
+  });
+
+  it("sets dates from code, as Observable's do", async () => {
+    const { page } = await visit(browser, server.origin, "/pickers/");
+    await page.locator(".pickers").waitFor();
+    const read = await page.evaluate(() => {
+      const f = (kind: string) =>
+        document.querySelector<HTMLFormElement & { value: unknown }>(`form.sw-input-${kind}`)!;
+      f("date").value = "2025-03-04";
+      const day = (f("date").value as Date).toISOString();
+      f("date").value = "not a date"; // no date: the field empties, and its value with it
+      return { day, cleared: f("date").value };
+    });
+    expect(read).toEqual({ day: "2025-03-04T00:00:00.000Z", cleared: null });
+    await page.close();
+  });
+
+  it("passes axe in light and dark", async () => {
+    const { page } = await visit(browser, server.origin, "/pickers/");
+    await page.locator(".pickers").waitFor();
+    expect(await checkAccessibility(page, "/pickers/")).toEqual([]);
+    await page.close();
+  });
+});
