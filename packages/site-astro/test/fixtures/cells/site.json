@@ -18,6 +18,9 @@
     },
     {
       "page": "table"
+    },
+    {
+      "page": "pickers"
     }
   ]
 }

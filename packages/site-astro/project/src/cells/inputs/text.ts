@@ -14,9 +14,9 @@ import {
   stringify,
 } from "./dom.ts";
 
-type Field = HTMLInputElement | HTMLTextAreaElement;
+export type Field = HTMLInputElement | HTMLTextAreaElement;
 
-interface SubmitOptions {
+export interface SubmitOptions {
   validate?: (input: Field) => boolean;
   /** A submit button: `true` for "Submit", or its content; the value changes on submit only. */
   submit?: boolean | Content;
@@ -47,7 +47,7 @@ const truefalse = (v: unknown) => (v == null ? undefined : `${v}`);
 const onoff = (v: unknown) =>
   v == null ? undefined : `${v === false ? "off" : v === true ? "on" : v}`;
 
-function maybeDatalist(datalist: Iterable<unknown> | undefined) {
+export function maybeDatalist(datalist: Iterable<unknown> | undefined) {
   if (datalist === undefined) return [undefined, undefined] as const;
   const id = newId();
   const list = h("datalist", { id });
@@ -55,20 +55,36 @@ function maybeDatalist(datalist: Iterable<unknown> | undefined) {
   return [list, id] as const;
 }
 
-function withWidth(f: HTMLFormElement, width: number | string | undefined) {
+export function withWidth(f: HTMLFormElement, width: number | string | undefined) {
   const w = length(width);
   if (w) f.style.setProperty("--sw-input-width", w);
 }
 
+/** How a field reads, writes and compares its value: a text field's are the defaults. */
+export interface FieldOps<V> {
+  get?: (input: Field) => V;
+  set?: (input: Field, value: unknown) => void;
+  same?: (input: Field, value: V | undefined) => boolean;
+  /** Puts the submit button in place. */
+  after?: (button: HTMLButtonElement) => void;
+}
+
 /** The text fields' value: as typed, or as last submitted when there is a submit button. */
-function createText<V>(
+export function createText<V = string>(
   f: HTMLFormElement,
   input: Field,
-  initial: V,
+  initial: unknown,
   { validate = (i) => i.checkValidity(), submit }: SubmitOptions,
-  after: (button: HTMLButtonElement) => void = (b) => input.after(b),
+  {
+    get = (i) => i.value as V,
+    set = (i, v) => {
+      i.value = stringify(v);
+    },
+    same = (i, v) => (i.value as unknown) === v,
+    after = (b) => input.after(b),
+  }: FieldOps<V> = {},
 ) {
-  let value: string | undefined;
+  let value: V | undefined;
   const content = submit === true ? "Submit" : submit || undefined;
   const button = content
     ? h(
@@ -78,11 +94,11 @@ function createText<V>(
       )
     : undefined;
   if (button) after(button);
-  input.value = stringify(initial);
-  value = validate(input) ? input.value : undefined;
+  set(input, initial);
+  value = validate(input) ? get(input) : undefined;
   const update = () => {
     if (!validate(input)) return false;
-    value = input.value;
+    value = get(input);
     return true;
   };
   f.addEventListener("submit", (event) => {
@@ -95,17 +111,17 @@ function createText<V>(
   });
   input.addEventListener("input", (event) => {
     if (button) {
-      button.disabled = input.value === value;
+      button.disabled = same(input, value);
       event.stopPropagation();
     } else if (!update()) event.stopPropagation();
   });
   return Object.defineProperty(f, "value", {
     get: () => value,
     set(v) {
-      input.value = stringify(v);
+      set(input, v);
       update();
     },
-  }) as HTMLFormElement & { value: string | undefined };
+  }) as HTMLFormElement & { value: V | undefined };
 }
 
 export function text({
@@ -224,7 +240,7 @@ export function textarea({
   if (l) f.append(l);
   const row = h("div", { class: "sw-input-row sw-input-stack" }, input);
   f.append(row);
-  return createText(f, input, value, options, (b) => row.append(b));
+  return createText(f, input, value, options, { after: (b) => row.append(b) });
 }
 
 export interface SearchOptions {
