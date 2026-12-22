@@ -118,7 +118,14 @@ export function color({
   if (l) f.append(l);
   f.append(swatch);
   if (list) f.append(list);
-  return createText(f, input, value, options, { after: (b) => swatch.append(b) });
+  return createText(f, input, value, options, {
+    after: (b) => swatch.append(b),
+    // A colour set from code shows its hex value too.
+    set: (i, v) => {
+      i.value = v == null ? "" : `${v}`;
+      output.value = i.value;
+    },
+  });
 }
 
 export interface FileOptions {

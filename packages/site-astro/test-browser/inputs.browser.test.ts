@@ -378,9 +378,7 @@ describe("Pickers drawn by the kit", () => {
   it("gives date, datetime, color and file values to the cells, and works in Inputs.form", async () => {
     const { page, errors, outside } = await visit(browser, server.origin, "/pickers/");
     await page.locator(".pickers").waitFor();
-    expect(await pickers(page)).toBe(
-      "day 2026-12-24 when 18:30 tint #4682b4 upload  a 2 b false",
-    );
+    expect(await pickers(page)).toBe("day 2026-12-24 when 18:30 tint #4682b4 upload  a 2 b false");
     expect(await page.locator("form.sw-input").count()).toBe(6); // two inside Inputs.form
 
     await page.getByLabel("Day").fill("2027-01-05");
@@ -416,9 +414,16 @@ describe("Pickers drawn by the kit", () => {
       f("date").value = "2025-03-04";
       const day = (f("date").value as Date).toISOString();
       f("date").value = "not a date"; // no date: the field empties, and its value with it
-      return { day, cleared: f("date").value };
+      f("color").value = "#00ff00";
+      const shown = f("color").querySelector("output")?.textContent;
+      return { day, cleared: f("date").value, tint: f("color").value, shown };
     });
-    expect(read).toEqual({ day: "2025-03-04T00:00:00.000Z", cleared: null });
+    expect(read).toEqual({
+      day: "2025-03-04T00:00:00.000Z",
+      cleared: null,
+      tint: "#00ff00",
+      shown: "#00ff00",
+    });
     await page.close();
   });
 
