@@ -7,13 +7,13 @@ catalog:
   "@changesets/cli": "^3.0.3"
   "@observablehq/notebook-kit": "^2.6.6"
   "@statewalker/db-api": "^0.1.1"
-  "@statewalker/db-duckdb-browser": "^0.1.1"
+  "@statewalker/db-duckdb-browser": "^0.2.1"
   "@statewalker/webrun-http-events": "^0.2.1"
   "@statewalker/webrun-files": "^0.12.0"
   "@statewalker/webrun-files-mem": "^0.12.0"
   "@statewalker/webrun-files-browser": "^0.12.0"
   "@statewalker/webrun-files-node": "^0.12.0"
-  "@statewalker/webrun-http-browser": "^0.17.0"
+  "@statewalker/webrun-http-browser": "^0.20.0"
   "@statewalker/webrun-modules": "^0.5.0"
   "@statewalker/webrun-site-host": "^0.6.0"
   "@types/node": "^26.6.4"
@@ -32,11 +32,11 @@ catalog:
   "@jridgewell/trace-mapping": ^0.3.31
   "@statewalker/webrun-bundler": "^0.4.0"
   "@statewalker/webrun-tailwind": "^0.5.0"
-  "@statewalker/webrun-files-composite": "^0.12.0"
-  "@statewalker/vcs-core": "^0.15.1"
-  "@statewalker/vcs-store-files": "^0.15.1"
-  "@statewalker/vcs-transport": "^0.17.0"
-  "@statewalker/vcs-workspace": "^0.17.0"
+  "@statewalker/webrun-files-composite": "^0.13.0"
+  "@statewalker/vcs-core": "^0.19.2"
+  "@statewalker/vcs-store-files": "^0.20.2"
+  "@statewalker/vcs-transport": "^0.22.3"
+  "@statewalker/vcs-workspace": "^0.23.3"
   esbuild-wasm: ^0.28.2
   yaml: ^2.9.1
   semver: ^7.8.5
