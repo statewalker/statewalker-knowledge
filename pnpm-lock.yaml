@@ -28,20 +28,20 @@ catalogs:
       specifier: ^0.1.1
       version: 0.1.7
     '@statewalker/db-duckdb-browser':
-      specifier: ^0.1.1
-      version: 0.1.8
+      specifier: ^0.2.1
+      version: 0.2.1
     '@statewalker/vcs-core':
-      specifier: ^0.15.1
-      version: 0.15.1
+      specifier: ^0.19.2
+      version: 0.19.2
     '@statewalker/vcs-store-files':
-      specifier: ^0.15.1
-      version: 0.15.1
+      specifier: ^0.20.2
+      version: 0.20.2
     '@statewalker/vcs-transport':
-      specifier: ^0.17.0
-      version: 0.17.0
+      specifier: ^0.22.3
+      version: 0.22.3
     '@statewalker/vcs-workspace':
-      specifier: ^0.17.0
-      version: 0.17.0
+      specifier: ^0.23.3
+      version: 0.23.3
     '@statewalker/webrun-bundler':
       specifier: ^0.4.0
       version: 0.4.2
@@ -52,8 +52,8 @@ catalogs:
       specifier: ^0.12.0
       version: 0.12.1
     '@statewalker/webrun-files-composite':
-      specifier: ^0.12.0
-      version: 0.12.1
+      specifier: ^0.13.0
+      version: 0.13.0
     '@statewalker/webrun-files-mem':
       specifier: ^0.12.0
       version: 0.12.1
@@ -61,8 +61,8 @@ catalogs:
       specifier: ^0.12.0
       version: 0.12.1
     '@statewalker/webrun-http-browser':
-      specifier: ^0.17.0
-      version: 0.17.2
+      specifier: ^0.20.0
+      version: 0.20.0
     '@statewalker/webrun-http-events':
       specifier: ^0.2.1
       version: 0.2.1
@@ -135,6 +135,19 @@ catalogs:
     yaml:
       specifier: ^2.9.1
       version: 2.9.1
+  peers:
+    '@statewalker/webrun-builder':
+      specifier: ^0.5.0
+      version: 0.5.0
+    '@statewalker/webrun-files':
+      specifier: ^0.12.0
+      version: 0.12.1
+    '@statewalker/webrun-modules':
+      specifier: ^0.5.0
+      version: 0.5.2
+    '@statewalker/webrun-site-builder':
+      specifier: ^0.3.0
+      version: 0.3.1
   pinned:
     axe-core:
       specifier: 4.14.1
@@ -272,7 +285,7 @@ importers:
         version: 0.5.0
       '@statewalker/webrun-files':
         specifier: catalog:peers
-        version: 0.12.0
+        version: 0.12.1
       '@statewalker/webrun-modules':
         specifier: catalog:peers
         version: 0.5.2
@@ -294,7 +307,7 @@ importers:
         version: 0.3.31
       '@statewalker/db-duckdb-browser':
         specifier: 'catalog:'
-        version: 0.1.8
+        version: 0.2.1
       '@statewalker/notebook-db':
         specifier: workspace:^
         version: link:../notebook-db
@@ -336,7 +349,7 @@ importers:
         version: 0.1.7
       '@statewalker/db-duckdb-browser':
         specifier: 'catalog:'
-        version: 0.1.8
+        version: 0.2.1
       '@statewalker/webrun-files':
         specifier: 'catalog:'
         version: 0.12.1
@@ -375,14 +388,14 @@ importers:
         version: 0.2.1
       '@statewalker/webrun-site-builder':
         specifier: catalog:peers
-        version: 0.3.1(@statewalker/webrun-files@0.12.0)
+        version: 0.3.1(@statewalker/webrun-files@0.12.1)
     devDependencies:
       '@statewalker/webrun-files-mem':
         specifier: 'catalog:'
         version: 0.12.1
       '@statewalker/webrun-http-browser':
         specifier: 'catalog:'
-        version: 0.17.2
+        version: 0.20.0
       '@statewalker/webrun-site-host':
         specifier: 'catalog:'
         version: 0.6.1(@statewalker/webrun-files@0.12.1)
@@ -605,16 +618,16 @@ importers:
         version: link:../site-theme
       '@statewalker/vcs-core':
         specifier: 'catalog:'
-        version: 0.15.1
+        version: 0.19.2
       '@statewalker/vcs-store-files':
         specifier: 'catalog:'
-        version: 0.15.1
+        version: 0.20.2
       '@statewalker/vcs-transport':
         specifier: 'catalog:'
-        version: 0.17.0
+        version: 0.22.3
       '@statewalker/vcs-workspace':
         specifier: 'catalog:'
-        version: 0.17.0
+        version: 0.23.3
       '@statewalker/webrun-bundler':
         specifier: 'catalog:'
         version: 0.4.2(esbuild-wasm@0.28.2)
@@ -626,7 +639,7 @@ importers:
         version: 0.12.1
       '@statewalker/webrun-files-composite':
         specifier: 'catalog:'
-        version: 0.12.1
+        version: 0.13.0
       '@statewalker/webrun-files-mem':
         specifier: 'catalog:'
         version: 0.12.1
@@ -769,24 +782,28 @@ packages:
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [arm64]
     os: [linux]
+    libc: [glibc]
 
   '@astrojs/compiler-binding-linux-arm64-musl@0.5.3':
     resolution: {integrity: sha512-DRcjEOFWcMbaaTsbOEferYozr2zDUf/roDzcF6WxHSSto+rqZ1N87xxj/pjOpz0JtTBlZ3V59nZGONcNiQUSWw==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [arm64]
     os: [linux]
+    libc: [musl]
 
   '@astrojs/compiler-binding-linux-x64-gnu@0.5.3':
     resolution: {integrity: sha512-8rIMmEFtuVe5mMvwBR59uSHZL7CaJ/CPm5Hh3r3Bd5JLoSPkBbl1xk8kwUkNKJ0QSbGEFdWkUnx73JRZq46i2A==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [x64]
     os: [linux]
+    libc: [glibc]
 
   '@astrojs/compiler-binding-linux-x64-musl@0.5.3':
     resolution: {integrity: sha512-+sZCsIXq/PQBiemALIr+GbERKQbQ82mHW2ibJUlCDtsjyFA/8Udm8WGZhS7AGjb2P9ekQ4j7Z8dbxb0f3E0oZw==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [x64]
     os: [linux]
+    libc: [musl]
 
   '@astrojs/compiler-binding-wasm32-wasi@0.5.3':
     resolution: {integrity: sha512-cEhZ7XAoZYffJdNYb3MDWci1UKhSEjPN+DMaLEB8X1tKlhlYNw9eVWUyNZTe1gb3nr7JJBVXdXDioqE00dyVLQ==}
@@ -930,24 +947,28 @@ packages:
     engines: {node: '>=14.21.3'}
     cpu: [arm64]
     os: [linux]
+    libc: [musl]
 
   '@biomejs/cli-linux-arm64@2.5.15':
     resolution: {integrity: sha512-XaG7P7eeSLYETD3K9grfB0mQmpLQZjygdbsxekWBJAg4am79fGAtRpfRyNnTvXB2fZFNnJZG3nXm7HBat0+VUw==}
     engines: {node: '>=14.21.3'}
     cpu: [arm64]
     os: [linux]
+    libc: [glibc]
 
   '@biomejs/cli-linux-x64-musl@2.5.15':
     resolution: {integrity: sha512-IlxUcyxilVGPsE008x13pWdkTbU3nQpP2i9b5UrbOYj6goBkKsRX1XB7yJLcV+O1H9LBchIIm4adOaVLZBX0ZQ==}
     engines: {node: '>=14.21.3'}
     cpu: [x64]
     os: [linux]
+    libc: [musl]
 
   '@biomejs/cli-linux-x64@2.5.15':
     resolution: {integrity: sha512-xE4iEW/3LqlYj9GFgGrFsFSH51dEEpUbYWBfeOv0q87WkUDxK2o/HhreSb7qMJqck70RVM6Lg96hgedcAYcOkA==}
     engines: {node: '>=14.21.3'}
     cpu: [x64]
     os: [linux]
+    libc: [glibc]
 
   '@biomejs/cli-win32-arm64@2.5.15':
     resolution: {integrity: sha512-2kPKzhNlm8C+Ru3GcO0Me2ODkCBLrVOUNuyi84RJyWDVKAA4+Kjj3jMjL938lF6BRfvltC4vB2nPY9SvN51Ovg==}
@@ -999,41 +1020,49 @@ packages:
     resolution: {integrity: sha512-glkYXZCJywjP13v67eAyAMSJdF+ncvEbYvgi/wOtffL9tQ27lr/zsyzUfgs+ovjJ9d8JNQKiXeiArJcX8PJL9w==}
     cpu: [arm64]
     os: [linux]
+    libc: [glibc]
 
   '@bruits/satteri-linux-arm64-gnu@0.11.7':
     resolution: {integrity: sha512-aeH365GHaqv01wRSiHaGUlpL28U8e9UnV9LxjIF6BOyTj71/M5bop4HKomcis4VxFZjd68fDqNyU22yFkF/h7A==}
     cpu: [arm64]
     os: [linux]
+    libc: [glibc]
 
   '@bruits/satteri-linux-arm64-musl@0.10.5':
     resolution: {integrity: sha512-yWdgG1g17Nh2QyGVlFUxGRa3FEFwiMcpZEyMNWkbM3deC94cmVc+/i9OuyFpdKuWo3GkgoCtYVOoxk1uCnCZIA==}
     cpu: [arm64]
     os: [linux]
+    libc: [musl]
 
   '@bruits/satteri-linux-arm64-musl@0.11.7':
     resolution: {integrity: sha512-72WlBhuwOHm+2Nv4Qf1WzfS75PHOLz81sYkDJnmj0Rm2C4Xax5faSiTDt7vWo1IcK6rDlkuRDNnWIw8uIKWuVQ==}
     cpu: [arm64]
     os: [linux]
+    libc: [musl]
 
   '@bruits/satteri-linux-x64-gnu@0.10.5':
     resolution: {integrity: sha512-FVaLoPT1fBgGl0J+AYebyyXJYBachGl8Oyyrf1lye4RTqCB4S0Gwkj1uM9RJyThUOvx5VUmAT1CnNh1SFHA+kw==}
     cpu: [x64]
     os: [linux]
+    libc: [glibc]
 
   '@bruits/satteri-linux-x64-gnu@0.11.7':
     resolution: {integrity: sha512-gDp4v1jjckeNCetLtrMUfDV4CKGYL6fayDPdoaQq09nkDCSrclxEFK7kAmRuHhoalgsao4bZMFqQr3HQtN2NEQ==}
     cpu: [x64]
     os: [linux]
+    libc: [glibc]
 
   '@bruits/satteri-linux-x64-musl@0.10.5':
     resolution: {integrity: sha512-EHpVAx2bqW3GINHTKkljtxVfQmVDGWIuwOYOP5YghTj+0PkBa2o8oKPRtQ9Kbsr1Fye8jtUcDjhwj2jMNugZKg==}
     cpu: [x64]
     os: [linux]
+    libc: [musl]
 
   '@bruits/satteri-linux-x64-musl@0.11.7':
     resolution: {integrity: sha512-zqzSpQLA6V3J/TO2Vjuc1VRQPIQQdoSYmzKKFL+3GwGlbXiFQP2ZUDSLw9xlm0tTKXkCM9ANr4jMiDASZ+JGUw==}
     cpu: [x64]
     os: [linux]
+    libc: [musl]
 
   '@bruits/satteri-wasm32-wasi@0.10.5':
     resolution: {integrity: sha512-ypz8c/Zmipxp4IoeDa228Gstv6TLzVmNs3yC6wKCoNSOjx1iwpgzu87Y3hTkXFdwChVGU85qeUDuOIarGUZQLw==}
@@ -1462,89 +1491,105 @@ packages:
     resolution: {integrity: sha512-uobFASVW42cKPBb+Vzk/ISzq9POzJ2BurZFvZqamTctzBxcAHc8mOBg3m+kxywHoDaOFziZeTg6uCcMv3s3vkA==}
     cpu: [arm64]
     os: [linux]
+    libc: [glibc]
 
   '@img/sharp-libvips-linux-arm@1.3.5':
     resolution: {integrity: sha512-rxz62CIW3nu8nVQtjNzLsxU3I590vF3KyD5WIlGAxkFRAF8SRgCxuwJDxMUDFoRXDohHFuBO9l3KNOBY4FfPzQ==}
     cpu: [arm]
     os: [linux]
+    libc: [glibc]
 
   '@img/sharp-libvips-linux-ppc64@1.3.5':
     resolution: {integrity: sha512-GGNQrxW1GlzSrAYU1s0e6Uf8w24xefGnqxdeC5nebMq/3vG5zhn1nejvUOEmCP97K2W8OnE3jkz+mJiYZonR9g==}
     cpu: [ppc64]
     os: [linux]
+    libc: [glibc]
 
   '@img/sharp-libvips-linux-riscv64@1.3.5':
     resolution: {integrity: sha512-GPkVkpYZ0SUIntq4rVW5rdw9MDYCMHnRk4rk7jUb9kyBHaK4hZIyzaco5c4scbcOrihrx00ju2moYIVwaQb76g==}
     cpu: [riscv64]
     os: [linux]
+    libc: [glibc]
 
   '@img/sharp-libvips-linux-s390x@1.3.5':
     resolution: {integrity: sha512-euEyiYAiYzQsQaMiD2ozdHIhv6z7zpQAQ/+DF4U+rK+WX5O/HOtoUG4gzE9RDG3SnH14fjmb0doIETOmSXIXnQ==}
     cpu: [s390x]
     os: [linux]
+    libc: [glibc]
 
   '@img/sharp-libvips-linux-x64@1.3.5':
     resolution: {integrity: sha512-3VGDsRGFGVidz6AIeLWYxNlo6yZizVkEr0O3dgex6rsNHtCm6jgIj6bseSfOamn8Nq/Hcw6JZ9TxTT5ASjy+Sg==}
     cpu: [x64]
     os: [linux]
+    libc: [glibc]
 
   '@img/sharp-libvips-linuxmusl-arm64@1.3.5':
     resolution: {integrity: sha512-9HL8D3phclHet2O7tYDc2iCvXWwK53K2Aq8vAhyRP0sGlaaPkNrjPSIHB0Zv70OV/k2XEOfM/R/TOQZf5YqTuA==}
     cpu: [arm64]
     os: [linux]
+    libc: [musl]
 
   '@img/sharp-libvips-linuxmusl-x64@1.3.5':
     resolution: {integrity: sha512-jqKulDPZucLJvnGhItA8h48eIiV8NbN5pPhYfv2KOYAA7JhuKSLIyrkhXcSoOpeTGpp6M9ALEPWR3WSD1lWTFg==}
     cpu: [x64]
     os: [linux]
+    libc: [musl]
 
   '@img/sharp-linux-arm64@0.35.6':
     resolution: {integrity: sha512-XcdFuf3VFqBnbe6GzK2HJVrm4qxZFjvVt7MUO3+kIY2vVVt92/6RgnFlyYPr2jIMMYh2L0u3y6Cu51W+vlDeXg==}
     engines: {node: '>=20.9.0'}
     cpu: [arm64]
     os: [linux]
+    libc: [glibc]
 
   '@img/sharp-linux-arm@0.35.6':
     resolution: {integrity: sha512-Bt+upJ9wz8U77LRFAX+Js8m4YV77rSJzQaproiujWp+iuGixrb5K7fiB45r4z6Ggr2bNKtwOTAAYz/QwfLtGjw==}
     engines: {node: '>=20.9.0'}
     cpu: [arm]
     os: [linux]
+    libc: [glibc]
 
   '@img/sharp-linux-ppc64@0.35.6':
     resolution: {integrity: sha512-kjOL3DyNNtMZp/yMMNjak5F0LrAB0tdkI23mq5vLBqKBbT/z4+Xm3BIt588j/1OIuj2/zT37B6HuuL65KLDUJQ==}
     engines: {node: '>=20.9.0'}
     cpu: [ppc64]
     os: [linux]
+    libc: [glibc]
 
   '@img/sharp-linux-riscv64@0.35.6':
     resolution: {integrity: sha512-Py3xmzx9Kdfon125Y8mhUxty+8HT002EZvXpO/5ChlBUssL7/wTsdioqe90ssgcKUacBIY6XPWDCNy3ga3vO7g==}
     engines: {node: '>=20.9.0'}
     cpu: [riscv64]
     os: [linux]
+    libc: [glibc]
 
   '@img/sharp-linux-s390x@0.35.6':
     resolution: {integrity: sha512-zaUowlVkx7BNhLh4FwTiR3rPK24BzgdS31V2FBdYZPVPqCjevlWj+UyoEvAjUEsaVAIBBWvJ3ykExLgMAIz/rQ==}
     engines: {node: '>=20.9.0'}
     cpu: [s390x]
     os: [linux]
+    libc: [glibc]
 
   '@img/sharp-linux-x64@0.35.6':
     resolution: {integrity: sha512-z3/TzV7HWy04uyYKJwZPoUIbiKeFhDZCfDbnSs8QidcXNT+EIWm5TqveYCRqcpN3prdZsG4rp58ImdPZXmeKQQ==}
     engines: {node: '>=20.9.0'}
     cpu: [x64]
     os: [linux]
+    libc: [glibc]
 
   '@img/sharp-linuxmusl-arm64@0.35.6':
     resolution: {integrity: sha512-1Zm1Fls7MArY5PYUDb9NXjm12oKCmhMoT0gd2u+gIzzXURtEe00Z7iBOYmgHmeSOk2vnQt1mQ73wvnRoWLT5Ag==}
     engines: {node: '>=20.9.0'}
     cpu: [arm64]
     os: [linux]
+    libc: [musl]
 
   '@img/sharp-linuxmusl-x64@0.35.6':
     resolution: {integrity: sha512-PW4giS1EckJ9xRssMaqByoapbipIlHqeisneFxzyMfe6DzWm7l0n7P/6pYXisNKVG0YCLpGi2O7SHlap0qn7Fg==}
     engines: {node: '>=20.9.0'}
     cpu: [x64]
     os: [linux]
+    libc: [musl]
 
   '@img/sharp-wasm32@0.35.6':
     resolution: {integrity: sha512-rHnklXQRJbyqcbSXK6mKSep9M9XM70xtiYQfwmlgzlWDgXutzvDXRL8Si2lYleuypW1VENqZoupsiKJEaS0kjg==}
@@ -1764,48 +1809,56 @@ packages:
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [arm64]
     os: [linux]
+    libc: [glibc]
 
   '@oxc-transform-react/binding-linux-arm64-musl@0.156.0':
     resolution: {integrity: sha512-5CMv/+/iJtZfhJlhVH3aLYzkUwKZpbQlofBXSAhhHqzjLrprTlgnJYis7GFf+rRZd08zjnbUbWANGVZ8jL6u2w==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [arm64]
     os: [linux]
+    libc: [musl]
 
   '@oxc-transform-react/binding-linux-ppc64-gnu@0.156.0':
     resolution: {integrity: sha512-VYu7RQBQPUHdGDgQ6IS4WjHMB69u7yyIk7xDfipHWopcLnikMc4+Gp2YxIT5ffn/a6U216x6io7oaDJxRepamA==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [ppc64]
     os: [linux]
+    libc: [glibc]
 
   '@oxc-transform-react/binding-linux-riscv64-gnu@0.156.0':
     resolution: {integrity: sha512-AW5XhjiB/W73vwn1dyMsSb/ceR9PGpl4ZojO/X/5lpqbzIB9wGcwLPciFb3pl2yQ1tLsXfBd0V/hg/Q+FxZeag==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [riscv64]
     os: [linux]
+    libc: [glibc]
 
   '@oxc-transform-react/binding-linux-riscv64-musl@0.156.0':
     resolution: {integrity: sha512-bwLtY0g73vra6DFvR/Ec8lyySchTCaHDzkUuA58q2PxYY0GrhsveG+DbFPLdbEo96KiQieJVzW3FvAAFKV8vBA==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [riscv64]
     os: [linux]
+    libc: [musl]
 
   '@oxc-transform-react/binding-linux-s390x-gnu@0.156.0':
     resolution: {integrity: sha512-W2MEasN4NqYw4kkTs5MdaZ8yFPGaslQFLZbNNUygyl26z8nk1zFq5d4gZjlyCmGkw+fB6CykjTy3Cjzowgwh8g==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [s390x]
     os: [linux]
+    libc: [glibc]
 
   '@oxc-transform-react/binding-linux-x64-gnu@0.156.0':
     resolution: {integrity: sha512-+CfzH5OiKZjz/2TqVcgMhYaN0ruogou3T1+nycmG0WjptmDJ7BYHwHIYjfRaAI87beps4MgXltgMFLGkm2N/JQ==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [x64]
     os: [linux]
+    libc: [glibc]
 
   '@oxc-transform-react/binding-linux-x64-musl@0.156.0':
     resolution: {integrity: sha512-3/tonoHWE0nqzkB9+4+X9ipAU325Yd8wCDUrqh0QpcEvs/RTl5VZ3i+PboYRmnu4jPDssh4Lg4pFsgkgBN89fw==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [x64]
     os: [linux]
+    libc: [musl]
 
   '@oxc-transform-react/binding-openharmony-arm64@0.156.0':
     resolution: {integrity: sha512-yRo3fXeIJqTKs5AUUQrt4uOGGmlz1PqrgF2VrehrJFNBm/PHgKjXu7jjAPhu4c3z4UfFyVBHg4FArw3bMDQcLA==}
@@ -1971,72 +2024,84 @@ packages:
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [arm64]
     os: [linux]
+    libc: [glibc]
 
   '@rolldown/binding-linux-arm64-gnu@1.3.4':
     resolution: {integrity: sha512-nwHqdlRZS6GWBef3dG5/pMY6RNTBBUjj7s0Da+m6xsFpe7jx6IC46SLZcCu8f46JOfCovZmwnrz51EzGE+7Fyw==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [arm64]
     os: [linux]
+    libc: [glibc]
 
   '@rolldown/binding-linux-arm64-musl@1.2.12':
     resolution: {integrity: sha512-5YK1I9SqDkbPgc1IA8BgDl34suqUS2q0KWnBrirm0E51YjOs6eo6dV6jbQfNE/argHRSvd0QUGgtpIoYx+WWpw==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [arm64]
     os: [linux]
+    libc: [musl]
 
   '@rolldown/binding-linux-arm64-musl@1.3.4':
     resolution: {integrity: sha512-Gr78X2ur/AgLCkmZgHffk/FerIX8S5zb/eII4bCcvJo0ANzeXhTShahdNbpnY6bpiszIAgIfiuKS9ziziWsamw==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [arm64]
     os: [linux]
+    libc: [musl]
 
   '@rolldown/binding-linux-ppc64-gnu@1.2.12':
     resolution: {integrity: sha512-Rkcrmp7eFRg74yL5fXEU91JEWbdEPLevWwGtXpmhbjlD1StScbWTmO94Bhly+Mo+ketKYkdmM1vNUKeWSlx8cQ==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [ppc64]
     os: [linux]
+    libc: [glibc]
 
   '@rolldown/binding-linux-ppc64-gnu@1.3.4':
     resolution: {integrity: sha512-o9Wcn8nWrsQasaBRYM4d//FwhlBsTJYWkPVlhlt6FwzpwEoovY4IopRZjk5Fq3+ntRuSDORJjF/nA8sFeF2q6w==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [ppc64]
     os: [linux]
+    libc: [glibc]
 
   '@rolldown/binding-linux-s390x-gnu@1.2.12':
     resolution: {integrity: sha512-qvK4DuAsQc2BSjlx+Xr+IzOIvvxbGZqxFwdWfG6F518Erj0GGISyQbJ6pIappnOxlNPzNHvo/L0BwB30GZ+zVw==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [s390x]
     os: [linux]
+    libc: [glibc]
 
   '@rolldown/binding-linux-s390x-gnu@1.3.4':
     resolution: {integrity: sha512-UDWu4jkVcx2kiBKm3Ec//4lVCbeTWj8gmJ9SyLWCdLWtTlyq7fQVeVV/14nXvRtSLErvJ2+yA/Ux5taS31Y17Q==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [s390x]
     os: [linux]
+    libc: [glibc]
 
   '@rolldown/binding-linux-x64-gnu@1.2.12':
     resolution: {integrity: sha512-Q9uLBO53Xd4QIq1WOycVQyPP1O4HhraEV2qqb3uTrnVw6QZih9duY4vNXOivL1xoUS1/z+W8eF4NMfl2a8Sdjw==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [x64]
     os: [linux]
+    libc: [glibc]
 
   '@rolldown/binding-linux-x64-gnu@1.3.4':
     resolution: {integrity: sha512-W9mGtTa0w4fWh8RLMNPyaEhhcuqUfO07Q4I1bBc4PDMNg7gQSw0yPQNQ3D0qwbkXwxbyL4YrIzc8n6k1vuFExQ==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [x64]
     os: [linux]
+    libc: [glibc]
 
   '@rolldown/binding-linux-x64-musl@1.2.12':
     resolution: {integrity: sha512-3IBxWFMjbOZskDPKv8Lf9BCnahlKuHthWkYnyIxOH/QcJrFcS4EmcenthApkwr/5+nEqZlLzeYbxeMaX7A5u4g==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [x64]
     os: [linux]
+    libc: [musl]
 
   '@rolldown/binding-linux-x64-musl@1.3.4':
     resolution: {integrity: sha512-8B+ofyQZ7/aCmkqnyMonPr5zKLqMVNczhRGFNtdIuItiwNn8iQWJawMq2E58r7bxD1XEbtRRsULY/eCWwZQ01Q==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [x64]
     os: [linux]
+    libc: [musl]
 
   '@rolldown/binding-openharmony-arm64@1.2.12':
     resolution: {integrity: sha512-xtX61xg4LKPkPWilZU1ynKClz5Gj4bf74LML4r3eVLWumKnGjoEr1OSHQhMdbBDoYTi+yjrujvpZe2pUnqCrrA==}
@@ -2139,26 +2204,29 @@ packages:
   '@statewalker/db-api@0.1.7':
     resolution: {integrity: sha512-pOrHF9vIseL4QgjK2voyHHJmKTV1MPaGo2MwWemVYTOZ0aQ8E3NP/IKCBh0gu+IjFY8FnPJ00FxafS0YxjwxVw==}
 
-  '@statewalker/db-duckdb-browser@0.1.8':
-    resolution: {integrity: sha512-byBLQUWh0F2IGg5dlCLJXLcmateruCGHhFoK5P2+SBZjNBgqX7BZpsUeBk2ZByO2Vnh2ZMYmEgLot0M6AvtJeA==}
+  '@statewalker/db-duckdb-browser@0.2.1':
+    resolution: {integrity: sha512-8XV23IecfwvzA3KwQDj4d8xkC61HRadU0IVH7m5W7ZkBBagR/XesfdQr80e3ApIgrpiDdbXJkE2Zlm6LBTENzA==}
 
-  '@statewalker/vcs-core@0.15.1':
-    resolution: {integrity: sha512-djFv34E9ACBO3dYrElsasbZu99OLHsmmvp/cgeEmynhQ6PyRYiD7/T6S5Co8VsZz/DEdmZGLMWqP1Uc2q7b51Q==}
+  '@statewalker/db-sqlite@0.1.4':
+    resolution: {integrity: sha512-Dao18BELfACyjXwlzHLzBSB7mJPGWwYb8xM2rFfTeYR5aVsn4nqie9zchKNhvSrVWspc3fWo9kbnY+MSt27n+A==}
 
-  '@statewalker/vcs-store-files@0.15.1':
-    resolution: {integrity: sha512-Tsx04riFG1N/XvzNfX/ErsLTdwepf7HWY5j3bSCrTfo/P4qWjUY8Is6PtSE/pe1yEfnuc6nitrw6Tylv5wJeYw==}
+  '@statewalker/vcs-core@0.19.2':
+    resolution: {integrity: sha512-iSTZUnN20fEGUOf+vZdD47koSlSOE+nhhTf9sriw4yYeY4uyuYHFaXH8WXitQKbnWZaiZ5c2v1NUaGNXxfUpxQ==}
 
-  '@statewalker/vcs-transport@0.17.0':
-    resolution: {integrity: sha512-LijOIldTcJf+cwfSYLqL9uhfvWO/FfnJ39JaioNVLrZ66tNJqRF+51CsXfXJoX0DUvAphDerYobg9mOZVvHtYA==}
+  '@statewalker/vcs-store-files@0.20.2':
+    resolution: {integrity: sha512-vag2RXH7YuTTRYuEXeAlBFORKaFXUZ8ZI1OUUUwD0jOSmFabZp1kLd795Aqu+KPwF5jJ+GsUnqfTi8as+Uaqgw==}
 
-  '@statewalker/vcs-utils@0.12.2':
-    resolution: {integrity: sha512-q5ra/cQNrwO6KHA37OilSkMNidvJAO97v8cIk4uodxqFRoitqUBv9+J58HNLfGda4bQ3emfRvJN+hyAVuQKUpA==}
+  '@statewalker/vcs-transport@0.22.3':
+    resolution: {integrity: sha512-c1Qo04ZOBStSETRoZRFxaA9AvD+pEK1UeP8rfqAk4haL9R1q4F+LizXFqleozVbWw7iZBHz2+uHxChuIjirg5g==}
 
-  '@statewalker/vcs-working-tree@0.15.1':
-    resolution: {integrity: sha512-GFCtxrMUr7YLdWNHn854O46b+C/78JRWXUdh4tU1zJrGO4rz41qRCjxGAVwbRgGPxupbcvn5bdMrLW2HxSLCPg==}
+  '@statewalker/vcs-utils@0.15.0':
+    resolution: {integrity: sha512-NRkHdHv/n8Np8Z4Q1Ehr4l+wtCyAZ0VNuPlqlMDK7LWVg2itAoHM2OFF1pd1sQqst6fZLlPH0gXM3Wnvz7HBnQ==}
 
-  '@statewalker/vcs-workspace@0.17.0':
-    resolution: {integrity: sha512-uv8EVzqrpy3bL1yko4vOgMZLSDZ+U0cEOgi1rgSr9d4JhW6R7lgHCRtd9gr3f0Xp9Mp+iGMGpW+4PCSCHZxeBw==}
+  '@statewalker/vcs-working-tree@0.20.2':
+    resolution: {integrity: sha512-24a1ixjOG7gaFHdfWXl2brzhQ/ppeiqhhy9NoNHANeNhSydX07vrBa4ClWOtGueqkUHFthHaFFTUfCovWDRWyQ==}
+
+  '@statewalker/vcs-workspace@0.23.3':
+    resolution: {integrity: sha512-oq/90h0JTGKq0boDGEBDDdF3fPOHtRlgKXtuiBV0yCg30+vdJ85rQ2q/7oYTm76jsrpuWg+uZjjO1EtomuQ3gA==}
 
   '@statewalker/webrun-builder@0.5.0':
     resolution: {integrity: sha512-980UYXm+KDHX9jROnKKxBdcOZgusyjO5aF2iYQY4TEKFW6HriLa6DQfEhRFgLSWY7bnpV/fBpP8PBWzQ8lXCbQ==}
@@ -2174,8 +2242,8 @@ packages:
   '@statewalker/webrun-files-browser@0.12.1':
     resolution: {integrity: sha512-QZRhk9CXW1hGKFANlZq+LzQTngQ7ntr9Wc7D/Bd/LVMrvAuNQSUZV3pe2VSkzkyCDTC2DiBSHni8lRcyETT3fA==}
 
-  '@statewalker/webrun-files-composite@0.12.1':
-    resolution: {integrity: sha512-D+0mjEd/hVZA4PILVS3gyysacjZTnadh69TKTTuUJY1fCPTXdi6Ia3B2wi1a2koEpNt/kT/i6D/8nJbD9xDfdQ==}
+  '@statewalker/webrun-files-composite@0.13.0':
+    resolution: {integrity: sha512-Z7e4Ab5qerDyuhxnl0cadpHbmZQC2qcyhO484IVkCU9yab+z7iHXs4ET+6cO6LYt5sXlmflYU9dx91drTM5yVA==}
 
   '@statewalker/webrun-files-mem@0.12.1':
     resolution: {integrity: sha512-LX7Byo1Hosaxsq1ReN009um60YmiwpDK3lWZGHUwOL6fA3yFGDXFZD6x0rvpkJ+lVXSGtQdABgrMGNKl3PLirA==}
@@ -2186,20 +2254,23 @@ packages:
   '@statewalker/webrun-files-sync@0.3.0':
     resolution: {integrity: sha512-qDz9cMw0KRitgzNoVgFsAEzZujqRF/NXUbHGEwQfgY/87Gt7gu65BHI3yHAeZsbz30QfTMH1THgmr66Kcwf57g==}
 
-  '@statewalker/webrun-files@0.12.0':
-    resolution: {integrity: sha512-8Ygw0JjouDAJ2nNXx8plZkZQ/Pesfdmdtrsyi97sArvjAmzyZ4xZ2e3eyqXEt4MUlc6oG4Q7bVnOvzzQpVWMaA==}
-
   '@statewalker/webrun-files@0.12.1':
     resolution: {integrity: sha512-jkAoRQe51GoaqM/kPD80b1khWeAKbIbaqS8Q5f7jhQxKd6QZg3dCIyGKes7BphvRYb2re0bDbbelHl8i2s59Fw==}
 
   '@statewalker/webrun-http-browser@0.17.2':
     resolution: {integrity: sha512-3KMqiP2RtOhQsJJntzw+8de+ANJBXONzu6JbMYtSVRv4cND5GltjbOVU9G0LIf+B5j6eoFGwq+c5WcZevBYeyg==}
 
+  '@statewalker/webrun-http-browser@0.20.0':
+    resolution: {integrity: sha512-9LRZeiuiWFZtgdFFsT3DLdGnMtn3DOvHryrPhWPj1MINueTyunCJxVZw3xQX1+8hne3uA46YzOKDJhFRDN0pNQ==}
+
   '@statewalker/webrun-http-events@0.2.1':
     resolution: {integrity: sha512-s6yNKGPXJwcBngsKt2EnEJm+lyoJCnwEZX7Jlu3cl7BHSczcfcoqGNXXlr+qhyX3OmfiSd2OO+snRWPfIaKTVg==}
 
   '@statewalker/webrun-http-streams@0.8.2':
     resolution: {integrity: sha512-bCEmDUSmXJmduNsn6eLj0Yv7HmfBNpNR3DUqA2Zndtd4Ct+WYVWlcxtblTQXH/eBRDoekRj8xyR1sJo5O3SRYw==}
+
+  '@statewalker/webrun-http-streams@0.9.0':
+    resolution: {integrity: sha512-CuXH5b4PSJ3PlLgxU5Zhkf70ZqTc8KIZP4jwFGmUndQhgYzhNsFoSgomE7qk/oOOGsQn8cUpra0hwgb5biE+QQ==}
 
   '@statewalker/webrun-merge@0.3.0':
     resolution: {integrity: sha512-a7n4SV0gBxbyALlDBpWab/ZXSqTuThJJ96CWHzYEzQYMkuUSqKezEzYDHoCyzfxDIjZILgluXxQIMy0Cqa02cg==}
@@ -2209,6 +2280,9 @@ packages:
 
   '@statewalker/webrun-rpc@0.15.2':
     resolution: {integrity: sha512-BfgZKmF5bdGpulZ1BSizM3R52m7Zq2iQR3/Iehc2wk37nqyGoeUmu76gbRaF9fBniADDnjqGSKekVISgKy/d4A==}
+
+  '@statewalker/webrun-rpc@0.18.0':
+    resolution: {integrity: sha512-uGpHWzkI3QcmLxuVKS2NMWZLUYxbHggvr1h1Qj6d/S9qJoUKfnKx4qY/fLes6MVJ+ZdYoNePMVqrFB7ifsLF1A==}
 
   '@statewalker/webrun-site-builder@0.3.1':
     resolution: {integrity: sha512-8yNM3k5aULo/d91dnfylbdDsje9GDtT1egvzpxRya1ndxYuFWY4iHyGvPX6Dn2s6lvGZhQvr6KoHINHKA8p+3Q==}
@@ -2225,6 +2299,9 @@ packages:
 
   '@statewalker/webrun-streams@0.6.2':
     resolution: {integrity: sha512-MF3gqrjPi5wdgvgtWHd4IuTgjPr0vEU23Mugf4pL+nw3ufYFT58HgT8o86bPAyuvtM8KcDavyCE24iBhjqiMjg==}
+
+  '@statewalker/webrun-streams@0.7.0':
+    resolution: {integrity: sha512-+EDRDhE5i41m1ZQmuY0jZDUxyaL7XxYOuTW8/B+tlKEZnf8p6r4VuobGS6m/Qidr+ElonXrDlAPRe21DoH9LBA==}
 
   '@statewalker/webrun-tailwind@0.5.2':
     resolution: {integrity: sha512-pddVk+Qv+vKaYTm1KzUFOuDTg5hb157t8DaHLcH0HdwMHShBqIBqIvAxSpLImUeic4AI4OA+Fx3Rf0tOq88vuA==}
@@ -2275,24 +2352,28 @@ packages:
     engines: {node: '>= 20'}
     cpu: [arm64]
     os: [linux]
+    libc: [glibc]
 
   '@tailwindcss/oxide-linux-arm64-musl@4.3.5':
     resolution: {integrity: sha512-H9lsvO4x9E4nE4Hi8h7NHHw0O/kcVSu+iOyFHNGdYzazGgDjFHZbE6S3hQ8kMcbNXSBlMdNi67LV5EVqtpaJtw==}
     engines: {node: '>= 20'}
     cpu: [arm64]
     os: [linux]
+    libc: [musl]
 
   '@tailwindcss/oxide-linux-x64-gnu@4.3.5':
     resolution: {integrity: sha512-4uxQvtBvPuIdl13WfUBj9xMZHH14PtHZ8OZdtLmdyDtG66sCa1t599NZT+jagkUzRtWhuul1qRZQ1nAJscXN5g==}
     engines: {node: '>= 20'}
     cpu: [x64]
     os: [linux]
+    libc: [glibc]
 
   '@tailwindcss/oxide-linux-x64-musl@4.3.5':
     resolution: {integrity: sha512-0JQAzs7jwbA7O6+z/adU+Jk3AXwsu3npAhtr5escXS7TqEqWcaDV7qHuI+0Vy/KQRuVGnLQREcSJWYauyV3oqg==}
     engines: {node: '>= 20'}
     cpu: [x64]
     os: [linux]
+    libc: [musl]
 
   '@tailwindcss/oxide-wasm32-wasi@4.3.5':
     resolution: {integrity: sha512-OJhFmlEfdzMr+avACdi40RPtnkW0B6hXyxL/8r+tnEHBWZji36CYRjEXrrvgBmaYsD3oEOBqwYFRKsYvzFe7Bw==}
@@ -2587,36 +2668,42 @@ packages:
     resolution: {integrity: sha512-xJDpYAsKV5+eaiBhTYl05fvT6sst4PsCeuIFMRu9b0/WCSrNQPfCDtAQ5/MS6xNpsdujdZEPR+gmfWk3ZG5i3A==}
     cpu: [arm]
     os: [linux]
+    libc: [glibc]
     deprecated: yuku-codegen is pure JavaScript since 0.14
 
   '@yuku-codegen/binding-linux-arm-musl@0.10.2':
     resolution: {integrity: sha512-qfTkgd7AEx61l4K9VtXWCGTxc/fmXJ4ZheDz3i+/AAJUtg4sa0bPrc0VBxPggB/rayR8Z3+JfrBItuyanBJJ9Q==}
     cpu: [arm]
     os: [linux]
+    libc: [musl]
     deprecated: yuku-codegen is pure JavaScript since 0.14
 
   '@yuku-codegen/binding-linux-arm64-gnu@0.10.2':
     resolution: {integrity: sha512-4e6Mifm/4UdjtU3D8mATIrvgP+xEiH8xtQOjd0zpd72XKWT7ug3sdyhq2utkkZFP6BvYp7SgZrI+aR4VeIOHdw==}
     cpu: [arm64]
     os: [linux]
+    libc: [glibc]
     deprecated: yuku-codegen is pure JavaScript since 0.14
 
   '@yuku-codegen/binding-linux-arm64-musl@0.10.2':
     resolution: {integrity: sha512-RdsJrUfDYFVV3JOmWFUWwSu31fa1APn12xDeIKxgl/YWxrabwtxsDBNjF2561c7tmcbiewdCUvngqRs8AyGVLA==}
     cpu: [arm64]
     os: [linux]
+    libc: [musl]
     deprecated: yuku-codegen is pure JavaScript since 0.14
 
   '@yuku-codegen/binding-linux-x64-gnu@0.10.2':
     resolution: {integrity: sha512-mVzWimEPPreaPyXIUvxsHoJzvO7ckZ5j0LgQFHz04zQIRwt9A9T2hA7K5/jYjJKkMxWG/U2VjhGNwVhtyU+uqg==}
     cpu: [x64]
     os: [linux]
+    libc: [glibc]
     deprecated: yuku-codegen is pure JavaScript since 0.14
 
   '@yuku-codegen/binding-linux-x64-musl@0.10.2':
     resolution: {integrity: sha512-Y77fyISurmr2mvO1yeq3u+x/WJbACgPR4w+lzEVx30ViCxZzIGrZPRN1yEdZ9xUNPNsIO5thBHIdRNG+UGUG+Q==}
     cpu: [x64]
     os: [linux]
+    libc: [musl]
     deprecated: yuku-codegen is pure JavaScript since 0.14
 
   '@yuku-codegen/binding-win32-arm64@0.10.2':
@@ -2659,36 +2746,42 @@ packages:
     resolution: {integrity: sha512-q/XPPQQAPdlw05aPj30ygBhekmQryGOwxVraBgApjKK8yY1kNQgqq6XCYLF1WHSee+lhxclrTO7W0/bt7dR1GA==}
     cpu: [arm]
     os: [linux]
+    libc: [glibc]
     deprecated: yuku-parser runs on yuku-core since 0.14
 
   '@yuku-parser/binding-linux-arm-musl@0.10.2':
     resolution: {integrity: sha512-A+Cb0I1hFF4wilTQpWs79k1aNnj4B2tkrHx3zsuUNF9BtVY2zPZ4yeQEM/zjXrS/qJlNMZVK9NrWJjwdpnTrfg==}
     cpu: [arm]
     os: [linux]
+    libc: [musl]
     deprecated: yuku-parser runs on yuku-core since 0.14
 
   '@yuku-parser/binding-linux-arm64-gnu@0.10.2':
     resolution: {integrity: sha512-aGNSzqIqqphFwAdIFwVvKIyXD1Iy3CxrEJVIZAT87Ecyi4vCmmDD2v2l9h+Gd3/wSy3JZlOI792LJbKAjyy9rQ==}
     cpu: [arm64]
     os: [linux]
+    libc: [glibc]
     deprecated: yuku-parser runs on yuku-core since 0.14
 
   '@yuku-parser/binding-linux-arm64-musl@0.10.2':
     resolution: {integrity: sha512-Ddl1sF0rtuCXyHGSOV6dcmdx+ETv1iD+IVFqQuOjzkJZWclxJxdBWX6ZJMRtTiGqGUTbqLEKiTXxpR/Bvqk+2A==}
     cpu: [arm64]
     os: [linux]
+    libc: [musl]
     deprecated: yuku-parser runs on yuku-core since 0.14
 
   '@yuku-parser/binding-linux-x64-gnu@0.10.2':
     resolution: {integrity: sha512-/nlcpR6IF5U+0m5L9wvAIXeQa2DT+BXuvqKDsTcOTlcc0B4dHNyqE5hTXsS4hAyimpy2ZK8A1zMNF5hTrjg2cg==}
     cpu: [x64]
     os: [linux]
+    libc: [glibc]
     deprecated: yuku-parser runs on yuku-core since 0.14
 
   '@yuku-parser/binding-linux-x64-musl@0.10.2':
     resolution: {integrity: sha512-GX80dxTQD/M/OryyuxJcFzFENzry3cDFPvCFTyWogNWQH3fSHfMrNfpwpl1YzMos1eV9NygK5GSDG7VArQlb4w==}
     cpu: [x64]
     os: [linux]
+    libc: [musl]
     deprecated: yuku-parser runs on yuku-core since 0.14
 
   '@yuku-parser/binding-win32-arm64@0.10.2':
@@ -3167,6 +3260,7 @@ packages:
   dts-resolver@3.0.0:
     resolution: {integrity: sha512-1T1f+z+4tl9XD+m+0HBgWoL/nm0bOIffyWaUuUSBlFg/86IWvfx+wjNaO/ybU0AJzG9/Mi5hBUgGV6zCmWEN7Q==}
     engines: {node: ^22.18.0 || >=24.0.0}
+    deprecated: 'Deprecated: oxc-resolver now has a built-in .d.ts resolver. Use ResolverFactory#resolveDtsSync from oxc-resolver >= 11.25.0 instead. See https://github.com/sxzz/dts-resolver#migration'
     peerDependencies:
       oxc-resolver: '>=11.0.0'
     peerDependenciesMeta:
@@ -3607,24 +3701,28 @@ packages:
     engines: {node: '>= 12.0.0'}
     cpu: [arm64]
     os: [linux]
+    libc: [glibc]
 
   lightningcss-linux-arm64-musl@1.33.0:
     resolution: {integrity: sha512-yiO5ROMuYQgXbC60yjZU5CYSFZGKXL0HFATXt9mHJn1+zW55oCtMI9NfcVhYLMFDL7gV7oBPon/EmMMGg2OvtQ==}
     engines: {node: '>= 12.0.0'}
     cpu: [arm64]
     os: [linux]
+    libc: [musl]
 
   lightningcss-linux-x64-gnu@1.33.0:
     resolution: {integrity: sha512-ar+Ju7LmcN0Jo4FpL4hpFybwNG9/3A/Br5KW2n2jyODg3MEZXaDYADdemoNS+BDNfMgKvylJLj4S5tyRActuAg==}
     engines: {node: '>= 12.0.0'}
     cpu: [x64]
     os: [linux]
+    libc: [glibc]
 
   lightningcss-linux-x64-musl@1.33.0:
     resolution: {integrity: sha512-RYiYbkokw0trfKqqzfF55lginwEPrD3OJDfTuJzFs1MK6iFnDenaz1fqLLtX4ITG3OktJQXOeTaw1awrBAlZPw==}
     engines: {node: '>= 12.0.0'}
     cpu: [x64]
     os: [linux]
+    libc: [musl]
 
   lightningcss-wasm@1.33.0:
     resolution: {integrity: sha512-OLAtqEyInBSVWjPrTjpLzcZUMUHO0q+2PFBXKr86nxZOu0P38givj/ZMtRaZ0d38pMTb9wQx+LtaLtHclv+sEA==}
@@ -6181,55 +6279,60 @@ snapshots:
 
   '@statewalker/db-api@0.1.7': {}
 
-  '@statewalker/db-duckdb-browser@0.1.8':
+  '@statewalker/db-duckdb-browser@0.2.1':
     dependencies:
       '@duckdb/duckdb-wasm': 1.33.1-dev65.0
       '@statewalker/db-api': 0.1.7
+      '@statewalker/db-sqlite': 0.1.4
 
-  '@statewalker/vcs-core@0.15.1':
+  '@statewalker/db-sqlite@0.1.4':
     dependencies:
-      '@statewalker/vcs-utils': 0.12.2
+      '@statewalker/db-api': 0.1.7
+
+  '@statewalker/vcs-core@0.19.2':
+    dependencies:
+      '@statewalker/vcs-utils': 0.15.0
       '@statewalker/webrun-storage': 0.3.0
 
-  '@statewalker/vcs-store-files@0.15.1':
+  '@statewalker/vcs-store-files@0.20.2':
     dependencies:
-      '@statewalker/vcs-core': 0.15.1
-      '@statewalker/vcs-utils': 0.12.2
-      '@statewalker/vcs-working-tree': 0.15.1
+      '@statewalker/vcs-core': 0.19.2
+      '@statewalker/vcs-utils': 0.15.0
+      '@statewalker/vcs-working-tree': 0.20.2
 
-  '@statewalker/vcs-transport@0.17.0':
+  '@statewalker/vcs-transport@0.22.3':
     dependencies:
-      '@statewalker/vcs-core': 0.15.1
-      '@statewalker/vcs-utils': 0.12.2
+      '@statewalker/vcs-core': 0.19.2
+      '@statewalker/vcs-utils': 0.15.0
       '@statewalker/webrun-http-streams': 0.8.2
       '@statewalker/webrun-rpc': 0.15.2
       '@statewalker/webrun-streams': 0.6.2
 
-  '@statewalker/vcs-utils@0.12.2':
+  '@statewalker/vcs-utils@0.15.0':
     dependencies:
       '@noble/hashes': 2.4.0
       '@statewalker/webrun-files': 0.12.1
       '@statewalker/webrun-files-mem': 0.12.1
       pako: 3.0.3
 
-  '@statewalker/vcs-working-tree@0.15.1':
+  '@statewalker/vcs-working-tree@0.20.2':
     dependencies:
-      '@statewalker/vcs-core': 0.15.1
-      '@statewalker/vcs-utils': 0.12.2
+      '@statewalker/vcs-core': 0.19.2
+      '@statewalker/vcs-utils': 0.15.0
 
-  '@statewalker/vcs-workspace@0.17.0':
+  '@statewalker/vcs-workspace@0.23.3':
     dependencies:
-      '@statewalker/vcs-core': 0.15.1
-      '@statewalker/vcs-transport': 0.17.0
-      '@statewalker/vcs-utils': 0.12.2
-      '@statewalker/vcs-working-tree': 0.15.1
+      '@statewalker/vcs-core': 0.19.2
+      '@statewalker/vcs-transport': 0.22.3
+      '@statewalker/vcs-utils': 0.15.0
+      '@statewalker/vcs-working-tree': 0.20.2
       '@statewalker/webrun-content-store': 0.3.0
       '@statewalker/webrun-files': 0.12.1
       '@statewalker/webrun-files-sync': 0.3.0
 
   '@statewalker/webrun-builder@0.5.0':
     dependencies:
-      '@statewalker/webrun-files': 0.12.0
+      '@statewalker/webrun-files': 0.12.1
 
   '@statewalker/webrun-bundler@0.4.2(esbuild-wasm@0.28.2)':
     dependencies:
@@ -6248,7 +6351,7 @@ snapshots:
     dependencies:
       '@statewalker/webrun-files': 0.12.1
 
-  '@statewalker/webrun-files-composite@0.12.1':
+  '@statewalker/webrun-files-composite@0.13.0':
     dependencies:
       '@statewalker/webrun-files': 0.12.1
 
@@ -6265,8 +6368,6 @@ snapshots:
       '@statewalker/webrun-files': 0.12.1
       '@statewalker/webrun-merge': 0.3.0
 
-  '@statewalker/webrun-files@0.12.0': {}
-
   '@statewalker/webrun-files@0.12.1': {}
 
   '@statewalker/webrun-http-browser@0.17.2':
@@ -6276,11 +6377,22 @@ snapshots:
       '@statewalker/webrun-streams': 0.6.2
       idb-keyval: 6.3.0
 
+  '@statewalker/webrun-http-browser@0.20.0':
+    dependencies:
+      '@statewalker/webrun-http-streams': 0.9.0
+      '@statewalker/webrun-rpc': 0.18.0
+      '@statewalker/webrun-streams': 0.7.0
+      idb-keyval: 6.3.0
+
   '@statewalker/webrun-http-events@0.2.1': {}
 
   '@statewalker/webrun-http-streams@0.8.2':
     dependencies:
       '@statewalker/webrun-streams': 0.6.2
+
+  '@statewalker/webrun-http-streams@0.9.0':
+    dependencies:
+      '@statewalker/webrun-streams': 0.7.0
 
   '@statewalker/webrun-merge@0.3.0':
     dependencies:
@@ -6305,9 +6417,9 @@ snapshots:
     dependencies:
       '@statewalker/webrun-streams': 0.6.2
 
-  '@statewalker/webrun-site-builder@0.3.1(@statewalker/webrun-files@0.12.0)':
+  '@statewalker/webrun-rpc@0.18.0':
     dependencies:
-      '@statewalker/webrun-files': 0.12.0
+      '@statewalker/webrun-streams': 0.7.0
 
   '@statewalker/webrun-site-builder@0.3.1(@statewalker/webrun-files@0.12.1)':
     dependencies:
@@ -6325,6 +6437,8 @@ snapshots:
       '@statewalker/webrun-files': 0.12.1
 
   '@statewalker/webrun-streams@0.6.2': {}
+
+  '@statewalker/webrun-streams@0.7.0': {}
 
   '@statewalker/webrun-tailwind@0.5.2':
     dependencies:
