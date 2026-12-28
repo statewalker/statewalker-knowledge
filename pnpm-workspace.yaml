@@ -20,7 +20,7 @@ catalog:
   "esbuild": "^0.28.2"
   "playwright": "^1.63.0"
   "tsdown": "^0.23.0"
-  "typescript": "^7.0.2"
+  "typescript": "7.1.2"
   "vitest": "^5.0.3"
   "@duckdb/duckdb-wasm": ^1.33.1-dev57.0
   "@types/jsdom": ^30.0.0
